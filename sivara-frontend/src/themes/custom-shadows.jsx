@@ -1,0 +1,30 @@
+// project imports
+import { withAlpha } from 'utils/colorUtils';
+
+// ==============================|| SIVARA DESIGN — CUSTOM SHADOWS ||============================== //
+
+function createCustomShadow(palette, baseColor) {
+  const transparent = withAlpha(baseColor, 0.16);
+  const commonShadow = (color) => `0px 10px 20px 0px ${withAlpha(color, 0.2)}`;
+
+  return {
+    z1: `0 1px 2px 0 ${transparent}`,
+    z8: `0 8px 16px 0 ${transparent}`,
+    z12: `0 12px 24px 0 ${transparent}`,
+    z16: `0 14px 28px -5px ${transparent}`,
+    z20: `0 18px 36px -5px ${transparent}`,
+    z24: `0 21px 44px 0 ${transparent}`,
+
+    primary: commonShadow(palette.primary.main),
+    secondary: commonShadow(palette.secondary.main),
+    orange: commonShadow(palette.orange.main),
+    success: commonShadow(palette.success.main),
+    warning: commonShadow(palette.warning.main),
+    error: commonShadow(palette.error.main)
+  };
+}
+
+export default function CustomShadows(palette) {
+  const baseColor = palette.grey[900];
+  return createCustomShadow(palette, baseColor);
+}

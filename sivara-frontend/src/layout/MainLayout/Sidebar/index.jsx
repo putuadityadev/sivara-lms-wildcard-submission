@@ -1,0 +1,254 @@
+import { memo, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+
+// material-ui
+import useMediaQuery from '@mui/material/useMediaQuery';
+import Drawer from '@mui/material/Drawer';
+import Box from '@mui/material/Box';
+import Avatar from '@mui/material/Avatar';
+import Typography from '@mui/material/Typography';
+import IconButton from '@mui/material/IconButton';
+import Tooltip from '@mui/material/Tooltip';
+import Stack from '@mui/material/Stack';
+import { useTheme } from '@mui/material/styles';
+
+// project imports
+import MenuList from '../MenuList';
+import LogoSection from '../LogoSection';
+import MiniDrawerStyled from './MiniDrawerStyled';
+
+import useConfig from 'hooks/useConfig';
+import { drawerWidth } from 'store/constant';
+import SimpleBar from 'ui-component/third-party/SimpleBar';
+import { handlerDrawerOpen, useGetMenuMaster } from 'api/menu';
+
+// assets
+import { IconLogout, IconUser } from '@tabler/icons-react';
+
+// ==============================|| SIDEBAR DRAWER ||============================== //
+
+function Sidebar() {
+  const theme = useTheme();
+  const navigate = useNavigate();
+  const downMD = useMediaQuery((theme) => theme.breakpoints.down('md'));
+
+  const { menuMaster } = useGetMenuMaster();
+  const drawerOpen = menuMaster.isDashboardDrawerOpened;
+
+  const {
+    state: { miniDrawer, borderRadius }
+  } = useConfig();
+
+  const logo = useMemo(
+    () => (
+      <Box sx={{ display: 'flex', p: 2 }}>
+        <LogoSection />
+      </Box>
+    ),
+    []
+  );
+
+  const handleLogout = () => {
+    navigate('/login');
+  };
+
+  const handleNavigateProfile = () => {
+    navigate('/profile');
+  };
+
+  // Bottom section: Clean My Profile trigger and Logout button
+  const bottomSection = (
+    <Box
+      sx={{
+        p: drawerOpen ? 1.75 : 1,
+        borderTop: `1px solid ${theme.palette.grey[200]}`,
+        bgcolor: 'background.default',
+        transition: 'all 0.2s ease-in-out'
+      }}
+    >
+      {drawerOpen ? (
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            p: 1,
+            borderRadius: `${borderRadius}px`,
+            bgcolor: 'background.paper',
+            border: `1px solid ${theme.palette.grey[200]}`,
+            transition: 'background-color 0.2s'
+          }}
+        >
+          {/* My Profile Action Area */}
+          <Box
+            onClick={handleNavigateProfile}
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.25,
+              cursor: 'pointer',
+              flex: 1,
+              minWidth: 0,
+              p: 0.5,
+              borderRadius: '6px',
+              '&:hover': {
+                bgcolor: 'primary.light',
+                '& .MuiTypography-subtitle2': { color: 'primary.main' }
+              }
+            }}
+          >
+            <Avatar
+              sx={{
+                width: 36,
+                height: 36,
+                bgcolor: 'primary.main',
+                color: 'white',
+                fontWeight: 700,
+                fontSize: '0.85rem'
+              }}
+            >
+              AP
+            </Avatar>
+            <Box sx={{ minWidth: 0, flex: 1 }}>
+              <Typography
+                variant="subtitle2"
+                noWrap
+                sx={{
+                  fontWeight: 700,
+                  color: 'grey.900',
+                  fontSize: '0.85rem',
+                  lineHeight: 1.2,
+                  transition: 'color 0.2s'
+                }}
+              >
+                Aditya Pratama
+              </Typography>
+              <Typography
+                variant="caption"
+                noWrap
+                sx={{
+                  color: 'grey.500',
+                  fontSize: '0.725rem',
+                  display: 'block'
+                }}
+              >
+                Profil Saya
+              </Typography>
+            </Box>
+          </Box>
+
+          {/* Logout Button */}
+          <Tooltip title="Keluar / Logout" arrow placement="top">
+            <IconButton
+              size="small"
+              onClick={handleLogout}
+              sx={{
+                color: 'grey.500',
+                borderRadius: '8px',
+                p: 0.75,
+                '&:hover': {
+                  color: 'error.main',
+                  bgcolor: 'error.light'
+                }
+              }}
+            >
+              <IconLogout size="18px" />
+            </IconButton>
+          </Tooltip>
+        </Box>
+      ) : (
+        /* Collapsed Mini Drawer view */
+        <Stack spacing={1.5} alignItems="center">
+          <Tooltip title="Profil Saya" placement="right" arrow>
+            <IconButton
+              onClick={handleNavigateProfile}
+              sx={{
+                p: 0,
+                '&:hover': {
+                  opacity: 0.85
+                }
+              }}
+            >
+              <Avatar
+                sx={{
+                  width: 36,
+                  height: 36,
+                  bgcolor: 'primary.main',
+                  color: 'white',
+                  fontWeight: 700,
+                  fontSize: '0.85rem'
+                }}
+              >
+                AP
+              </Avatar>
+            </IconButton>
+          </Tooltip>
+
+          <Tooltip title="Keluar" placement="right" arrow>
+            <IconButton
+              size="small"
+              onClick={handleLogout}
+              sx={{
+                color: 'grey.500',
+                borderRadius: '8px',
+                '&:hover': {
+                  color: 'error.main',
+                  bgcolor: 'error.light'
+                }
+              }}
+            >
+              <IconLogout size="18px" />
+            </IconButton>
+          </Tooltip>
+        </Stack>
+      )}
+    </Box>
+  );
+
+  return (
+    <Box component="nav" sx={{ flexShrink: { md: 0 }, width: { xs: 'auto', md: drawerWidth } }} aria-label="mailbox folders">
+      {downMD || (miniDrawer && drawerOpen) ? (
+        <Drawer
+          variant={downMD ? 'temporary' : 'persistent'}
+          anchor="left"
+          open={drawerOpen}
+          onClose={() => handlerDrawerOpen(!drawerOpen)}
+          slotProps={{
+            paper: {
+              sx: {
+                mt: downMD ? 0 : 11,
+                zIndex: 1099,
+                width: drawerWidth,
+                bgcolor: 'background.default',
+                color: 'text.primary',
+                borderRight: 'none'
+              }
+            }
+          }}
+          ModalProps={{ keepMounted: true }}
+          color="inherit"
+        >
+          <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
+            {downMD && logo}
+            <SimpleBar sx={{ flexGrow: 1, height: 'calc(100vh - 150px)', px: drawerOpen ? 2 : 0 }}>
+              <MenuList />
+            </SimpleBar>
+            {bottomSection}
+          </Box>
+        </Drawer>
+      ) : (
+        <MiniDrawerStyled variant="permanent" open={drawerOpen}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
+            {logo}
+            <SimpleBar sx={{ flexGrow: 1, height: 'calc(100vh - 150px)', px: drawerOpen ? 2 : 0 }}>
+              <MenuList />
+            </SimpleBar>
+            {bottomSection}
+          </Box>
+        </MiniDrawerStyled>
+      )}
+    </Box>
+  );
+}
+
+export default memo(Sidebar);

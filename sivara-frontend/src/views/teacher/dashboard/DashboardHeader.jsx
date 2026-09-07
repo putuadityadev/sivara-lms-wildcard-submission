@@ -1,0 +1,93 @@
+import PropTypes from 'prop-types';
+
+// material-ui
+import { useTheme } from '@mui/material/styles';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import Typography from '@mui/material/Typography';
+import Stack from '@mui/material/Stack';
+import Chip from '@mui/material/Chip';
+
+// assets
+import { IconCalendarEvent, IconClipboardList } from '@tabler/icons-react';
+import useConfig from 'hooks/useConfig';
+
+// ==============================|| DASHBOARD HEADER GREETING ||============================== //
+
+export default function DashboardHeader({ teacher, todaySchedule, todoCount }) {
+  const theme = useTheme();
+  const {
+    state: { borderRadius }
+  } = useConfig();
+
+  return (
+    <Card
+      elevation={0}
+      sx={{
+        p: { xs: 2.5, sm: 3 },
+        mb: 3,
+        borderRadius: `${borderRadius}px`,
+        border: '1px solid',
+        borderColor: 'grey.200',
+        bgcolor: 'background.paper'
+      }}
+    >
+      <Stack
+        direction={{ xs: 'column', md: 'row' }}
+        spacing={2}
+        alignItems={{ xs: 'flex-start', md: 'center' }}
+        justifyContent="space-between"
+      >
+        <Box>
+          <Typography
+            variant="h2"
+            sx={{
+              fontWeight: 700,
+              color: 'grey.900',
+              fontSize: { xs: '1.25rem', sm: '1.5rem' },
+              mb: 0.5
+            }}
+          >
+            Selamat Datang, {teacher.name}!
+          </Typography>
+          <Typography variant="body2" sx={{ color: 'grey.600', fontWeight: 500 }}>
+            {teacher.currentDate} • {teacher.school} • {teacher.activeSemester}
+          </Typography>
+        </Box>
+
+        <Stack direction="row" spacing={1.25} sx={{ flexWrap: 'wrap', gap: 1 }}>
+          <Chip
+            icon={<IconCalendarEvent size="16px" color={theme.palette.orange?.dark || '#d84315'} />}
+            label={`${todaySchedule ? '1 Kelas Aktif Hari Ini' : 'Tidak Ada Jadwal Hari Ini'}`}
+            size="small"
+            sx={{
+              fontWeight: 600,
+              fontSize: '0.75rem',
+              height: '28px',
+              bgcolor: 'orange.light',
+              color: 'orange.dark'
+            }}
+          />
+          <Chip
+            icon={<IconClipboardList size="16px" color={theme.palette.primary.main} />}
+            label={`${todoCount} Agenda Tindakan`}
+            size="small"
+            sx={{
+              fontWeight: 600,
+              fontSize: '0.75rem',
+              height: '28px',
+              bgcolor: 'primary.light',
+              color: 'primary.main'
+            }}
+          />
+        </Stack>
+      </Stack>
+    </Card>
+  );
+}
+
+DashboardHeader.propTypes = {
+  teacher: PropTypes.object.isRequired,
+  todaySchedule: PropTypes.object,
+  todoCount: PropTypes.number
+};

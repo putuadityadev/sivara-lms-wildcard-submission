@@ -1,0 +1,553 @@
+// ==============================|| SHARED MATERIALS TAB & MANAGER COMPONENT ||============================== //
+
+import { useState, useMemo } from 'react';
+import PropTypes from 'prop-types';
+
+// material-ui
+import { useTheme } from '@mui/material/styles';
+import Box from '@mui/material/Box';
+import Typography from '@mui/material/Typography';
+import Button from '@mui/material/Button';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import Avatar from '@mui/material/Avatar';
+import Chip from '@mui/material/Chip';
+import MenuItem from '@mui/material/MenuItem';
+import TableContainer from '@mui/material/TableContainer';
+import Table from '@mui/material/Table';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import TableCell from '@mui/material/TableCell';
+import TableBody from '@mui/material/TableBody';
+import Paper from '@mui/material/Paper';
+import IconButton from '@mui/material/IconButton';
+import Tooltip from '@mui/material/Tooltip';
+
+// assets & icons
+import {
+  IconSearch,
+  IconPlus,
+  IconDownload,
+  IconFileText,
+  IconMovie,
+  IconPresentation,
+  IconFileCode,
+  IconLink,
+  IconEye,
+  IconEdit,
+  IconTrash,
+  IconFilter
+} from '@tabler/icons-react';
+
+import AnimateButton from 'ui-component/extended/AnimateButton';
+import useConfig from 'hooks/useConfig';
+
+// sub-modals
+import MaterialFormModal from './MaterialFormModal';
+import MaterialPreviewModal from './MaterialPreviewModal';
+import DeleteMaterialDialog from './DeleteMaterialDialog';
+
+// Helper to determine icon and styling based on material type
+export const getMaterialTypeConfig = (type = '', theme) => {
+  const t = (type || '').toUpperCase();
+  if (t.includes('PDF')) {
+    return {
+      icon: <IconFileText size="20px" />,
+      bg: '#ffebee',
+      color: '#d32f2f',
+      label: 'PDF'
+    };
+  }
+  if (t.includes('VIDEO') || t.includes('MP4') || t.includes('YOUTUBE')) {
+    return {
+      icon: <IconMovie size="20px" />,
+      bg: theme.palette.primary.light || '#ede7f6',
+      color: theme.palette.primary.main,
+      label: 'Video'
+    };
+  }
+  if (t.includes('SLIDE') || t.includes('PPT') || t.includes('PRESENTATION')) {
+    return {
+      icon: <IconPresentation size="20px" />,
+      bg: '#fff8e1',
+      color: '#f57c00',
+      label: 'Slide PPT'
+    };
+  }
+  if (t.includes('LINK') || t.includes('URL') || t.includes('WEB')) {
+    return {
+      icon: <IconLink size="20px" />,
+      bg: '#e3f2fd',
+      color: '#1976d2',
+      label: 'Tautan'
+    };
+  }
+  return {
+    icon: <IconFileCode size="20px" />,
+    bg: '#e8f5e9',
+    color: '#2e7d32',
+    label: type || 'Dokumen'
+  };
+};
+
+export default function MaterialsTab({
+  classData,
+  searchQuery: externalSearchQuery,
+  onSearchChange: externalOnSearchChange,
+  onAddMaterial: externalOnAddMaterial,
+  onMaterialsUpdate,
+  showToast
+}) {
+  const theme = useTheme();
+  const {
+    state: { borderRadius }
+  } = useConfig();
+
+  // Internal state if not controlled from outside
+  const [internalSearch, setInternalSearch] = useState('');
+  const searchQuery = externalSearchQuery !== undefined ? externalSearchQuery : internalSearch;
+  const handleSearchChange = (val) => {
+    if (externalOnSearchChange) {
+      externalOnSearchChange(val);
+    } else {
+      setInternalSearch(val);
+    }
+  };
+
+  // Selected session filter state: 'all' or session ID
+  const [selectedSessionFilter, setSelectedSessionFilter] = useState('all');
+
+  // Modals state
+  const [isFormModalOpen, setIsFormModalOpen] = useState(false);
+  const [materialToEdit, setMaterialToEdit] = useState(null);
+  const [targetSessionForForm, setTargetSessionForForm] = useState(null);
+
+  const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
+  const [materialToPreview, setMaterialToPreview] = useState(null);
+  const [sessionForPreview, setSessionForPreview] = useState(null);
+
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [materialToDelete, setMaterialToDelete] = useState(null);
+  const [sessionForDelete, setSessionForDelete] = useState(null);
+
+  // Map session numbers for quick lookup
+  const sessionMap = useMemo(() => {
+    const map = {};
+    (classData.sessions || []).forEach((s) => {
+      map[s.id] = s;
+    });
+    return map;
+  }, [classData.sessions]);
+
+  // Filtered materials
+  const filteredMaterials = useMemo(() => {
+    return (classData.materials || []).filter((mat) => {
+      const q = (searchQuery || '').toLowerCase().trim();
+      const matchSearch =
+        mat.title.toLowerCase().includes(q) ||
+        (mat.description && mat.description.toLowerCase().includes(q));
+
+      const matSessionId = mat.sessionId || 1;
+      const matchSession = selectedSessionFilter === 'all' || matSessionId === Number(selectedSessionFilter);
+
+      return matchSearch && matchSession;
+    });
+  }, [classData.materials, searchQuery, selectedSessionFilter]);
+
+  // Modal Handlers
+  const handleOpenAddModal = (sessionId = 1) => {
+    if (externalOnAddMaterial) {
+      externalOnAddMaterial(sessionId);
+      return;
+    }
+    const foundSession = (classData.sessions || []).find((s) => s.id === Number(sessionId)) || classData.sessions?.[0];
+    setMaterialToEdit(null);
+    setTargetSessionForForm(foundSession);
+    setIsFormModalOpen(true);
+  };
+
+  const handleOpenEditModal = (material) => {
+    const foundSession = sessionMap[material.sessionId || 1] || classData.sessions?.[0];
+    setMaterialToEdit(material);
+    setTargetSessionForForm(foundSession);
+    setIsFormModalOpen(true);
+  };
+
+  const handleOpenPreview = (material) => {
+    const foundSession = sessionMap[material.sessionId || 1] || classData.sessions?.[0];
+    setMaterialToPreview(material);
+    setSessionForPreview(foundSession);
+    setIsPreviewModalOpen(true);
+  };
+
+  const handleOpenDelete = (material) => {
+    const foundSession = sessionMap[material.sessionId || 1] || classData.sessions?.[0];
+    setMaterialToDelete(material);
+    setSessionForDelete(foundSession);
+    setIsDeleteDialogOpen(true);
+  };
+
+  const handleSaveMaterial = (savedData, targetSessionId, isEdit) => {
+    const updatedMaterials = isEdit
+      ? (classData.materials || []).map((m) => (m.id === savedData.id ? { ...savedData, sessionId: Number(targetSessionId) } : m))
+      : [{ ...savedData, sessionId: Number(targetSessionId) }, ...(classData.materials || [])];
+
+    if (onMaterialsUpdate) {
+      onMaterialsUpdate(classData.id, updatedMaterials);
+    }
+
+    if (showToast) {
+      showToast(isEdit ? `Materi "${savedData.title}" berhasil diperbarui.` : `Materi "${savedData.title}" berhasil diunggah!`, 'success');
+    }
+  };
+
+  const handleConfirmDelete = (material) => {
+    const updatedMaterials = (classData.materials || []).filter((m) => m.id !== material.id);
+    if (onMaterialsUpdate) {
+      onMaterialsUpdate(classData.id, updatedMaterials);
+    }
+    setIsDeleteDialogOpen(false);
+    if (showToast) {
+      showToast(`Berkas materi "${material.title}" telah dihapus.`, 'info');
+    }
+  };
+
+  return (
+    <Box>
+      {/* 1. Filter, Search, and Action Bar */}
+      <Box
+        sx={{
+          p: 2,
+          mb: 2.5,
+          bgcolor: 'background.paper',
+          border: `1px solid ${theme.palette.grey[200]}`,
+          borderRadius: `${borderRadius}px`,
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: 2,
+          alignItems: 'center',
+          justifyContent: 'space-between'
+        }}
+      >
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ flex: 1, minWidth: 0, width: { xs: '100%', sm: 'auto' } }}>
+          {/* Search Field */}
+          <TextField
+            placeholder="Cari judul materi / berkas..."
+            size="small"
+            value={searchQuery}
+            onChange={(e) => handleSearchChange(e.target.value)}
+            InputProps={{
+              startAdornment: <IconSearch size="18px" style={{ marginRight: '8px', color: theme.palette.grey[400] }} />
+            }}
+            sx={{
+              minWidth: { xs: '100%', sm: '280px' },
+              '& .MuiOutlinedInput-root': {
+                borderRadius: '8px'
+              }
+            }}
+          />
+
+          {/* Session Dropdown Filter */}
+          <TextField
+            select
+            size="small"
+            value={selectedSessionFilter}
+            onChange={(e) => setSelectedSessionFilter(e.target.value)}
+            InputProps={{
+              startAdornment: <IconFilter size="16px" style={{ marginRight: '8px', color: theme.palette.grey[500] }} />
+            }}
+            sx={{
+              minWidth: { xs: '100%', sm: '240px' },
+              '& .MuiOutlinedInput-root': {
+                borderRadius: '8px'
+              }
+            }}
+          >
+            <MenuItem value="all">Semua Sesi Pertemuan</MenuItem>
+            {(classData.sessions || []).map((session) => (
+              <MenuItem key={session.id} value={session.id}>
+                Pertemuan {session.number}: {session.title}
+              </MenuItem>
+            ))}
+          </TextField>
+        </Stack>
+
+        <Stack direction="row" spacing={2} alignItems="center">
+          <Typography variant="caption" sx={{ color: 'grey.500', fontWeight: 600, display: { xs: 'none', md: 'block' } }}>
+            <strong>{filteredMaterials.length}</strong> berkas materi
+          </Typography>
+
+          <AnimateButton>
+            <Button
+              variant="contained"
+              color="primary"
+              startIcon={<IconPlus size="18px" />}
+              onClick={() => handleOpenAddModal(selectedSessionFilter === 'all' ? 1 : Number(selectedSessionFilter))}
+              sx={{ fontWeight: 600 }}
+            >
+              Unggah Materi Baru
+            </Button>
+          </AnimateButton>
+        </Stack>
+      </Box>
+
+      {/* 2. Materials Clean Data Table */}
+      <TableContainer
+        component={Paper}
+        sx={{
+          borderRadius: `${borderRadius}px`,
+          border: `1px solid ${theme.palette.grey[200]}`,
+          boxShadow: 'none',
+          overflow: 'hidden'
+        }}
+      >
+        <Table sx={{ minWidth: 700 }} aria-label="class materials table">
+          <TableHead sx={{ bgcolor: 'grey.50' }}>
+            <TableRow>
+              <TableCell sx={{ fontWeight: 700, color: 'grey.700', py: 2, width: '40%' }}>Judul Materi & Format</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: 'grey.700', py: 2, width: '28%' }}>Sesi Pertemuan</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: 'grey.700', py: 2, width: '17%' }}>Ukuran & Tanggal</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 700, color: 'grey.700', py: 2, width: '15%' }}>Aksi</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {filteredMaterials.length > 0 ? (
+              filteredMaterials.map((mat) => {
+                const typeConfig = getMaterialTypeConfig(mat.type, theme);
+                const sessionInfo = sessionMap[mat.sessionId || 1];
+
+                return (
+                  <TableRow
+                    key={mat.id}
+                    hover
+                    sx={{
+                      transition: 'background-color 0.2s',
+                      '&:last-child td, &:last-child th': { border: 0 }
+                    }}
+                  >
+                    {/* Material Title & Icon */}
+                    <TableCell sx={{ py: 2 }}>
+                      <Stack direction="row" spacing={2} alignItems="center">
+                        <Avatar
+                          sx={{
+                            bgcolor: typeConfig.bg,
+                            color: typeConfig.color,
+                            width: 40,
+                            height: 40,
+                            borderRadius: '10px'
+                          }}
+                        >
+                          {typeConfig.icon}
+                        </Avatar>
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography
+                            variant="subtitle1"
+                            sx={{
+                              fontWeight: 600,
+                              color: 'grey.900',
+                              fontSize: '0.9rem',
+                              lineHeight: 1.3
+                            }}
+                          >
+                            {mat.title}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: 'grey.500', display: 'block', mt: 0.25 }}>
+                            Format: <strong style={{ color: typeConfig.color }}>{typeConfig.label}</strong>
+                          </Typography>
+                        </Box>
+                      </Stack>
+                    </TableCell>
+
+                    {/* Session Reference */}
+                    <TableCell sx={{ py: 2 }}>
+                      {sessionInfo ? (
+                        <Box>
+                          <Chip
+                            label={`Pertemuan ${sessionInfo.number}`}
+                            size="small"
+                            sx={{
+                              bgcolor: 'primary.light',
+                              color: 'primary.main',
+                              fontWeight: 600,
+                              fontSize: '0.75rem',
+                              mb: 0.5
+                            }}
+                          />
+                          <Typography
+                            variant="caption"
+                            sx={{
+                              display: 'block',
+                              color: 'grey.600',
+                              maxWidth: '240px',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis'
+                            }}
+                          >
+                            {sessionInfo.title}
+                          </Typography>
+                        </Box>
+                      ) : (
+                        <Chip label="Umum / Seluruh Sesi" size="small" sx={{ bgcolor: 'grey.100', color: 'grey.700', fontWeight: 600 }} />
+                      )}
+                    </TableCell>
+
+                    {/* File Size & Upload Date */}
+                    <TableCell sx={{ py: 2 }}>
+                      <Typography variant="body2" sx={{ color: 'grey.800', fontWeight: 500 }}>
+                        {mat.size || '1.2 MB'}
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: 'grey.400', display: 'block', mt: 0.25 }}>
+                        {mat.date || mat.uploadedAt || 'Tersedia'}
+                      </Typography>
+                    </TableCell>
+
+                    {/* Action Buttons */}
+                    <TableCell align="center" sx={{ py: 2 }}>
+                      <Stack direction="row" spacing={0.75} justifyContent="center" alignItems="center">
+                        <Tooltip title="Pratinjau Materi">
+                          <Button
+                            variant="outlined"
+                            size="small"
+                            color="primary"
+                            startIcon={<IconEye size="15px" />}
+                            onClick={() => handleOpenPreview(mat)}
+                            sx={{
+                              fontWeight: 600,
+                              fontSize: '0.78rem',
+                              px: 1.25,
+                              py: 0.35
+                            }}
+                          >
+                            Lihat
+                          </Button>
+                        </Tooltip>
+
+                        <Tooltip title="Unduh Berkas">
+                          <IconButton
+                            size="small"
+                            color="inherit"
+                            onClick={() => {
+                              if (showToast) showToast(`Mengunduh berkas: ${mat.title}...`, 'success');
+                            }}
+                            sx={{
+                              color: 'grey.600',
+                              border: `1px solid ${theme.palette.grey[300]}`,
+                              borderRadius: '6px',
+                              p: 0.5,
+                              '&:hover': { color: 'primary.main', bgcolor: 'primary.light', borderColor: 'primary.main' }
+                            }}
+                          >
+                            <IconDownload size="16px" />
+                          </IconButton>
+                        </Tooltip>
+
+                        <Tooltip title="Ubah Materi">
+                          <IconButton
+                            size="small"
+                            color="inherit"
+                            onClick={() => handleOpenEditModal(mat)}
+                            sx={{
+                              color: 'grey.600',
+                              border: `1px solid ${theme.palette.grey[300]}`,
+                              borderRadius: '6px',
+                              p: 0.5,
+                              '&:hover': { color: 'primary.main', bgcolor: 'primary.light', borderColor: 'primary.main' }
+                            }}
+                          >
+                            <IconEdit size="16px" />
+                          </IconButton>
+                        </Tooltip>
+
+                        <Tooltip title="Hapus Materi">
+                          <IconButton
+                            size="small"
+                            color="error"
+                            onClick={() => handleOpenDelete(mat)}
+                            sx={{
+                              color: 'error.main',
+                              border: `1px solid ${theme.palette.grey[300]}`,
+                              borderRadius: '6px',
+                              p: 0.5,
+                              '&:hover': { bgcolor: 'error.light', borderColor: 'error.main' }
+                            }}
+                          >
+                            <IconTrash size="16px" />
+                          </IconButton>
+                        </Tooltip>
+                      </Stack>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
+            ) : (
+              <TableRow>
+                <TableCell colSpan={4} sx={{ py: 6, textAlign: 'center' }}>
+                  <Box sx={{ maxWidth: 380, mx: 'auto' }}>
+                    <Typography variant="h4" sx={{ fontWeight: 600, color: 'grey.700', mb: 1 }}>
+                      Belum Ada Materi Ditemukan
+                    </Typography>
+                    <Typography variant="body2" sx={{ color: 'grey.500', mb: 2 }}>
+                      {searchQuery || selectedSessionFilter !== 'all'
+                        ? 'Tidak ada berkas materi yang cocok dengan filter atau kata kunci pencarian.'
+                        : 'Belum ada dokumen atau materi pembelajaran yang diunggah untuk kelas ini.'}
+                    </Typography>
+                    <Button
+                      variant="outlined"
+                      color="primary"
+                      size="small"
+                      startIcon={<IconPlus size="16px" />}
+                      onClick={() => handleOpenAddModal(selectedSessionFilter === 'all' ? 1 : Number(selectedSessionFilter))}
+                      sx={{ fontWeight: 600 }}
+                    >
+                      Unggah Materi Sekarang
+                    </Button>
+                  </Box>
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </TableContainer>
+
+      {/* 3. Sub-Modals */}
+      {/* Add / Edit Form Modal */}
+      <MaterialFormModal
+        open={isFormModalOpen}
+        onClose={() => setIsFormModalOpen(false)}
+        onSave={handleSaveMaterial}
+        materialToEdit={materialToEdit}
+        targetSession={targetSessionForForm}
+        allSessions={classData.sessions || []}
+        currentClassName={classData.name}
+      />
+
+      {/* Preview Modal */}
+      <MaterialPreviewModal
+        open={isPreviewModalOpen}
+        onClose={() => setIsPreviewModalOpen(false)}
+        material={materialToPreview}
+        session={sessionForPreview}
+        className={classData.name}
+      />
+
+      {/* Delete Confirmation Dialog */}
+      <DeleteMaterialDialog
+        open={isDeleteDialogOpen}
+        onClose={() => setIsDeleteDialogOpen(false)}
+        onConfirm={handleConfirmDelete}
+        material={materialToDelete}
+        sessionTitle={sessionForDelete ? `Pertemuan ${sessionForDelete.number}: ${sessionForDelete.title}` : ''}
+      />
+    </Box>
+  );
+}
+
+MaterialsTab.propTypes = {
+  classData: PropTypes.object.isRequired,
+  searchQuery: PropTypes.string,
+  onSearchChange: PropTypes.func,
+  onAddMaterial: PropTypes.func,
+  onMaterialsUpdate: PropTypes.func,
+  showToast: PropTypes.func
+};
