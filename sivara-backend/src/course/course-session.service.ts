@@ -1,0 +1,328 @@
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ConflictException,
+  Scope,
+  Logger,
+} from '@nestjs/common';
+import { Repository } from 'typeorm';
+import { CourseSession, SessionStatus } from './entities/course-session.entity';
+import { Course } from './entities/course.entity';
+import { CourseSchedule, DayOfWeek } from './entities/course-schedule.entity';
+import { SessionMaterial } from './entities/session-material.entity';
+import { Material } from '../material/entities/material.entity';
+import { InjectTenantRepository } from '../multi-tenant/decorators';
+import { CreateCourseSessionDto } from './dto/create-course-session.dto';
+import { UpdateCourseSessionDto } from './dto/update-course-session.dto';
+import { GenerateSessionsDto } from './dto/generate-sessions.dto';
+import { CourseSessionResponseDto } from './dto/course-session-response.dto';
+
+const DAY_TO_NUMBER: Record<DayOfWeek, number> = {
+  [DayOfWeek.SUNDAY]: 0,
+  [DayOfWeek.MONDAY]: 1,
+  [DayOfWeek.TUESDAY]: 2,
+  [DayOfWeek.WEDNESDAY]: 3,
+  [DayOfWeek.THURSDAY]: 4,
+  [DayOfWeek.FRIDAY]: 5,
+  [DayOfWeek.SATURDAY]: 6,
+};
+
+@Injectable({ scope: Scope.REQUEST })
+export class CourseSessionService {
+  private readonly logger = new Logger(CourseSessionService.name);
+
+  constructor(
+    @InjectTenantRepository(CourseSession)
+    private readonly sessionRepo: Repository<CourseSession>,
+    @InjectTenantRepository(Course)
+    private readonly courseRepo: Repository<Course>,
+    @InjectTenantRepository(CourseSchedule)
+    private readonly scheduleRepo: Repository<CourseSchedule>,
+    @InjectTenantRepository(SessionMaterial)
+    private readonly sessionMaterialRepo: Repository<SessionMaterial>,
+    @InjectTenantRepository(Material)
+    private readonly materialRepo: Repository<Material>,
+  ) {}
+
+  async findByCourse(courseId: string): Promise<CourseSessionResponseDto[]> {
+    const sessions = await this.sessionRepo.find({
+      where: { courseId },
+      relations: ['sessionMaterials', 'sessionMaterials.material'],
+      order: { sessionNumber: 'ASC' },
+    });
+
+    return sessions.map((s) => this.mapToResponseDto(s));
+  }
+
+  async findOne(id: string): Promise<CourseSessionResponseDto> {
+    const session = await this.sessionRepo.findOne({
+      where: { id },
+      relations: ['course', 'sessionMaterials', 'sessionMaterials.material'],
+    });
+    if (!session) {
+      throw new NotFoundException(`Course session with ID "${id}" not found`);
+    }
+    return this.mapToResponseDto(session);
+  }
+
+  async create(
+    courseId: string,
+    dto: CreateCourseSessionDto,
+  ): Promise<CourseSessionResponseDto> {
+    const course = await this.courseRepo.findOne({ where: { id: courseId } });
+    if (!course) {
+      throw new NotFoundException(`Course with ID "${courseId}" not found`);
+    }
+
+    const existing = await this.sessionRepo.findOne({
+      where: { courseId, sessionNumber: dto.sessionNumber },
+    });
+    if (existing) {
+      throw new ConflictException(
+        `Session number ${dto.sessionNumber} already exists for course "${course.name}"`,
+      );
+    }
+
+    const session = this.sessionRepo.create({
+      sessionNumber: dto.sessionNumber,
+      title: dto.title || `Pertemuan ${dto.sessionNumber}`,
+      topic: dto.topic || null,
+      description: dto.description || null,
+      learningObjectives: dto.learningObjectives || null,
+      date: dto.date,
+      startTime: dto.startTime || null,
+      endTime: dto.endTime || null,
+      room: dto.room || null,
+      status: dto.status || SessionStatus.PLANNED,
+      courseId,
+    });
+
+    const saved = await this.sessionRepo.save(session);
+
+    if (dto.materialIds && dto.materialIds.length > 0) {
+      await this.syncSessionMaterials(saved.id, dto.materialIds);
+    }
+
+    return this.findOne(saved.id);
+  }
+
+  async update(
+    id: string,
+    dto: UpdateCourseSessionDto,
+  ): Promise<CourseSessionResponseDto> {
+    const session = await this.sessionRepo.findOne({ where: { id } });
+    if (!session) {
+      throw new NotFoundException(`Course session with ID "${id}" not found`);
+    }
+
+    if (dto.title !== undefined) session.title = dto.title;
+    if (dto.topic !== undefined) session.topic = dto.topic;
+    if (dto.description !== undefined) session.description = dto.description;
+    if (dto.learningObjectives !== undefined)
+      session.learningObjectives = dto.learningObjectives;
+    if (dto.date !== undefined) session.date = dto.date;
+    if (dto.startTime !== undefined) session.startTime = dto.startTime;
+    if (dto.endTime !== undefined) session.endTime = dto.endTime;
+    if (dto.room !== undefined) session.room = dto.room;
+    if (dto.status !== undefined) {
+      session.status = dto.status;
+      if (dto.status === SessionStatus.COMPLETED && !session.completedAt) {
+        session.completedAt = new Date();
+      }
+    }
+    if (dto.journalNotes !== undefined)
+      session.journalNotes = dto.journalNotes;
+    if (dto.completedAt !== undefined) session.completedAt = dto.completedAt;
+
+    await this.sessionRepo.save(session);
+
+    if (dto.materialIds !== undefined) {
+      await this.syncSessionMaterials(id, dto.materialIds);
+    }
+
+    return this.findOne(id);
+  }
+
+  async generateSessions(
+    courseId: string,
+    dto: GenerateSessionsDto,
+  ): Promise<CourseSessionResponseDto[]> {
+    const course = await this.courseRepo.findOne({ where: { id: courseId } });
+    if (!course) {
+      throw new NotFoundException(`Course with ID "${courseId}" not found`);
+    }
+
+    const schedules = await this.scheduleRepo.find({
+      where: { courseId, isActive: true },
+      order: { dayOfWeek: 'ASC', startTime: 'ASC' },
+    });
+
+    if (schedules.length === 0) {
+      throw new BadRequestException(
+        `Course "${course.name}" has no schedules defined. Please configure schedules first.`,
+      );
+    }
+
+    const totalToGenerate =
+      dto.totalSessions || course.totalPlannedSessions || 14;
+    const skipSet = new Set(dto.skipHolidays || []);
+
+    // Find highest existing sessionNumber if any
+    const existingSessions = await this.sessionRepo.find({
+      where: { courseId },
+      order: { sessionNumber: 'DESC' },
+      take: 1,
+    });
+    let currentNumber = existingSessions[0]
+      ? existingSessions[0].sessionNumber
+      : 0;
+
+    const scheduleDays = schedules.map((s) => ({
+      dayNumber: DAY_TO_NUMBER[s.dayOfWeek],
+      schedule: s,
+    }));
+
+    const sessionsToInsert: Partial<CourseSession>[] = [];
+    const currentDate = new Date(dto.startDate);
+
+    // Limit iteration safety
+    let maxDays = 365;
+    while (sessionsToInsert.length < totalToGenerate && maxDays > 0) {
+      maxDays--;
+      const dayOfWeek = currentDate.getDay();
+      const dateStr = currentDate.toISOString().split('T')[0];
+
+      if (!skipSet.has(dateStr)) {
+        const matchingSchedules = scheduleDays.filter(
+          (sd) => sd.dayNumber === dayOfWeek,
+        );
+        for (const ms of matchingSchedules) {
+          if (sessionsToInsert.length >= totalToGenerate) break;
+          currentNumber++;
+          sessionsToInsert.push({
+            sessionNumber: currentNumber,
+            title: `Pertemuan ${currentNumber}`,
+            date: dateStr,
+            startTime: ms.schedule.startTime,
+            endTime: ms.schedule.endTime,
+            room: ms.schedule.room || 'Kelas',
+            status: SessionStatus.PLANNED,
+            courseId,
+          });
+        }
+      }
+
+      currentDate.setDate(currentDate.getDate() + 1);
+    }
+
+    if (sessionsToInsert.length > 0) {
+      await this.sessionRepo.save(sessionsToInsert);
+    }
+
+    return this.findByCourse(courseId);
+  }
+
+  async completeSession(
+    id: string,
+    journalNotes?: string,
+  ): Promise<CourseSessionResponseDto> {
+    return this.update(id, {
+      status: SessionStatus.COMPLETED,
+      completedAt: new Date(),
+      journalNotes,
+    });
+  }
+
+  async remove(id: string): Promise<{ success: boolean; id: string }> {
+    const session = await this.sessionRepo.findOne({ where: { id } });
+    if (!session) {
+      throw new NotFoundException(`Course session with ID "${id}" not found`);
+    }
+    await this.sessionRepo.remove(session);
+    return { success: true, id };
+  }
+
+  async addMaterialToSession(
+    sessionId: string,
+    materialId: string,
+  ): Promise<CourseSessionResponseDto> {
+    const session = await this.sessionRepo.findOne({ where: { id: sessionId } });
+    if (!session) {
+      throw new NotFoundException(`Session with ID "${sessionId}" not found`);
+    }
+
+    const existing = await this.sessionMaterialRepo.findOne({
+      where: { sessionId, materialId },
+    });
+    if (!existing) {
+      const count = await this.sessionMaterialRepo.count({
+        where: { sessionId },
+      });
+      const entry = this.sessionMaterialRepo.create({
+        sessionId,
+        materialId,
+        sortOrder: count,
+      });
+      await this.sessionMaterialRepo.save(entry);
+    }
+    return this.findOne(sessionId);
+  }
+
+  async removeMaterialFromSession(
+    sessionId: string,
+    materialId: string,
+  ): Promise<CourseSessionResponseDto> {
+    const session = await this.sessionRepo.findOne({ where: { id: sessionId } });
+    if (!session) {
+      throw new NotFoundException(`Session with ID "${sessionId}" not found`);
+    }
+
+    await this.sessionMaterialRepo.delete({ sessionId, materialId });
+    return this.findOne(sessionId);
+  }
+
+  private async syncSessionMaterials(
+    sessionId: string,
+    materialIds: string[],
+  ): Promise<void> {
+    await this.sessionMaterialRepo.delete({ sessionId });
+    if (materialIds.length === 0) return;
+
+    const entries = materialIds.map((materialId, idx) =>
+      this.sessionMaterialRepo.create({
+        sessionId,
+        materialId,
+        sortOrder: idx,
+      }),
+    );
+    await this.sessionMaterialRepo.save(entries);
+  }
+
+  private mapToResponseDto(session: CourseSession): CourseSessionResponseDto {
+    return {
+      id: session.id,
+      sessionNumber: session.sessionNumber,
+      title: session.title,
+      topic: session.topic,
+      description: session.description,
+      learningObjectives: session.learningObjectives,
+      date: session.date,
+      startTime: session.startTime,
+      endTime: session.endTime,
+      room: session.room,
+      status: session.status,
+      journalNotes: session.journalNotes,
+      completedAt: session.completedAt,
+      courseId: session.courseId,
+      materials: (session.sessionMaterials || []).map((sm) => ({
+        id: sm.id,
+        materialId: sm.materialId,
+        title: sm.material?.title || '',
+        sortOrder: sm.sortOrder,
+      })),
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt,
+    };
+  }
+}

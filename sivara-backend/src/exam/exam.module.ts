@@ -1,0 +1,52 @@
+import { Module } from '@nestjs/common';
+import { BullModule } from '@nestjs/bullmq';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { ExamController } from './exam.controller';
+import { ExamService } from './exam.service';
+import { ExamExecutionController } from './exam-execution.controller';
+import { ExamExecutionService } from './exam-execution.service';
+import { ExamGradingProcessor } from './exam-grading.processor';
+import { ExamStatusCalculator } from './services/exam-status-calculator.service';
+import { createTenantRepositoryProvider } from '../multi-tenant/providers';
+import { Exam } from './entities/exam.entity';
+import { ExamQuestion } from './entities/exam-question.entity';
+import { ExamSession } from './entities/exam-session.entity';
+import { ExamResponse } from './entities/exam-response.entity';
+import { Course } from '../course/entities/course.entity';
+import { Student } from '../student/entities/student.entity';
+import { ClassEnrollment } from '../class-enrollment/entities/class-enrollment.entity';
+import { Tenant } from '../extranet/entities/tenant.entity';
+
+@Module({
+  imports: [
+    TypeOrmModule.forFeature([
+      Exam,
+      ExamQuestion,
+      ExamSession,
+      ExamResponse,
+      Course,
+      Student,
+      ClassEnrollment,
+    ]),
+    TypeOrmModule.forFeature([Tenant], 'central'),
+    BullModule.registerQueue({
+      name: 'exam-grading',
+    }),
+  ],
+  controllers: [ExamController, ExamExecutionController],
+  providers: [
+    ExamService,
+    ExamExecutionService,
+    ExamGradingProcessor,
+    ExamStatusCalculator,
+    createTenantRepositoryProvider(Exam),
+    createTenantRepositoryProvider(ExamQuestion),
+    createTenantRepositoryProvider(ExamSession),
+    createTenantRepositoryProvider(ExamResponse),
+    createTenantRepositoryProvider(Course),
+    createTenantRepositoryProvider(Student),
+    createTenantRepositoryProvider(ClassEnrollment),
+  ],
+  exports: [ExamService, ExamStatusCalculator],
+})
+export class ExamModule {}
