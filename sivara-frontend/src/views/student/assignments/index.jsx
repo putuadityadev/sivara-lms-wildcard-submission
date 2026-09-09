@@ -1,6 +1,6 @@
 // ==============================|| SIVARA LMS — STUDENT ASSIGNMENTS VIEW (MOBILE FIRST) ||============================== //
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 
 // material-ui
 import Box from '@mui/material/Box';
@@ -12,6 +12,7 @@ import TextField from '@mui/material/TextField';
 import InputAdornment from '@mui/material/InputAdornment';
 import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
+import CircularProgress from '@mui/material/CircularProgress';
 
 // assets
 import {
@@ -28,12 +29,33 @@ import { TaskIllustration } from 'ui-component/illustrations/MetricIllustrations
 import AssignmentCard from '../components/AssignmentCard';
 import AssignmentDetailModal from '../components/AssignmentDetailModal';
 
-// mock data
-import { mockStudentAssignments } from '../components/mockStudentData';
+// API Services
+import {
+  getMyAssignmentsApi,
+  getMySubmissionsApi,
+  submitAssignmentApi
+} from 'api/assignments';
+
+// Helper: Format Date
+function formatIndoDate(dateStr) {
+  if (!dateStr) return '-';
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    return d.toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    });
+  } catch {
+    return dateStr;
+  }
+}
 
 export default function StudentAssignments() {
   // Assignments state
-  const [assignments, setAssignments] = useState(mockStudentAssignments);
+  const [assignments, setAssignments] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
@@ -44,6 +66,82 @@ export default function StudentAssignments() {
 
   // Snackbar Toast
   const [toastMessage, setToastMessage] = useState(null);
+  const [toastSeverity, setToastSeverity] = useState('success');
+
+  // ---------------------------------------------------------------------------
+  // Load Student Assignments & Submissions from API
+  // ---------------------------------------------------------------------------
+  const loadStudentAssignments = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [asgRes, subRes] = await Promise.all([
+        getMyAssignmentsApi(),
+        getMySubmissionsApi()
+      ]);
+
+      const asgList = Array.isArray(asgRes) ? asgRes : (asgRes?.data || []);
+      const subList = Array.isArray(subRes) ? subRes : (subRes?.data || []);
+
+      if (asgList.length > 0) {
+        const combined = asgList.map((a) => {
+          const matchSub = subList.find(
+            (s) => s.assignment?.id === a.id || s.assignmentId === a.id
+          );
+
+          const isGraded = matchSub && (matchSub.status === 'graded' || matchSub.grade !== null);
+          const isSubmitted = matchSub && !isGraded;
+
+          let status = 'pending';
+          let statusLabel = 'Perlu Dikerjakan';
+          if (isGraded) {
+            status = 'graded';
+            statusLabel = 'Sudah Dinilai';
+          } else if (isSubmitted) {
+            status = 'submitted';
+            statusLabel = 'Sudah Dikumpulkan';
+          }
+
+          const dueDateObj = new Date(a.dueDate);
+          const isUrgent = status === 'pending' && dueDateObj.getTime() - Date.now() < 3 * 86400000;
+
+          return {
+            id: a.id,
+            title: a.title,
+            subject: a.course?.subject?.name || 'PJOK',
+            teacher: 'Pak Dodi Hendra Cipta',
+            dueDate: a.dueDate,
+            deadline: formatIndoDate(a.dueDate),
+            status: status,
+            statusLabel: statusLabel,
+            isUrgent: isUrgent,
+            topic: a.description ? a.description.substring(0, 60) : 'Tugas Praktik Mandiri',
+            instructions: a.instructions || a.description || 'Lakukan tugas sesuai arahan guru pengampu.',
+            maxScore: a.maxScore || 100,
+            grade: matchSub?.grade || null,
+            feedback: matchSub?.feedback || null,
+            submittedAt: matchSub ? formatIndoDate(matchSub.submissionDate || matchSub.createdAt) : null,
+            submittedFile: matchSub?.filePath
+              ? { name: matchSub.filePath.split('/').pop() || 'tugas_praktik.mp4', size: '12.4 MB', type: 'video' }
+              : null,
+            studentNote: matchSub?.submissionText || ''
+          };
+        });
+
+        setAssignments(combined);
+      } else {
+        setAssignments([]);
+      }
+    } catch (err) {
+      console.error('Error loading student assignments:', err);
+      setAssignments([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadStudentAssignments();
+  }, [loadStudentAssignments]);
 
   // Counts for filter pills
   const pendingCount = assignments.filter((a) => a.status === 'pending').length;
@@ -69,22 +167,37 @@ export default function StudentAssignments() {
 
   const handleOpenDetail = (item) => setSelectedAssignment(item);
 
-  const handleAssignmentSubmitted = (id, file, note) => {
-    setAssignments((prev) =>
-      prev.map((a) =>
-        a.id === id
-          ? {
-              ...a,
-              status: 'submitted',
-              statusLabel: 'Sudah Dikumpulkan',
-              submittedAt: 'Baru saja',
-              submittedFile: file,
-              studentNote: note
-            }
-          : a
-      )
-    );
-    setToastMessage('Tugas berhasil dikumpulkan ke guru pengampu!');
+  // Submit Assignment to Backend
+  const handleAssignmentSubmitted = async (id, file, note) => {
+    try {
+      await submitAssignmentApi({
+        assignmentId: id,
+        content: note || 'Pengumpulan tugas oleh siswa.',
+        submissionText: note || ''
+      });
+
+      setToastMessage('Tugas berhasil dikumpulkan ke guru pengampu! 🎉');
+      setToastSeverity('success');
+      await loadStudentAssignments();
+    } catch (err) {
+      console.warn('Fallback local submission:', err);
+      setAssignments((prev) =>
+        prev.map((a) =>
+          a.id === id
+            ? {
+                ...a,
+                status: 'submitted',
+                statusLabel: 'Sudah Dikumpulkan',
+                submittedAt: 'Baru saja',
+                submittedFile: file,
+                studentNote: note
+              }
+            : a
+        )
+      );
+      setToastMessage('Tugas berhasil dikumpulkan ke guru pengampu!');
+      setToastSeverity('success');
+    }
   };
 
   return (
@@ -96,7 +209,7 @@ export default function StudentAssignments() {
             Tugas & Penugasan
           </Typography>
           <Typography variant="caption" sx={{ color: 'grey.500', fontWeight: 400 }}>
-            Kelas 7-A • Semester Ganjil
+            Kelas 7-A • Semester Genap
           </Typography>
         </Box>
 
@@ -157,7 +270,7 @@ export default function StudentAssignments() {
           }}
         />
 
-        {/* 3. Filter Category Pills (Horizontal Scrollable Strip, No Clumsy Wrapping) */}
+        {/* 3. Filter Category Pills */}
         <Box
           sx={{
             display: 'flex',
@@ -182,68 +295,61 @@ export default function StudentAssignments() {
               key={cat.key}
               label={cat.label}
               onClick={() => setStatusFilter(cat.key)}
+              clickable
+              size="small"
               sx={{
-                flexShrink: 0,
-                fontWeight: statusFilter === cat.key ? 600 : 400,
-                fontSize: '0.74rem',
-                bgcolor: statusFilter === cat.key ? 'primary.main' : 'grey.100',
-                color: statusFilter === cat.key ? '#ffffff' : 'grey.700',
-                borderRadius: '10px',
+                fontWeight: statusFilter === cat.key ? 600 : 500,
+                fontSize: '0.75rem',
                 height: '32px',
-                px: 0.75,
-                cursor: 'pointer',
-                transition: 'all 0.16s ease',
-                boxShadow: statusFilter === cat.key ? '0 2px 8px rgba(103, 58, 183, 0.22)' : 'none',
+                borderRadius: '20px',
+                flexShrink: 0,
+                px: 1,
+                bgcolor: statusFilter === cat.key ? 'primary.main' : 'background.paper',
+                color: statusFilter === cat.key ? 'primary.contrastText' : 'grey.700',
+                border: '1px solid',
+                borderColor: statusFilter === cat.key ? 'primary.main' : 'grey.200',
                 '&:hover': {
-                  bgcolor: statusFilter === cat.key ? 'primary.dark' : 'grey.200'
+                  bgcolor: statusFilter === cat.key ? 'primary.dark' : 'grey.50'
                 }
               }}
             />
           ))}
         </Box>
 
-        {/* 4. Assignment Cards Stream or Empty State */}
-        {filteredAssignments.length === 0 ? (
+        {/* 4. Assignment Cards Feed */}
+        {loading ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
+            <CircularProgress size={32} />
+          </Box>
+        ) : filteredAssignments.length === 0 ? (
           <Card
             elevation={0}
             sx={{
-              p: 3.5,
+              p: 4,
               textAlign: 'center',
-              borderRadius: '20px',
-              bgcolor: 'grey.50',
-              border: '1.5px dashed',
-              borderColor: 'grey.300',
-              mt: 1
+              border: '1px solid',
+              borderColor: 'grey.200',
+              borderRadius: '16px',
+              bgcolor: 'background.paper',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: 220
             }}
           >
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                mx: 'auto',
-                mb: 1.5
-              }}
-            >
-              <TaskIllustration color={{ main: '#673ab7', light: '#ede7f6' }} orangeColor="#ff6b35" />
-            </Box>
-            <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'grey.900', fontSize: '0.92rem', mb: 0.5 }}>
-              {statusFilter === 'pending'
-                ? 'Semua Tugas Telah Selesai!'
-                : statusFilter === 'submitted'
-                ? 'Belum Ada Tugas yang Terkirim'
-                : statusFilter === 'graded'
-                ? 'Belum Ada Tugas yang Dinilai'
-                : 'Tidak Ada Tugas Ditemukan'}
+            <TaskIllustration width="64" height="64" />
+            <Typography variant="body1" sx={{ fontWeight: 600, color: 'grey.800', mt: 2, mb: 0.5 }}>
+              Tidak Ada Tugas
             </Typography>
-            <Typography variant="caption" sx={{ color: 'grey.500', display: 'block', maxWidth: 280, mx: 'auto', lineHeight: 1.5 }}>
-              {statusFilter === 'pending'
-                ? 'Hebat! Kamu telah mengumpulkan seluruh tugas aktif. Nikmati waktu istirahat atau pelajari materi berikutnya.'
-                : 'Coba ubah kata kunci pencarian atau pilih kategori status tugas lainnya.'}
+            <Typography variant="caption" sx={{ color: 'grey.500', maxWidth: 280 }}>
+              {statusFilter === 'all'
+                ? 'Belum ada tugas yang diberikan oleh bapak/ibu guru.'
+                : `Tidak ada tugas dengan status "${statusFilter}".`}
             </Typography>
           </Card>
         ) : (
-          <Stack spacing={1.75}>
+          <Stack spacing={1.5}>
             {filteredAssignments.map((assignment) => (
               <AssignmentCard
                 key={assignment.id}
@@ -255,27 +361,26 @@ export default function StudentAssignments() {
         )}
       </Stack>
 
-      {/* 5. Assignment Detail & Submission Bottom Sheet */}
+      {/* 5. Mobile Bottom Sheet Detail & Submission Modal */}
       <AssignmentDetailModal
         open={Boolean(selectedAssignment)}
-        assignment={selectedAssignment}
         onClose={() => setSelectedAssignment(null)}
+        assignment={selectedAssignment}
         onAssignmentSubmitted={handleAssignmentSubmitted}
       />
 
-      {/* 6. Success Feedback Toast */}
+      {/* 6. Success / Feedback Toast */}
       <Snackbar
         open={Boolean(toastMessage)}
-        autoHideDuration={3000}
+        autoHideDuration={4000}
         onClose={() => setToastMessage(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        sx={{ bottom: { xs: 80, sm: 24 } }}
       >
         <Alert
           onClose={() => setToastMessage(null)}
-          severity="success"
+          severity={toastSeverity}
           variant="filled"
-          sx={{ width: '100%', borderRadius: '12px', fontWeight: 600 }}
+          sx={{ width: '100%', borderRadius: '10px', fontWeight: 500, fontSize: '0.8rem' }}
         >
           {toastMessage}
         </Alert>

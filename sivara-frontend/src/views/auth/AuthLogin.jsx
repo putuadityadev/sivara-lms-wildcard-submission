@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 
 // material-ui
@@ -13,14 +13,11 @@ import Typography from '@mui/material/Typography';
 import InputAdornment from '@mui/material/InputAdornment';
 import IconButton from '@mui/material/IconButton';
 import Alert from '@mui/material/Alert';
-import Card from '@mui/material/Card';
-import Chip from '@mui/material/Chip';
-import Divider from '@mui/material/Divider';
+import CircularProgress from '@mui/material/CircularProgress';
 
 // project imports
 import AnimateButton from 'ui-component/extended/AnimateButton';
 import useAuth from 'hooks/useAuth';
-import { MOCK_ROLES } from 'contexts/mockUsers';
 
 // assets
 import {
@@ -28,49 +25,37 @@ import {
   IconLock,
   IconEye,
   IconEyeOff,
-  IconLogin,
-  IconSchool,
-  IconUserCheck,
-  IconUser,
-  IconSettings,
-  IconSparkles
+  IconLogin
 } from '@tabler/icons-react';
 
-// ===============================|| SIVARA LMS — MULTI-ROLE LOGIN FORM ||=============================== //
+// ===============================|| SIVARA LMS — LOGIN FORM ||=============================== //
 
 export default function AuthLogin() {
   const theme = useTheme();
   const navigate = useNavigate();
-  const { loginWithRole, login, allMockUsers } = useAuth();
+  const { login, isAuthenticated, user, isLoading } = useAuth();
 
-  const isDevMode = import.meta.env.DEV || window.location.hostname === 'localhost';
-
-  const [selectedRole, setSelectedRole] = useState(MOCK_ROLES.TEACHER);
-  const [email, setEmail] = useState(allMockUsers[MOCK_ROLES.TEACHER].email);
-  const [password, setPassword] = useState('123456');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
   const [alertMsg, setAlertMsg] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  // Handle 1-Click Fast Dev Login
-  const handleFastDevLogin = (roleKey) => {
-    setSelectedRole(roleKey);
-    const mockUser = allMockUsers[roleKey];
-    if (mockUser) {
-      setEmail(mockUser.email);
-      setPassword('123456');
-      const loggedInUser = loginWithRole(roleKey);
-      navigate(loggedInUser.homePath);
+  // Guest Guard: If already authenticated, redirect to role home
+  useEffect(() => {
+    if (!isLoading && isAuthenticated && user) {
+      navigate(user.homePath || `/${user.role}/dashboard`, { replace: true });
     }
-  };
+  }, [isAuthenticated, user, isLoading, navigate]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const newErrors = {};
 
     if (!email.trim()) {
-      newErrors.email = 'Email atau NIP/NIS wajib diisi.';
+      newErrors.email = 'Email atau NIP/NIS akun wajib diisi.';
     }
     if (!password) {
       newErrors.password = 'Kata sandi wajib diisi.';
@@ -81,145 +66,25 @@ export default function AuthLogin() {
       return;
     }
 
-    const user = login(email, password, selectedRole);
-    navigate(user.homePath);
-  };
-
-  const roleConfigs = [
-    {
-      key: MOCK_ROLES.TEACHER,
-      label: 'Guru / Pendidik',
-      icon: IconSchool,
-      color: 'primary',
-      desc: 'Aditya Pratama, S.Pd.'
-    },
-    {
-      key: MOCK_ROLES.STUDENT,
-      label: 'Siswa / Murid',
-      icon: IconUser,
-      color: 'success',
-      desc: 'Budi Santoso (7A)'
-    },
-    {
-      key: MOCK_ROLES.PRINCIPAL,
-      label: 'Kepala Sekolah',
-      icon: IconUserCheck,
-      color: 'warning',
-      desc: 'Dr. H. Mulyadi, M.Pd.'
-    },
-    {
-      key: MOCK_ROLES.ADMIN,
-      label: 'Administrator',
-      icon: IconSettings,
-      color: 'secondary',
-      desc: 'Super Admin Lembaga'
+    setSubmitting(true);
+    setAlertMsg('');
+    try {
+      const loggedUser = await login(email.trim(), password);
+      navigate(loggedUser.homePath || `/${loggedUser.role}/dashboard`, { replace: true });
+    } catch (err) {
+      setAlertMsg(err.message || 'Login gagal. Periksa kembali email dan kata sandi Anda.');
+    } finally {
+      setSubmitting(false);
     }
-  ];
+  };
 
   return (
     <Box component="form" onSubmit={handleSubmit}>
       {alertMsg && (
-        <Alert severity="info" sx={{ mb: 2, fontSize: '0.8rem', py: 0.5 }} onClose={() => setAlertMsg('')}>
+        <Alert severity="error" sx={{ mb: 2, fontSize: '0.85rem' }} onClose={() => setAlertMsg('')}>
           {alertMsg}
         </Alert>
       )}
-
-      {/* FAST DEV ROLE SELECTOR (FOR LOCALHOST / DEV MODE) */}
-      {isDevMode && (
-        <Box sx={{ mb: 2.5, p: 1.75, bgcolor: 'grey.50', border: '1px solid', borderColor: 'grey.200', borderRadius: '12px' }}>
-          <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.25 }}>
-            <Stack direction="row" spacing={0.75} alignItems="center">
-              <IconSparkles size="16px" color={theme.palette.primary.main} />
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'grey.900', fontSize: '0.8rem' }}>
-                Mode Dev: 1-Click Fast Login
-              </Typography>
-            </Stack>
-            <Chip
-              label="Localhost Active"
-              size="small"
-              sx={{ bgcolor: 'success.light', color: 'success.dark', fontWeight: 700, fontSize: '0.675rem', height: 20 }}
-            />
-          </Stack>
-
-          <Stack spacing={1}>
-            {roleConfigs.map((r) => {
-              const IconComp = r.icon;
-              const isSelected = selectedRole === r.key;
-
-              return (
-                <Card
-                  key={r.key}
-                  elevation={0}
-                  onClick={() => handleFastDevLogin(r.key)}
-                  sx={{
-                    p: 1,
-                    px: 1.25,
-                    cursor: 'pointer',
-                    borderRadius: '8px',
-                    border: '1.5px solid',
-                    borderColor: isSelected ? theme.palette.primary.main : theme.palette.grey[200],
-                    bgcolor: isSelected ? 'rgba(103, 58, 183, 0.05)' : 'background.paper',
-                    transition: 'all 0.15s ease-in-out',
-                    '&:hover': {
-                      borderColor: theme.palette.primary.main,
-                      bgcolor: 'rgba(103, 58, 183, 0.03)'
-                    }
-                  }}
-                >
-                  <Stack direction="row" alignItems="center" justifyContent="space-between">
-                    <Stack direction="row" spacing={1.25} alignItems="center">
-                      <Box
-                        sx={{
-                          width: 28,
-                          height: 28,
-                          borderRadius: '6px',
-                          bgcolor: `${r.color}.light`,
-                          color: `${r.color}.main`,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center'
-                        }}
-                      >
-                        <IconComp size="16px" />
-                      </Box>
-                      <Box>
-                        <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'grey.900', fontSize: '0.8rem', lineHeight: 1.2 }}>
-                          {r.label}
-                        </Typography>
-                        <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.72rem' }}>
-                          {r.desc}
-                        </Typography>
-                      </Box>
-                    </Stack>
-
-                    <Button
-                      size="small"
-                      variant={isSelected ? 'contained' : 'outlined'}
-                      color={r.color === 'warning' ? 'warning' : 'primary'}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleFastDevLogin(r.key);
-                      }}
-                      sx={{
-                        minHeight: 26,
-                        py: 0.25,
-                        px: 1.25,
-                        fontSize: '0.725rem',
-                        fontWeight: 700,
-                        borderRadius: '6px'
-                      }}
-                    >
-                      Masuk
-                    </Button>
-                  </Stack>
-                </Card>
-              );
-            })}
-          </Stack>
-        </Box>
-      )}
-
-      {isDevMode && <Divider sx={{ my: 2 }}>atau masuk manual</Divider>}
 
       {/* Input: Email / Identifier */}
       <Box sx={{ mb: 2 }}>
@@ -348,7 +213,8 @@ export default function AuthLogin() {
           size="large"
           type="submit"
           variant="contained"
-          startIcon={<IconLogin size="19px" />}
+          disabled={submitting}
+          startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : <IconLogin size="19px" />}
           sx={{
             fontWeight: 700,
             py: 1.25,
@@ -356,7 +222,7 @@ export default function AuthLogin() {
             boxShadow: '0 6px 16px rgba(103, 58, 183, 0.25)'
           }}
         >
-          Masuk ke Akun
+          {submitting ? 'Memproses Masuk...' : 'Masuk ke Akun'}
         </Button>
       </AnimateButton>
     </Box>

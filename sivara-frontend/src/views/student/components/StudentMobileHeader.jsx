@@ -23,25 +23,19 @@ import {
 } from '@tabler/icons-react';
 
 import useAuth from 'hooks/useAuth';
-import { MOCK_ROLES } from 'contexts/mockUsers';
 import Logo from 'ui-component/Logo';
 
 // ==============================|| SIVARA STUDENT MOBILE — HEADER TOP BAR ||============================== //
 
 export default function StudentMobileHeader() {
   const navigate = useNavigate();
-  const { user, loginAsRole, logout } = useAuth();
+  const { user, logout } = useAuth();
 
   const [anchorEl, setAnchorEl] = useState(null);
   const isMenuOpen = Boolean(anchorEl);
 
   const handleOpenMenu = (e) => setAnchorEl(e.currentTarget);
   const handleCloseMenu = () => setAnchorEl(null);
-
-  const handleSwitchRole = (role) => {
-    handleCloseMenu();
-    loginAsRole(role);
-  };
 
   return (
     <Box
@@ -115,26 +109,6 @@ export default function StudentMobileHeader() {
             NIS: 10294 • Kelas 7-A
           </Typography>
         </Box>
-        <Divider />
-
-        <Box sx={{ px: 2, pt: 1, pb: 0.5 }}>
-          <Typography variant="caption" sx={{ fontWeight: 700, color: 'grey.500', textTransform: 'uppercase', fontSize: '0.65rem' }}>
-            Ganti Mode Peran (Dev Mode)
-          </Typography>
-        </Box>
-        <MenuItem onClick={() => handleSwitchRole(MOCK_ROLES.TEACHER)}>
-          <ListItemIcon><IconSchool size="16px" /></ListItemIcon>
-          <ListItemText primary="Portal Guru" primaryTypographyProps={{ fontSize: '0.8rem', fontWeight: 600 }} />
-        </MenuItem>
-        <MenuItem onClick={() => handleSwitchRole(MOCK_ROLES.PRINCIPAL)}>
-          <ListItemIcon><IconUser size="16px" /></ListItemIcon>
-          <ListItemText primary="Portal Kepala Sekolah" primaryTypographyProps={{ fontSize: '0.8rem', fontWeight: 600 }} />
-        </MenuItem>
-        <MenuItem onClick={() => handleSwitchRole(MOCK_ROLES.ADMIN)}>
-          <ListItemIcon><IconSwitchHorizontal size="16px" /></ListItemIcon>
-          <ListItemText primary="Portal Admin" primaryTypographyProps={{ fontSize: '0.8rem', fontWeight: 600 }} />
-        </MenuItem>
-
         <Divider />
         <MenuItem onClick={logout} sx={{ color: 'error.main' }}>
           <ListItemIcon sx={{ color: 'error.main' }}><IconLogout size="16px" /></ListItemIcon>

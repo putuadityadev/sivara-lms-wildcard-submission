@@ -15,6 +15,22 @@ import EditIcon from '@mui/icons-material/Edit';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import LockIcon from '@mui/icons-material/Lock';
 
+function formatSessionDate(dateStr) {
+  if (!dateStr) return '-';
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    return d.toLocaleDateString('id-ID', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    });
+  } catch (e) {
+    return dateStr;
+  }
+}
+
 export default function AttendanceHistory({ activeClass, sessions, onStartAttendance }) {
   const theme = useTheme();
 
@@ -44,9 +60,10 @@ export default function AttendanceHistory({ activeClass, sessions, onStartAttend
         </TableHead>
         <TableBody>
           {sessions.map((session) => {
-            const isCompleted = session.status === 'completed';
-            const isPending = session.status === 'pending';
-            const isLocked = session.status === 'locked';
+            const rawStatus = (session.status || '').toLowerCase();
+            const isCompleted = rawStatus === 'completed';
+            const isPending = rawStatus === 'pending' || rawStatus === 'in_progress' || rawStatus === 'scheduled';
+            const isLocked = rawStatus === 'locked';
 
             return (
               <TableRow
@@ -73,27 +90,27 @@ export default function AttendanceHistory({ activeClass, sessions, onStartAttend
 
                 {/* Hari / Tanggal */}
                 <TableCell sx={{ color: isLocked ? 'grey.500' : 'grey.800', fontWeight: 500 }}>
-                  {session.date}
+                  {formatSessionDate(session.date)}
                 </TableCell>
 
                 {/* Hadir */}
                 <TableCell align="center" sx={{ fontWeight: 700, color: isCompleted ? 'success.main' : 'grey.400' }}>
-                  {isCompleted ? session.summary.Hadir : '-'}
+                  {isCompleted ? (session.summary?.Hadir ?? '-') : '-'}
                 </TableCell>
 
                 {/* Izin */}
                 <TableCell align="center" sx={{ fontWeight: 700, color: isCompleted ? 'orange.dark' : 'grey.400' }}>
-                  {isCompleted ? session.summary.Izin : '-'}
+                  {isCompleted ? (session.summary?.Izin ?? '-') : '-'}
                 </TableCell>
 
                 {/* Sakit */}
                 <TableCell align="center" sx={{ fontWeight: 700, color: isCompleted ? 'primary.main' : 'grey.400' }}>
-                  {isCompleted ? session.summary.Sakit : '-'}
+                  {isCompleted ? (session.summary?.Sakit ?? '-') : '-'}
                 </TableCell>
 
                 {/* Alfa */}
                 <TableCell align="center" sx={{ fontWeight: 700, color: isCompleted ? 'error.main' : 'grey.400' }}>
-                  {isCompleted ? session.summary.Alpa : '-'}
+                  {isCompleted ? (session.summary?.Alpa ?? '-') : '-'}
                 </TableCell>
 
                 {/* Status */}

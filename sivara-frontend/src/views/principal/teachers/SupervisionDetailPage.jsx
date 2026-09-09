@@ -50,7 +50,9 @@ import {
 // project imports
 import DetailBreadcrumb from 'ui-component/extended/DetailBreadcrumb';
 import useConfig from 'hooks/useConfig';
-import { INITIAL_SUPERVISIONS } from './mockSupervisionData';
+import Skeleton from '@mui/material/Skeleton';
+import { getSupervisionByIdApi } from 'api/supervision';
+import { adaptSupervision } from './supervisionAdapter';
 import SupervisionAssessmentModal from './SupervisionAssessmentModal';
 import SupervisionPrintDocumentModal from './SupervisionPrintDocumentModal';
 
@@ -62,12 +64,29 @@ export default function SupervisionDetailPage() {
     state: { borderRadius }
   } = useConfig();
 
-  // Find supervision item by ID or default to first
-  const [supervisions, setSupervisions] = useState(INITIAL_SUPERVISIONS);
+  const [detailItem, setDetailItem] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const item = useMemo(() => {
-    return supervisions.find((s) => s.id === id) || supervisions[0];
-  }, [supervisions, id]);
+  useEffect(() => {
+    async function loadItem() {
+      if (!id) return;
+      setIsLoading(true);
+      try {
+        const res = await getSupervisionByIdApi(id);
+        const data = res?.data || res;
+        if (data && data.id) {
+          setDetailItem(adaptSupervision(data));
+        }
+      } catch (err) {
+        console.error('Could not load supervision detail from backend:', err);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    loadItem();
+  }, [id]);
+
+  const item = detailItem;
 
   // Tab State: 0 = Lembar Observasi & Rubrik, 1 = Berkas & Bukti KBM, 2 = Rekam Jejak Coaching
   const [activeTab, setActiveTab] = useState(0);

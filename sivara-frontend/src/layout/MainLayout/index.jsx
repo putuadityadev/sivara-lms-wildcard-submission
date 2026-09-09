@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation, Navigate } from 'react-router-dom';
 
 // material-ui
 import { useTheme } from '@mui/material/styles';
@@ -18,15 +18,15 @@ import Loader from 'ui-component/Loader';
 import useConfig from 'hooks/useConfig';
 import { handlerDrawerOpen, useGetMenuMaster } from 'api/menu';
 
-import { useLocation } from 'react-router-dom';
 import useAuth from 'hooks/useAuth';
 import StudentMobileLayout from 'views/student/components/StudentMobileLayout';
 
 // ==============================|| MAIN LAYOUT ||============================== //
 
 export default function MainLayout() {
-  const { role } = useAuth();
+  const { role, isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
+
   const isStudentMode = role === 'student' || location.pathname.startsWith('/student');
 
   const theme = useTheme();
@@ -48,7 +48,11 @@ export default function MainLayout() {
 
   // horizontal menu-list bar : drawer
 
-  if (menuMasterLoading) return <Loader />;
+  if (isLoading || menuMasterLoading) return <Loader />;
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
 
   // Pure Mobile First Experience for Student (No desktop backoffice sidebar or header)
   if (isStudentMode) {

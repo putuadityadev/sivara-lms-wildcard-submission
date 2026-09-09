@@ -1,6 +1,4 @@
-// ==============================|| SIVARA LMS — STUDENT LEARNING MATERIALS VIEW (MOBILE FIRST) ||============================== //
-
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 // material-ui
 import Box from '@mui/material/Box';
@@ -12,6 +10,7 @@ import TextField from '@mui/material/TextField';
 import InputAdornment from '@mui/material/InputAdornment';
 import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
+import CircularProgress from '@mui/material/CircularProgress';
 
 // assets
 import {
@@ -26,11 +25,51 @@ import { BookIllustration } from 'ui-component/illustrations/MetricIllustrations
 import MaterialCard from '../components/MaterialCard';
 import MaterialDetailModal from '../components/MaterialDetailModal';
 
-// mock data
-import { mockStudentMaterials } from '../components/mockStudentData';
+// API
+import { getAllMaterialsApi } from 'api/materials';
 
 export default function StudentMaterials() {
-  const [materials, setMaterials] = useState(mockStudentMaterials);
+  const [materials, setMaterials] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadMaterials() {
+      setLoading(true);
+      try {
+        const res = await getAllMaterialsApi();
+        if (!isMounted) return;
+        const list = Array.isArray(res) ? res : (res?.data || []);
+        if (list && list.length > 0) {
+          const mapped = list.map((m) => ({
+            id: m.id,
+            title: m.title,
+            subject: m.subject?.name || 'Mata Pelajaran',
+            teacher: m.creator?.fullName || 'Guru Pengampu',
+            session: m.session ? `Pertemuan ${m.session.sessionNumber}` : 'Materi KBM',
+            type: m.type?.toLowerCase() || 'pdf',
+            size: m.fileSize ? `${(m.fileSize / 1024 / 1024).toFixed(1)} MB` : '1.5 MB',
+            readTime: '15 mnt',
+            downloadUrl: m.fileUrl || m.filePath || '#',
+            description: m.description || '',
+            isCompleted: false
+          }));
+          setMaterials(mapped);
+        } else {
+          setMaterials([]);
+        }
+      } catch (err) {
+        console.error('Failed to load materials:', err);
+        if (isMounted) setMaterials([]);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    }
+    loadMaterials();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');

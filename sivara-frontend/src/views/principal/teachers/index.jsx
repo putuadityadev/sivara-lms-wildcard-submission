@@ -1,6 +1,4 @@
-// ==============================|| SIVARA LMS — PRINCIPAL TEACHER SUPERVISION VIEW ||============================== //
-
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 
 // material-ui
 import { useTheme } from '@mui/material/styles';
@@ -11,9 +9,12 @@ import Chip from '@mui/material/Chip';
 import Typography from '@mui/material/Typography';
 import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
+import Skeleton from '@mui/material/Skeleton';
 
 // project imports
 import useConfig from 'hooks/useConfig';
+import { getSupervisionsApi } from 'api/supervision';
+import { adaptSupervision } from './supervisionAdapter';
 
 // sub-components
 import SupervisionHeaderBanner from './SupervisionHeaderBanner';
@@ -26,7 +27,7 @@ import ScheduleSupervisionModal from './ScheduleSupervisionModal';
 import SupervisionDetailModal from './SupervisionDetailModal';
 import SupervisionPrintDocumentModal from './SupervisionPrintDocumentModal';
 
-import { ACTIVE_ACADEMIC_PERIOD, INITIAL_SUPERVISIONS } from './mockSupervisionData';
+import { ACTIVE_ACADEMIC_PERIOD } from './mockSupervisionData';
 
 export default function PrincipalTeachers() {
   const theme = useTheme();
@@ -38,7 +39,32 @@ export default function PrincipalTeachers() {
   const [activeTab, setActiveTab] = useState(0);
 
   // Core Supervisi Data
-  const [supervisions, setSupervisions] = useState(INITIAL_SUPERVISIONS);
+  const [supervisions, setSupervisions] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Fetch supervisions from backend
+  const fetchSupervisions = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const response = await getSupervisionsApi({ limit: 100 });
+      const rawList = Array.isArray(response) ? response : (response?.data || response?.items || []);
+      if (rawList && rawList.length > 0) {
+        const adapted = rawList.map(adaptSupervision).filter(Boolean);
+        setSupervisions(adapted);
+      } else {
+        setSupervisions([]);
+      }
+    } catch (err) {
+      console.error('Failed to fetch supervisions from backend:', err);
+      setSupervisions([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchSupervisions();
+  }, [fetchSupervisions]);
 
   // Modal States
   const [isAssessmentOpen, setIsAssessmentOpen] = useState(false);
@@ -191,25 +217,36 @@ export default function PrincipalTeachers() {
       </Box>
 
       {/* 3. Tab Panels */}
-      {activeTab === 0 && (
-        <SupervisionListTable
-          supervisions={supervisions}
-          onOpenAssessment={handleOpenAssessment}
-          onOpenPrint={handleOpenSinglePrint}
-        />
-      )}
+      {isLoading ? (
+        <Box sx={{ p: 3, bgcolor: 'background.paper', borderRadius: '8px', border: `1px solid ${theme.palette.grey[200]}` }}>
+          <Skeleton variant="text" width="30%" height={36} sx={{ mb: 2 }} />
+          {[1, 2, 3, 4, 5].map((i) => (
+            <Skeleton key={i} variant="rectangular" height={52} sx={{ mb: 1.5, borderRadius: '6px' }} />
+          ))}
+        </Box>
+      ) : (
+        <>
+          {activeTab === 0 && (
+            <SupervisionListTable
+              supervisions={supervisions}
+              onOpenAssessment={handleOpenAssessment}
+              onOpenPrint={handleOpenSinglePrint}
+            />
+          )}
 
-      {activeTab === 1 && (
-        <SupervisionScheduleTimeline
-          supervisions={supervisions}
-          onOpenAssessment={handleOpenAssessment}
-        />
-      )}
+          {activeTab === 1 && (
+            <SupervisionScheduleTimeline
+              supervisions={supervisions}
+              onOpenAssessment={handleOpenAssessment}
+            />
+          )}
 
-      {activeTab === 2 && (
-        <SupervisionActionPlanTab
-          supervisions={supervisions}
-        />
+          {activeTab === 2 && (
+            <SupervisionActionPlanTab
+              supervisions={supervisions}
+            />
+          )}
+        </>
       )}
 
       {/* 4. Bottom Metric Cards Summary (Kept at bottom so table is immediately visible) */}

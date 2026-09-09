@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 
 // material-ui
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -14,6 +14,8 @@ import AuthCardWrapper from './AuthCardWrapper';
 import Logo from 'ui-component/Logo';
 import AuthFooter from 'ui-component/cards/AuthFooter';
 import AuthLogin from './AuthLogin';
+import useAuth from 'hooks/useAuth';
+import Loader from 'ui-component/Loader';
 
 // assets
 import { IconSchool } from '@tabler/icons-react';
@@ -22,6 +24,15 @@ import { IconSchool } from '@tabler/icons-react';
 
 export default function Login() {
   const downMD = useMediaQuery((theme) => theme.breakpoints.down('md'));
+  const { isAuthenticated, isLoading, user } = useAuth();
+
+  if (isLoading) {
+    return <Loader />;
+  }
+
+  if (isAuthenticated && user) {
+    return <Navigate to={user.homePath || `/${user.role}/dashboard`} replace />;
+  }
 
   return (
     <AuthWrapper1>

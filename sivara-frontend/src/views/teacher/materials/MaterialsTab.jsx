@@ -96,6 +96,8 @@ export default function MaterialsTab({
   onSearchChange: externalOnSearchChange,
   onAddMaterial: externalOnAddMaterial,
   onMaterialsUpdate,
+  onSaveMaterial,
+  onDeleteMaterial,
   showToast
 }) {
   const theme = useTheme();
@@ -148,7 +150,7 @@ export default function MaterialsTab({
         (mat.description && mat.description.toLowerCase().includes(q));
 
       const matSessionId = mat.sessionId || 1;
-      const matchSession = selectedSessionFilter === 'all' || matSessionId === Number(selectedSessionFilter);
+      const matchSession = selectedSessionFilter === 'all' || String(matSessionId) === String(selectedSessionFilter);
 
       return matchSearch && matchSession;
     });
@@ -160,7 +162,7 @@ export default function MaterialsTab({
       externalOnAddMaterial(sessionId);
       return;
     }
-    const foundSession = (classData.sessions || []).find((s) => s.id === Number(sessionId)) || classData.sessions?.[0];
+    const foundSession = (classData.sessions || []).find((s) => String(s.id) === String(sessionId)) || classData.sessions?.[0];
     setMaterialToEdit(null);
     setTargetSessionForForm(foundSession);
     setIsFormModalOpen(true);
@@ -188,9 +190,14 @@ export default function MaterialsTab({
   };
 
   const handleSaveMaterial = (savedData, targetSessionId, isEdit) => {
+    if (onSaveMaterial) {
+      onSaveMaterial(savedData, targetSessionId, isEdit);
+      return;
+    }
+
     const updatedMaterials = isEdit
-      ? (classData.materials || []).map((m) => (m.id === savedData.id ? { ...savedData, sessionId: Number(targetSessionId) } : m))
-      : [{ ...savedData, sessionId: Number(targetSessionId) }, ...(classData.materials || [])];
+      ? (classData.materials || []).map((m) => (m.id === savedData.id ? { ...savedData, sessionId: targetSessionId } : m))
+      : [{ ...savedData, sessionId: targetSessionId }, ...(classData.materials || [])];
 
     if (onMaterialsUpdate) {
       onMaterialsUpdate(classData.id, updatedMaterials);
@@ -202,6 +209,12 @@ export default function MaterialsTab({
   };
 
   const handleConfirmDelete = (material) => {
+    if (onDeleteMaterial) {
+      onDeleteMaterial(material);
+      setIsDeleteDialogOpen(false);
+      return;
+    }
+
     const updatedMaterials = (classData.materials || []).filter((m) => m.id !== material.id);
     if (onMaterialsUpdate) {
       onMaterialsUpdate(classData.id, updatedMaterials);

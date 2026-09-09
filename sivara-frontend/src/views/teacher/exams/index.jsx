@@ -1,6 +1,6 @@
 // ==============================|| EXAMS PAGE (PENGELOLAAN UJIAN & PENILAIAN) ||============================== //
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 // material-ui
@@ -9,21 +9,23 @@ import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
+import Skeleton from '@mui/material/Skeleton';
 
 // project imports
 import ActiveClassBanner from 'ui-component/cards/ActiveClassBanner';
 import Modal from 'ui-component/extended/Modal';
 import ClassGrid from 'ui-component/cards/ClassGrid';
 import useConfig from 'hooks/useConfig';
-import { mockClassesData } from 'views/teacher/classes/mockClassesData';
+import { getMyCoursesApi } from 'api/courses';
+import { getTeacherExamsApi } from 'api/exams';
+import { adaptTeacherExam } from './examAdapter';
 
-// exam components & data
+// exam components
 import ExamSummaryCards from './ExamSummaryCards';
 import ExamListTable from './ExamListTable';
 import ExamFormModal from './ExamFormModal';
 import DeleteExamDialog from './DeleteExamDialog';
 import ExamReviewView from './ExamReviewView';
-import { getExamsForClass } from './mockExamsData';
 
 export default function ExamsPage() {
   const theme = useTheme();
@@ -35,18 +37,75 @@ export default function ExamsPage() {
   const classParam = searchParams.get('class');
 
   // Master Classes State
-  const [classesData] = useState(mockClassesData);
+  const [classesData, setClassesData] = useState([]);
+  const [isLoadingCourses, setIsLoadingCourses] = useState(true);
+  const [isLoadingExams, setIsLoadingExams] = useState(true);
 
   // Selected Class State
-  const initialClassId = classParam && classesData.some((c) => c.id === classParam)
-    ? classParam
-    : classesData[0].id;
-
-  const [selectedClassId, setSelectedClassId] = useState(initialClassId);
+  const [selectedClassId, setSelectedClassId] = useState(classParam || '');
   const [isClassModalOpen, setIsClassModalOpen] = useState(false);
 
   // Exams Data State (keyed by classId)
   const [examsMap, setExamsMap] = useState({});
+
+  // Fetch Teacher Courses
+  useEffect(() => {
+    async function loadCourses() {
+      setIsLoadingCourses(true);
+      try {
+        const res = await getMyCoursesApi();
+        const rawList = Array.isArray(res) ? res : (res?.data || []);
+        if (rawList && rawList.length > 0) {
+          const mapped = rawList.map((c) => ({
+            id: c.id,
+            name: c.name || 'Kelas',
+            subject: c.subject?.name || c.name || 'Mata Pelajaran',
+            grade: c.class?.name || 'Kelas 7',
+            studentsCount: c.class?.current_students || 32,
+            schedule: c.schedule || 'Senin 07:30 - 09:00',
+            room: c.room || 'Ruang Kelas',
+            totalPlannedSessions: c.totalPlannedSessions || 14
+          }));
+          setClassesData(mapped);
+          if (!classParam || !mapped.some((m) => m.id === classParam)) {
+            setSelectedClassId(mapped[0].id);
+          }
+        }
+      } catch (err) {
+        console.warn('Could not load courses from backend, using default:', err);
+      } finally {
+        setIsLoadingCourses(false);
+      }
+    }
+    loadCourses();
+  }, [classParam]);
+
+  // Fetch Teacher Exams
+  const loadExams = useCallback(async () => {
+    setIsLoadingExams(true);
+    try {
+      const res = await getTeacherExamsApi();
+      const rawList = Array.isArray(res) ? res : (res?.data || []);
+      if (rawList && rawList.length > 0) {
+        const adapted = rawList.map(adaptTeacherExam).filter(Boolean);
+        const newMap = {};
+        adapted.forEach((ex) => {
+          const cId = ex.classId;
+          if (!newMap[cId]) newMap[cId] = [];
+          newMap[cId].push(ex);
+        });
+        setExamsMap(newMap);
+      }
+    } catch (err) {
+      console.warn('Could not load teacher exams from backend:', err);
+    } finally {
+      setIsLoadingExams(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadExams();
+  }, [loadExams]);
 
   // Sub-view Review State
   const [selectedExamForReview, setSelectedExamForReview] = useState(null);
@@ -86,16 +145,13 @@ export default function ExamsPage() {
 
   // Current active class object
   const currentClass = useMemo(() => {
-    return classesData.find((c) => c.id === selectedClassId) || classesData[0];
+    return classesData.find((c) => c.id === selectedClassId) || classesData[0] || null;
   }, [classesData, selectedClassId]);
 
   // Current class exams list
   const currentExams = useMemo(() => {
-    if (examsMap[selectedClassId]) {
-      return examsMap[selectedClassId];
-    }
-    return getExamsForClass(selectedClassId, currentClass.name, currentClass.subject);
-  }, [examsMap, selectedClassId, currentClass]);
+    return examsMap[selectedClassId] || [];
+  }, [examsMap, selectedClassId]);
 
   // Handle Class Switch
   const handleSelectClass = (cls) => {
@@ -178,10 +234,18 @@ export default function ExamsPage() {
           />
 
           {/* 2. Top Metric KPI Summary */}
-          <ExamSummaryCards
-            exams={currentExams}
-            className={currentClass.name}
-          />
+          {isLoadingExams ? (
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, gap: 2, mb: 3 }}>
+              {[1, 2, 3, 4].map((i) => (
+                <Skeleton key={i} variant="rectangular" height={100} sx={{ borderRadius: `${borderRadius}px` }} />
+              ))}
+            </Box>
+          ) : (
+            <ExamSummaryCards
+              exams={currentExams}
+              className={currentClass.name}
+            />
+          )}
 
           {/* 3. Main Exams List Table */}
           <Card
@@ -193,15 +257,24 @@ export default function ExamsPage() {
               border: `1px solid ${theme.palette.grey[200]}`
             }}
           >
-            <ExamListTable
-              exams={currentExams}
-              onOpenCreateExam={handleOpenCreate}
-              onOpenEditExam={handleOpenEdit}
-              onOpenDeleteExam={handleOpenDelete}
-              onSelectReviewExam={(ex) => setSelectedExamForReview(ex)}
-              searchQuery={searchQuery}
-              onSearchChange={setSearchQuery}
-            />
+            {isLoadingExams ? (
+              <Box sx={{ p: 2 }}>
+                <Skeleton variant="text" width="40%" height={36} sx={{ mb: 2 }} />
+                {[1, 2, 3].map((i) => (
+                  <Skeleton key={i} variant="rectangular" height={56} sx={{ mb: 1.5, borderRadius: '6px' }} />
+                ))}
+              </Box>
+            ) : (
+              <ExamListTable
+                exams={currentExams}
+                onOpenCreateExam={handleOpenCreate}
+                onOpenEditExam={handleOpenEdit}
+                onOpenDeleteExam={handleOpenDelete}
+                onSelectReviewExam={(ex) => setSelectedExamForReview(ex)}
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+              />
+            )}
           </Card>
         </>
       )}

@@ -16,11 +16,31 @@ import AdminAgendaCard from './AdminAgendaCard';
 // user form modal for direct registration shortcut
 import UserFormModal from '../users/UserFormModal';
 
-// mock data
-import { mockAdminDashboardData } from './mockAdminDashboardData';
+import useAuth from 'hooks/useAuth';
 
 export default function AdminDashboard() {
-  const [dashboardData] = useState(mockAdminDashboardData);
+  const { user } = useAuth();
+  const [dashboardData, setDashboardData] = useState({
+    admin: {
+      name: user?.name || 'Administrator',
+      role: 'Administrator Sekolah / Lembaga',
+      school: 'SMP Negeri 6 Denpasar',
+      npsn: '50103456',
+      activePeriod: '2025/2026 • Semester Genap',
+      curriculum: 'Kurikulum Merdeka (Fase D)'
+    },
+    readinessStats: {
+      totalAllocations: 0,
+      mappedAllocations: 0,
+      percentAllocated: 0,
+      totalClasses: 0,
+      classesWithoutHomeroom: 0,
+      totalStudents: 0,
+      totalTeachers: 0,
+      totalStaff: 0
+    },
+    adminTodos: []
+  });
 
   // Quick Action User Modals
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);

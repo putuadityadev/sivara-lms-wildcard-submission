@@ -16,6 +16,7 @@ import {
 } from '@tabler/icons-react';
 
 import { AttendanceIllustration } from 'ui-component/illustrations/MetricIllustrations';
+import useAuth from 'hooks/useAuth';
 
 // student mobile components
 import DaySelectorPills from '../components/DaySelectorPills';
@@ -31,6 +32,7 @@ import {
 
 export default function StudentClasses() {
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   // Day & Schedule State
   const [selectedDay, setSelectedDay] = useState('senin');
@@ -58,7 +60,7 @@ export default function StudentClasses() {
             Jadwal Belajar
           </Typography>
           <Typography variant="caption" sx={{ color: 'grey.500', fontWeight: 500 }}>
-            Kelas 7-A • Semester Ganjil
+            {user?.className || 'Kelas 7A'} • Semester Genap 2025/2026
           </Typography>
         </Box>
         <Button

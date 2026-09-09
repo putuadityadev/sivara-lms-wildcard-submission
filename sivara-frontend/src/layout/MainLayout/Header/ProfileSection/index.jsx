@@ -38,15 +38,13 @@ import {
 export default function ProfileSection() {
   const theme = useTheme();
   const navigate = useNavigate();
-  const { user, role, switchRole, logout } = useAuth();
+  const { user, role, logout } = useAuth();
   const {
     state: { borderRadius }
   } = useConfig();
 
   const [open, setOpen] = useState(false);
   const anchorRef = useRef(null);
-
-  const isDevMode = import.meta.env.DEV || window.location.hostname === 'localhost';
 
   const handleToggle = () => {
     setOpen((prevOpen) => !prevOpen);
@@ -62,12 +60,6 @@ export default function ProfileSection() {
   const handleNavigateProfile = () => {
     setOpen(false);
     navigate('/profile');
-  };
-
-  const handleRoleSwitch = (targetRole) => {
-    switchRole(targetRole);
-    setOpen(false);
-    navigate(`/${targetRole}/dashboard`);
   };
 
   const handleLogout = () => {
@@ -203,42 +195,7 @@ export default function ProfileSection() {
                       </Stack>
                     </Box>
 
-                    {/* FAST ROLE SWITCHER IN DEV MODE */}
-                    {isDevMode && (
-                      <>
-                        <Divider />
-                        <Box sx={{ p: 1.5, bgcolor: 'grey.50' }}>
-                          <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mb: 1 }}>
-                            <IconRefresh size="14px" color={theme.palette.grey[600]} />
-                            <Typography variant="caption" sx={{ fontWeight: 700, color: 'grey.700', fontSize: '0.725rem' }}>
-                              Ganti Role Aktif (Dev Mode):
-                            </Typography>
-                          </Stack>
-                          <Stack direction="row" spacing={0.75} flexWrap="wrap" sx={{ gap: 0.5 }}>
-                            {[
-                              { key: 'teacher', label: 'Guru', icon: IconSchool },
-                              { key: 'student', label: 'Siswa', icon: IconUser },
-                              { key: 'principal', label: 'Kepsek', icon: IconUserCheck },
-                              { key: 'admin', label: 'Admin', icon: IconSettings }
-                            ].map((item) => (
-                              <Chip
-                                key={item.key}
-                                label={item.label}
-                                size="small"
-                                onClick={() => handleRoleSwitch(item.key)}
-                                color={role === item.key ? 'primary' : 'default'}
-                                variant={role === item.key ? 'filled' : 'outlined'}
-                                sx={{
-                                  fontSize: '0.7rem',
-                                  fontWeight: role === item.key ? 700 : 500,
-                                  cursor: 'pointer'
-                                }}
-                              />
-                            ))}
-                          </Stack>
-                        </Box>
-                      </>
-                    )}
+
 
                     <Divider />
 

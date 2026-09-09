@@ -1,0 +1,139 @@
+/**
+ * SIVARA LMS — Central HTTP Client (Axios Transport Layer)
+ *
+ * Multi-tenant Architecture:
+ * ---------------------------
+ * In DEVELOPMENT:
+ *   - Frontend: http://spensixkita.localhost:3000
+ *   - All /api/* requests are intercepted by the Vite dev server proxy (vite.config.mjs)
+ *   - Proxy forwards to localhost:3001 AND injects 'x-tenant-context' header from subdomain
+ *   - No CORS preflight ever hits the browser because the proxy is same-origin
+ *
+ * In PRODUCTION:
+ *   - A real reverse proxy (Nginx / Caddy) does the same job:
+ *       spensixkita.sivara.id → proxy_pass to backend + add_header x-tenant-context spensixkita
+ *
+ * WHAT THIS FILE MUST NOT DO:
+ *   - Must NOT use an absolute cross-origin URL (e.g., http://localhost:3001/api)
+ *     when the proxy handles all routing. Using '/api' (relative) is correct and portable.
+ *   - Must NOT inject x-tenant-id or x-tenant-context headers here.
+ *     This is the proxy's responsibility. The proxy reads the Host subdomain
+ *     and injects the correct tenant header server-side.
+ *
+ * Best Practice Features:
+ * 1. Same-origin base URL (/api) → Zero CORS issues
+ * 2. Dynamic JWT Bearer Authorization header
+ * 3. Automatic Standard Envelope Unwrapping ({ success: true, data: T })
+ * 4. Uniform Error Normalization (ApiError class)
+ * 5. 401 Unauthorized handling & session cleanup
+ */
+
+import axios from 'axios';
+
+// ==============================|| STORAGE KEYS ||============================== //
+
+export const AUTH_TOKEN_KEY = 'sivara_access_token';
+export const AUTH_REFRESH_TOKEN_KEY = 'sivara_refresh_token';
+export const AUTH_USER_KEY = 'sivara_active_user_session';
+
+// ==============================|| CONFIGURATION ||============================== //
+
+/**
+ * Base URL strategy:
+ * - Use '/api' (relative, same-origin) so all requests go through the Vite reverse proxy
+ *   in development, and through Nginx/Caddy in production.
+ * - An absolute URL like 'http://localhost:3001/api' would bypass the proxy and
+ *   cause CORS errors when frontend runs on spensixkita.localhost:3000.
+ */
+const BASE_URL = '/api';
+
+// ==============================|| ERROR CLASS ||============================== //
+
+export class ApiError extends Error {
+  constructor(message, statusCode, originalError = null, errors = null) {
+    super(message);
+    this.name = 'ApiError';
+    this.statusCode = statusCode;
+    this.originalError = originalError;
+    this.errors = errors;
+  }
+}
+
+// ==============================|| AXIOS INSTANCE ||============================== //
+
+const httpClient = axios.create({
+  baseURL: BASE_URL,
+  timeout: 15000,
+  headers: {
+    'Content-Type': 'application/json',
+    Accept: 'application/json'
+  }
+});
+
+// ==============================|| REQUEST INTERCEPTOR ||============================== //
+
+httpClient.interceptors.request.use(
+  (config) => {
+    // Inject Authorization Bearer Token from localStorage.
+    // NOTE: Tenant identification is handled exclusively by the reverse proxy
+    //       (Vite proxy in dev, Nginx in prod) via x-tenant-context header injected
+    //       from the subdomain. We intentionally do NOT inject any tenant header here.
+    const token = localStorage.getItem(AUTH_TOKEN_KEY);
+    if (token && !config.headers.Authorization) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// ==============================|| RESPONSE INTERCEPTOR ||============================== //
+
+httpClient.interceptors.response.use(
+  (response) => {
+    // Standard Envelope Unwrapping
+    // Backend standard: { success: true, message: "...", data: { ... }, timestamp, statusCode }
+    if (response.data && typeof response.data === 'object' && 'data' in response.data) {
+      return response.data.data;
+    }
+    // Fallback for responses without nested data (e.g., login returns tokens at root level)
+    return response.data;
+  },
+  (error) => {
+    const statusCode = error.response?.status || 500;
+    const responseData = error.response?.data;
+
+    // Handle 401 Unauthorized — clear session and notify listeners
+    // Note: Do not trigger session expiry event for failed login attempts
+    const isLoginAttempt = error.config?.url?.includes('/auth/login');
+    if (statusCode === 401 && !isLoginAttempt) {
+      console.warn('[Auth] Session expired or unauthorized. Clearing auth storage...');
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+      localStorage.removeItem(AUTH_REFRESH_TOKEN_KEY);
+      window.dispatchEvent(new CustomEvent('sivara:auth:unauthorized'));
+    }
+
+    // Extract human-readable error message from backend envelope
+    let message = 'Terjadi kesalahan pada sistem.';
+    if (responseData) {
+      if (typeof responseData.message === 'string') {
+        message = responseData.message;
+      } else if (Array.isArray(responseData.message)) {
+        message = responseData.message.join(', ');
+      } else if (responseData.error) {
+        message = responseData.error;
+      }
+    } else if (error.message) {
+      message = error.message;
+    }
+
+    return Promise.reject(
+      new ApiError(message, statusCode, error, responseData?.errors || null)
+    );
+  }
+);
+
+export default httpClient;

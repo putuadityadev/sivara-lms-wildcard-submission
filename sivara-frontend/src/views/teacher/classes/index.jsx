@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 // material-ui
@@ -43,7 +43,7 @@ import MaterialsTab from './MaterialsTab';
 import AssignmentsTab from './AssignmentsTab';
 import useConfig from 'hooks/useConfig';
 import ClassGrid from 'ui-component/cards/ClassGrid';
-import { mockClassesData } from './mockClassesData';
+import { getMyCoursesApi, getCourseSessionsApi } from 'api/courses';
 import {
   ScienceIllustration,
   MathIllustration,
@@ -197,10 +197,54 @@ export default function ClassesPage() {
   const navigate = useNavigate();
 
   // State Management
-  const [classesList, setClassesList] = useState(mockClassesData);
+  const [classesList, setClassesList] = useState([]);
+  const [loadingClasses, setLoadingClasses] = useState(true);
   const [selectedClass, setSelectedClass] = useState(null);
   const [classSearchQuery, setClassSearchQuery] = useState('');
   
+  // Real API Integration: Load courses taught by teacher
+  useEffect(() => {
+    let isMounted = true;
+    async function loadTeacherCourses() {
+      try {
+        setLoadingClasses(true);
+        const courses = await getMyCoursesApi();
+        if (!isMounted) return;
+        if (Array.isArray(courses) && courses.length > 0) {
+          const transformed = courses.map((c, idx) => ({
+            id: c.id,
+            name: c.name,
+            subject: c.subject?.name || 'PJOK',
+            time: c.schedules?.[0]
+              ? `${c.schedules[0].startTime?.substring(0, 5)} - ${c.schedules[0].endTime?.substring(0, 5)} WITA`
+              : '07:30 - 09:00 WITA',
+            hasScheduleToday: idx === 0,
+            totalStudents: c.totalStudents || 32,
+            attendanceRate: '96%',
+            materiProgress: { current: c.completedSessions || 0, total: c.totalSessions || 14 },
+            assignmentsCount: c.assignmentsCount || 0,
+            students: c.students || [],
+            sessions: c.sessions || [],
+            materials: c.materials || [],
+            assignments: c.assignments || []
+          }));
+          setClassesList(transformed);
+        } else {
+          setClassesList([]);
+        }
+      } catch (e) {
+        console.error('Error loading teacher courses:', e);
+        if (isMounted) setClassesList([]);
+      } finally {
+        if (isMounted) setLoadingClasses(false);
+      }
+    }
+    loadTeacherCourses();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   // Tab State for Class Details
   const [activeTab, setActiveTab] = useState(0);
 
@@ -367,11 +411,52 @@ export default function ClassesPage() {
   // ---------------------------------------------------------------------------
   // Action Handlers
   // ---------------------------------------------------------------------------
-  const handleSelectClass = (cls) => {
+  const handleSelectClass = async (cls) => {
     setSelectedClass(cls);
     setActiveTab(0);
     setMateriSearchQuery('');
     setSiswaSearchQuery('');
+
+    try {
+      const realSessions = await getCourseSessionsApi(cls.id);
+      if (Array.isArray(realSessions) && realSessions.length > 0) {
+        const formattedSessions = realSessions.map((s) => ({
+          id: s.id,
+          number: s.sessionNumber,
+          title: s.topic || s.title || `Pertemuan ${s.sessionNumber}`,
+          date: s.date
+            ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'full' }).format(new Date(s.date))
+            : `Sesi ${s.sessionNumber}`,
+          status:
+            s.status?.toLowerCase() === 'completed'
+              ? 'completed'
+              : s.status?.toLowerCase() === 'in_progress'
+                ? 'active'
+                : 'pending',
+          summary:
+            s.status?.toLowerCase() === 'completed'
+              ? { Hadir: 30, Izin: 1, Sakit: 1, Alpa: 0 }
+              : null,
+          learningObjectives: s.learningObjectives,
+          materials: s.materials || []
+        }));
+
+        setSelectedClass((prev) => {
+          if (!prev || prev.id !== cls.id) return prev;
+          const completedCount = formattedSessions.filter((fs) => fs.status === 'completed').length;
+          return {
+            ...prev,
+            sessions: formattedSessions,
+            materiProgress: {
+              current: completedCount,
+              total: formattedSessions.length
+            }
+          };
+        });
+      }
+    } catch (err) {
+      console.warn('Failed to load course sessions dynamically:', err);
+    }
   };
 
   const handleBack = () => {

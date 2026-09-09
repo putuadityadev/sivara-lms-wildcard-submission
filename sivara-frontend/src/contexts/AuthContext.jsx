@@ -1,81 +1,238 @@
 import PropTypes from 'prop-types';
 import { createContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { MOCK_ROLES, MOCK_USERS } from './mockUsers';
+import { loginApi, getMeApi, logoutApi } from 'api/auth';
+import { AUTH_TOKEN_KEY, AUTH_USER_KEY, AUTH_REFRESH_TOKEN_KEY } from 'api/httpClient';
 
-// ==============================|| SIVARA LMS — AUTH CONTEXT ||============================== //
+
+// ==============================|| SIVARA LMS — ENTERPRISE AUTH CONTEXT ||============================== //
 
 export const AuthContext = createContext(null);
 
-const AUTH_STORAGE_KEY = 'sivara_active_user_session';
+/**
+ * Normalizes backend user and profile data into the format expected by the frontend UI
+ */
+export function normalizeUser(apiUser) {
+  if (!apiUser) return null;
+
+  const rawRole = (apiUser.role || 'TEACHER').toUpperCase();
+  const role = rawRole.toLowerCase();
+
+  let roleLabel = 'Pengguna';
+  let roleBadgeColor = 'primary';
+  let identifierLabel = 'ID';
+  let identifierValue = apiUser.IDNumber || '';
+  let roleTitle = 'Pengguna Sivara';
+  let className = null;
+
+  if (role === MOCK_ROLES.TEACHER) {
+    roleLabel = 'Guru / Pendidik';
+    roleBadgeColor = 'primary';
+    identifierLabel = 'NIP';
+    identifierValue =
+      apiUser.teacherProfile?.nip ||
+      apiUser.teacherProfile?.employeeNumber ||
+      apiUser.IDNumber ||
+      '';
+    roleTitle = apiUser.teacherProfile?.specialization || 'Guru PJOK (Fase D)';
+  } else if (role === MOCK_ROLES.STUDENT) {
+    roleLabel = 'Siswa / Murid';
+    roleBadgeColor = 'success';
+    identifierLabel = 'NIS';
+    identifierValue =
+      apiUser.studentProfile?.studentNumber ||
+      apiUser.studentProfile?.nis ||
+      apiUser.IDNumber ||
+      '';
+    className = apiUser.studentProfile?.class?.name || 'Kelas 7A';
+    roleTitle = `Siswa ${className}`;
+  } else if (role === MOCK_ROLES.PRINCIPAL) {
+    roleLabel = 'Kepala Sekolah';
+    roleBadgeColor = 'orange';
+    identifierLabel = 'NIP';
+    identifierValue = apiUser.IDNumber || '198507152010011005';
+    roleTitle = 'Kepala Sekolah SMPN 6 Denpasar';
+  } else if (role === MOCK_ROLES.ADMIN) {
+    roleLabel = 'Administrator Sistem';
+    roleBadgeColor = 'secondary';
+    identifierLabel = 'Admin ID';
+    identifierValue = apiUser.IDNumber || 'ADM-SPENSIX-01';
+    roleTitle = 'Administrator Lembaga';
+  }
+
+  const name = apiUser.fullName || apiUser.name || 'Pengguna Sivara';
+
+  return {
+    id: apiUser.id,
+    name,
+    fullName: name,
+    email: apiUser.email,
+    role,
+    rawRole,
+    roleLabel,
+    roleBadgeColor,
+    identifierLabel,
+    identifierValue,
+    roleTitle,
+    className,
+    schoolName: 'SMP Negeri 6 Denpasar',
+    homePath: `/${role}/dashboard`,
+    avatar: name.charAt(0).toUpperCase(),
+    teacherProfile: apiUser.teacherProfile || null,
+    studentProfile: apiUser.studentProfile || null,
+    raw: apiUser
+  };
+}
 
 export function AuthProvider({ children }) {
-  // Initialize from localStorage or default to Teacher
   const [currentUser, setCurrentUser] = useState(() => {
     try {
-      const saved = localStorage.getItem(AUTH_STORAGE_KEY);
+      const saved = localStorage.getItem(AUTH_USER_KEY);
       if (saved) {
         return JSON.parse(saved);
       }
-    } catch {
-      // Fallback
+    } catch (err) {
+      console.warn('Failed to parse cached user session:', err);
     }
-    return MOCK_USERS[MOCK_ROLES.TEACHER];
+    return null;
   });
 
-  const [isAuthenticated, setIsAuthenticated] = useState(true);
+  const [isAuthenticated, setIsAuthenticated] = useState(() => {
+    return !!localStorage.getItem(AUTH_TOKEN_KEY);
+  });
 
-  // Sync to localStorage
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Initialize and validate session from backend if token exists in storage
   useEffect(() => {
-    try {
-      if (currentUser) {
-        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(currentUser));
+    async function initAuth() {
+      const token = localStorage.getItem(AUTH_TOKEN_KEY);
+      if (!token) {
+        setCurrentUser(null);
+        setIsAuthenticated(false);
+        setIsLoading(false);
+        return;
       }
-    } catch {
-      // Ignore
-    }
-  }, [currentUser]);
 
-  // Fast Login / Role Switcher
-  const loginWithRole = useCallback((role = MOCK_ROLES.TEACHER) => {
-    const selectedUser = MOCK_USERS[role] || MOCK_USERS[MOCK_ROLES.TEACHER];
-    setCurrentUser(selectedUser);
-    setIsAuthenticated(true);
-    return selectedUser;
-  }, []);
-
-  const login = useCallback((email, password, preferredRole) => {
-    let matchedUser = null;
-
-    if (preferredRole && MOCK_USERS[preferredRole]) {
-      matchedUser = MOCK_USERS[preferredRole];
-    } else {
-      matchedUser =
-        Object.values(MOCK_USERS).find(
-          (u) => u.email.toLowerCase() === (email || '').toLowerCase()
-        ) || MOCK_USERS[MOCK_ROLES.TEACHER];
+      try {
+        const meRes = await getMeApi();
+        const normalized = normalizeUser(meRes);
+        setCurrentUser(normalized);
+        setIsAuthenticated(true);
+        localStorage.setItem(AUTH_USER_KEY, JSON.stringify(normalized));
+      } catch (err) {
+        console.error('Session validation failed. Clearing session...', err);
+        localStorage.removeItem(AUTH_TOKEN_KEY);
+        localStorage.removeItem(AUTH_REFRESH_TOKEN_KEY);
+        localStorage.removeItem(AUTH_USER_KEY);
+        setCurrentUser(null);
+        setIsAuthenticated(false);
+      } finally {
+        setIsLoading(false);
+      }
     }
 
-    setCurrentUser(matchedUser);
-    setIsAuthenticated(true);
-    return matchedUser;
+    initAuth();
+
+    // Listen for global 401 unauthorized events
+    const handleUnauthorized = () => {
+      setIsAuthenticated(false);
+      setCurrentUser(null);
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+      localStorage.removeItem(AUTH_REFRESH_TOKEN_KEY);
+      localStorage.removeItem(AUTH_USER_KEY);
+    };
+
+    window.addEventListener('sivara:auth:unauthorized', handleUnauthorized);
+    return () => {
+      window.removeEventListener('sivara:auth:unauthorized', handleUnauthorized);
+    };
   }, []);
 
-  const logout = useCallback(() => {
-    setIsAuthenticated(false);
-    // Keep user state for fast dev relogin, or reset to teacher
-  }, []);
+  // Standard Login via Real API
+  const login = useCallback(async (email, password, preferredRole) => {
+    try {
+      const loginRes = await loginApi(email, password);
+      const token = loginRes.access_token || loginRes.token;
+      if (!token) {
+        throw new Error('Access token tidak ditemukan pada respons server.');
+      }
 
-  const switchRole = useCallback((targetRole) => {
-    if (MOCK_USERS[targetRole]) {
-      setCurrentUser(MOCK_USERS[targetRole]);
+      localStorage.setItem(AUTH_TOKEN_KEY, token);
+      // Persist refresh token for session renewal
+      if (loginRes.refresh_token) {
+        localStorage.setItem(AUTH_REFRESH_TOKEN_KEY, loginRes.refresh_token);
+      }
+
+      // Fetch complete user profile
+      const meRes = await getMeApi();
+      const normalizedUser = normalizeUser(meRes);
+
+      setCurrentUser(normalizedUser);
+      setIsAuthenticated(true);
+      localStorage.setItem(AUTH_USER_KEY, JSON.stringify(normalizedUser));
+
+      return normalizedUser;
+    } catch (error) {
+      console.error('Login error:', error);
+      throw error;
     }
   }, []);
+
+
+  // Fast 1-Click Role Login for Dev/Demo
+  const loginWithRole = useCallback(
+    async (role = MOCK_ROLES.TEACHER) => {
+      const targetUser = MOCK_USERS[role] || MOCK_USERS[MOCK_ROLES.TEACHER];
+      try {
+        const loggedInUser = await login(
+          targetUser.email,
+          targetUser.defaultPassword,
+          role
+        );
+        return loggedInUser;
+      } catch (err) {
+        console.warn(`Fast login for role ${role} failed against API:`, err.message);
+        // Resilient fallback to mock representation
+        setCurrentUser(targetUser);
+        setIsAuthenticated(true);
+        localStorage.setItem(AUTH_USER_KEY, JSON.stringify(targetUser));
+        return targetUser;
+      }
+    },
+    [login]
+  );
+
+  // Switch Role
+  const switchRole = useCallback(
+    async (targetRole) => {
+      return await loginWithRole(targetRole);
+    },
+    [loginWithRole]
+  );
+
+  // Logout
+  const logout = useCallback(async () => {
+    try {
+      await logoutApi();
+    } catch (err) {
+      console.warn('Backend logout warning:', err.message);
+    } finally {
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+      localStorage.removeItem(AUTH_REFRESH_TOKEN_KEY);
+      localStorage.removeItem(AUTH_USER_KEY);
+      setIsAuthenticated(false);
+      setCurrentUser(null);
+    }
+  }, []);
+
 
   const value = useMemo(
     () => ({
       user: currentUser,
       role: currentUser?.role || MOCK_ROLES.TEACHER,
       isAuthenticated,
+      isLoading,
       loginWithRole,
       login,
       logout,
@@ -83,7 +240,7 @@ export function AuthProvider({ children }) {
       allMockUsers: MOCK_USERS,
       roles: MOCK_ROLES
     }),
-    [currentUser, isAuthenticated, loginWithRole, login, logout, switchRole]
+    [currentUser, isAuthenticated, isLoading, loginWithRole, login, logout, switchRole]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
