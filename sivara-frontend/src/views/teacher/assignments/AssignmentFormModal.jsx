@@ -4,9 +4,7 @@ import { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
 
 // material-ui
-import { useTheme } from '@mui/material/styles';
 import Box from '@mui/material/Box';
-import MenuItem from '@mui/material/MenuItem';
 
 // project imports
 import Modal from 'ui-component/extended/Modal';
@@ -18,9 +16,9 @@ export default function AssignmentFormModal({
   open,
   onClose,
   assignmentToEdit,
+  courses = [],
   onSave
 }) {
-  const theme = useTheme();
   const {
     state: { borderRadius }
   } = useConfig();
@@ -46,20 +44,20 @@ export default function AssignmentFormModal({
     if (assignmentToEdit) {
       setFormData({
         title: assignmentToEdit.title || '',
-        classId: assignmentToEdit.classId || '7a-ipa',
+        classId: assignmentToEdit.classId || (courses[0]?.id || '7a-ipa'),
         sessionId: assignmentToEdit.sessionId || 1,
-        deadlineDate: assignmentToEdit.deadlineDate || '2026-09-10',
-        deadlineTime: assignmentToEdit.deadlineTime || '23:59',
+        deadlineDate: assignmentToEdit.deadline ? assignmentToEdit.deadline.split('T')[0] : '2026-09-10',
+        deadlineTime: assignmentToEdit.deadline ? assignmentToEdit.deadline.split('T')[1].substring(0, 5) : '23:59',
         maxScore: assignmentToEdit.maxScore || 100,
         format: assignmentToEdit.format || 'Dokumen (PDF / Foto)',
-        instructions: assignmentToEdit.instructions || assignmentToEdit.description || '',
+        instructions: assignmentToEdit.instructions || '',
         attachment: assignmentToEdit.attachment || null
       });
     } else {
       setFormData({
         title: '',
-        classId: '7a-ipa',
-        sessionId: 6,
+        classId: courses[0]?.id || '7a-ipa',
+        sessionId: 1,
         deadlineDate: '2026-09-10',
         deadlineTime: '23:59',
         maxScore: 100,
@@ -69,7 +67,7 @@ export default function AssignmentFormModal({
       });
     }
     setErrors({});
-  }, [assignmentToEdit, open]);
+  }, [assignmentToEdit, open, courses]);
 
   const handleChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -119,14 +117,15 @@ export default function AssignmentFormModal({
       return;
     }
 
-    const selectedClass = mockAvailableClasses.find((c) => c.id === formData.classId) || mockAvailableClasses[1];
+    const classList = courses.length > 0 ? courses : mockAvailableClasses;
+    const selectedClass = classList.find((c) => c.id === formData.classId) || classList[0] || {};
 
     const payload = {
       ...(assignmentToEdit || {}),
       id: assignmentToEdit ? assignmentToEdit.id : `asg-${Date.now()}`,
       title: formData.title,
       classId: formData.classId,
-      className: selectedClass.name,
+      className: selectedClass.name || 'Kelas',
       subject: selectedClass.subject || 'Mata Pelajaran',
       sessionId: formData.sessionId,
       sessionTitle: `Pertemuan ${formData.sessionId}`,
@@ -161,14 +160,15 @@ export default function AssignmentFormModal({
     label: `Pertemuan ${num} (Sesi Pembelajaran)`
   }));
 
-  const availableClassOptions = mockAvailableClasses
+  const classList = courses.length > 0 ? courses : mockAvailableClasses;
+  const availableClassOptions = classList
     .filter((c) => c.id !== 'all')
     .map((c) => ({
       value: c.id,
-      label: `${c.name} (${c.totalStudents} Siswa)`
+      label: `${c.name} (${c.totalStudents || 32} Siswa)`
     }));
 
-  const currentClassInfo = mockAvailableClasses.find((c) => c.id === formData.classId)?.name || 'Kelas';
+  const currentClassInfo = classList.find((c) => c.id === formData.classId)?.name || 'Kelas';
 
   return (
     <Modal
@@ -221,6 +221,7 @@ export default function AssignmentFormModal({
               required
               value={formData.deadlineDate}
               onChange={(e) => handleChange('deadlineDate', e.target.value)}
+              InputLabelProps={{ shrink: true }}
               error={Boolean(errors.deadlineDate)}
               helperText={errors.deadlineDate}
             />
@@ -229,6 +230,7 @@ export default function AssignmentFormModal({
               label="Jam Batas Pengumpulan"
               type="time"
               value={formData.deadlineTime}
+              InputLabelProps={{ shrink: true }}
               onChange={(e) => handleChange('deadlineTime', e.target.value)}
             />
           </FormRow>

@@ -59,7 +59,7 @@ export default function Modal({
       }}
       PaperProps={{
         sx: {
-          borderRadius: '24px', // matching rounded.lg in DESIGN.md
+          borderRadius: `${theme.shape?.borderRadius || 12}px`,
           p: 2,
           boxShadow: '0 12px 40px rgba(0, 0, 0, 0.08)',
           border: `1px solid ${theme.vars?.palette?.grey[200] || theme.palette.grey[200]}`,

@@ -90,6 +90,22 @@ httpClient.interceptors.request.use(
   }
 );
 
+// ==============================|| SILENT REFRESH QUEUE ||============================== //
+
+let isRefreshing = false;
+let failedQueue = [];
+
+const processQueue = (error, token = null) => {
+  failedQueue.forEach((prom) => {
+    if (error) {
+      prom.reject(error);
+    } else {
+      prom.resolve(token);
+    }
+  });
+  failedQueue = [];
+};
+
 // ==============================|| RESPONSE INTERCEPTOR ||============================== //
 
 httpClient.interceptors.response.use(
@@ -102,18 +118,67 @@ httpClient.interceptors.response.use(
     // Fallback for responses without nested data (e.g., login returns tokens at root level)
     return response.data;
   },
-  (error) => {
+  async (error) => {
+    const originalRequest = error.config;
     const statusCode = error.response?.status || 500;
     const responseData = error.response?.data;
 
-    // Handle 401 Unauthorized — clear session and notify listeners
-    // Note: Do not trigger session expiry event for failed login attempts
-    const isLoginAttempt = error.config?.url?.includes('/auth/login');
-    if (statusCode === 401 && !isLoginAttempt) {
-      console.warn('[Auth] Session expired or unauthorized. Clearing auth storage...');
-      localStorage.removeItem(AUTH_TOKEN_KEY);
-      localStorage.removeItem(AUTH_REFRESH_TOKEN_KEY);
-      window.dispatchEvent(new CustomEvent('sivara:auth:unauthorized'));
+    const isAuthEndpoint =
+      originalRequest?.url?.includes('/auth/login') ||
+      originalRequest?.url?.includes('/auth/refresh');
+
+    // Handle 401 Unauthorized — Attempt Silent Token Refresh
+    if (statusCode === 401 && !isAuthEndpoint && originalRequest && !originalRequest._retry) {
+      const refreshToken = localStorage.getItem(AUTH_REFRESH_TOKEN_KEY);
+
+      if (refreshToken) {
+        if (isRefreshing) {
+          // If a refresh is already in progress, queue this request
+          return new Promise((resolve, reject) => {
+            failedQueue.push({ resolve, reject });
+          })
+            .then((newToken) => {
+              originalRequest.headers.Authorization = `Bearer ${newToken}`;
+              return httpClient(originalRequest);
+            })
+            .catch((err) => Promise.reject(err));
+        }
+
+        originalRequest._retry = true;
+        isRefreshing = true;
+
+        try {
+          // Use raw axios instance to bypass interceptor recursion
+          const refreshRes = await axios.post(`${BASE_URL}/auth/refresh`, {
+            refresh_token: refreshToken
+          });
+
+          // Unpack new token from refresh response
+          const newAccessToken =
+            refreshRes.data?.data?.access_token ||
+            refreshRes.data?.access_token;
+
+          if (newAccessToken) {
+            localStorage.setItem(AUTH_TOKEN_KEY, newAccessToken);
+            originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+            processQueue(null, newAccessToken);
+            return httpClient(originalRequest);
+          }
+        } catch (refreshErr) {
+          console.warn('[Auth] Refresh token expired or rejected. Logging out...', refreshErr?.message);
+          processQueue(refreshErr, null);
+          localStorage.removeItem(AUTH_TOKEN_KEY);
+          localStorage.removeItem(AUTH_REFRESH_TOKEN_KEY);
+          window.dispatchEvent(new CustomEvent('sivara:auth:unauthorized'));
+        } finally {
+          isRefreshing = false;
+        }
+      } else {
+        // No refresh token available, session is completely expired
+        localStorage.removeItem(AUTH_TOKEN_KEY);
+        localStorage.removeItem(AUTH_REFRESH_TOKEN_KEY);
+        window.dispatchEvent(new CustomEvent('sivara:auth:unauthorized'));
+      }
     }
 
     // Extract human-readable error message from backend envelope

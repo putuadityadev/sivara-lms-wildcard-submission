@@ -18,8 +18,9 @@ import ClassGrid from 'ui-component/cards/ClassGrid';
 import useConfig from 'hooks/useConfig';
 
 // shared tab component
+import NoScheduleIllustration from 'ui-component/illustrations/NoScheduleIllustration';
+import { formatCourseScheduleTime, isCourseScheduledToday } from 'utils/courseScheduleUtils';
 import MaterialsTab from './MaterialsTab';
-import { mockClassesData } from 'views/teacher/classes/mockClassesData';
 
 // API Services
 import { getMyCoursesApi, getCourseSessionsApi } from 'api/courses';
@@ -57,11 +58,11 @@ export default function MaterialsPage() {
   const classParam = searchParams.get('class');
 
   // Master Courses State
-  const [courses, setCourses] = useState(mockClassesData);
+  const [courses, setCourses] = useState([]);
   const [loadingCourses, setLoadingCourses] = useState(true);
 
   // Selected Course
-  const [selectedClassId, setSelectedClassId] = useState(classParam || mockClassesData[0].id);
+  const [selectedClassId, setSelectedClassId] = useState(classParam || '');
   const [isClassModalOpen, setIsClassModalOpen] = useState(false);
 
   // Sessions and Materials for active course
@@ -95,15 +96,13 @@ export default function MaterialsPage() {
         const response = await getMyCoursesApi();
         if (!isMounted) return;
         if (Array.isArray(response) && response.length > 0) {
-          const transformed = response.map((c, idx) => ({
+          const transformed = response.map((c) => ({
             id: c.id,
             name: c.name,
             subject: c.subject?.name || 'PJOK',
             subject_id: c.subject_id || c.subject?.id,
-            time: c.schedules?.[0]
-              ? `${c.schedules[0].startTime?.substring(0, 5)} - ${c.schedules[0].endTime?.substring(0, 5)} WITA`
-              : '07:30 - 09:00 WITA',
-            hasScheduleToday: idx === 0,
+            time: formatCourseScheduleTime(c.schedules),
+            hasScheduleToday: isCourseScheduledToday(c.schedules),
             class_id: c.class_id,
             academic_year_id: c.academic_year_id
           }));
@@ -127,7 +126,7 @@ export default function MaterialsPage() {
 
   // Current active class object
   const currentClass = useMemo(() => {
-    return courses.find((c) => c.id === selectedClassId) || courses[0] || mockClassesData[0];
+    return courses.find((c) => c.id === selectedClassId) || courses[0] || null;
   }, [courses, selectedClassId]);
 
   // ---------------------------------------------------------------------------
@@ -140,13 +139,17 @@ export default function MaterialsPage() {
       // 1. Fetch sessions
       const sessionsRes = await getCourseSessionsApi(courseId);
       const transformedSessions = Array.isArray(sessionsRes) && sessionsRes.length > 0
-        ? sessionsRes.map((s) => ({
-            id: s.id,
-            sessionNumber: s.sessionNumber,
-            title: s.title || `Pertemuan Ke-${s.sessionNumber}`,
-            date: s.date
-          }))
-        : (mockClassesData[0].sessions || []);
+        ? sessionsRes.map((s) => {
+            const num = s.sessionNumber || s.session_number || 1;
+            return {
+              id: s.id,
+              number: num,
+              sessionNumber: num,
+              title: s.topic || s.title || `Pertemuan Ke-${num}`,
+              date: s.date
+            };
+          })
+        : [];
       setSessions(transformedSessions);
 
       // 2. Fetch materials
@@ -189,12 +192,12 @@ export default function MaterialsPage() {
         });
         setMaterials(transformedMats);
       } else {
-        setMaterials(mockClassesData[0].materials || []);
+        setMaterials([]);
       }
     } catch (err) {
-      console.warn('Error loading materials/sessions, using mock fallback:', err);
-      setMaterials(mockClassesData[0].materials || []);
-      setSessions(mockClassesData[0].sessions || []);
+      console.warn('Error loading materials/sessions:', err);
+      setMaterials([]);
+      setSessions([]);
     } finally {
       setLoadingMaterials(false);
     }
@@ -234,7 +237,7 @@ export default function MaterialsPage() {
 
         if (targetSessionId && newMat?.id) {
           try {
-            await linkMaterialToSessionApi(targetSessionId, newMat.id);
+            await linkMaterialToSessionApi(targetSessionId, newMat.id, selectedClassId);
           } catch (linkErr) {
             console.warn('Note: Could not link material to session:', linkErr);
           }

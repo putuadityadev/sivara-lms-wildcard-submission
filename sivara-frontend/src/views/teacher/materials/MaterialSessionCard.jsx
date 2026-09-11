@@ -34,6 +34,7 @@ import {
 
 import useConfig from 'hooks/useConfig';
 import AnimateButton from 'ui-component/extended/AnimateButton';
+import { isDateToday } from 'utils/courseScheduleUtils';
 
 // Helper to determine icon and color based on material type
 export const getMaterialTypeConfig = (type = '', theme) => {
@@ -110,13 +111,14 @@ export default function MaterialSessionCard({
       );
     }
     if (session.status === 'active') {
+      const isToday = isDateToday(session.date);
       return (
         <Chip
           size="small"
-          label="Sesi Hari Ini"
+          label={isToday ? "Sesi Hari Ini" : "Sesi Berjalan"}
           sx={{
-            bgcolor: 'primary.light',
-            color: 'primary.main',
+            bgcolor: isToday ? 'primary.light' : '#fff3e0',
+            color: isToday ? 'primary.main' : '#e65100',
             fontWeight: 600,
             fontSize: '0.72rem',
             height: '22px'

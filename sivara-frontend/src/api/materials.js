@@ -85,10 +85,12 @@ export async function deleteMaterialApi(id) {
  * Link material to a specific course session
  * @param {string} sessionId - Course session UUID
  * @param {string} materialId - Material UUID
+ * @param {string} [courseId] - Course UUID
  * @returns {Promise<object>}
  */
-export async function linkMaterialToSessionApi(sessionId, materialId) {
-  const response = await httpClient.post(`/courses/sessions/${sessionId}/materials`, {
+export async function linkMaterialToSessionApi(sessionId, materialId, courseId = '') {
+  const targetCourseId = courseId || 'course';
+  const response = await httpClient.post(`/courses/${targetCourseId}/sessions/${sessionId}/materials`, {
     materialId
   });
   return response;
@@ -98,9 +100,11 @@ export async function linkMaterialToSessionApi(sessionId, materialId) {
  * Unlink material from a specific course session
  * @param {string} sessionId - Course session UUID
  * @param {string} materialId - Material UUID
+ * @param {string} [courseId] - Course UUID
  * @returns {Promise<object>}
  */
-export async function unlinkMaterialFromSessionApi(sessionId, materialId) {
-  const response = await httpClient.delete(`/courses/sessions/${sessionId}/materials/${materialId}`);
+export async function unlinkMaterialFromSessionApi(sessionId, materialId, courseId = '') {
+  const targetCourseId = courseId || 'course';
+  const response = await httpClient.delete(`/courses/${targetCourseId}/sessions/${sessionId}/materials/${materialId}`);
   return response;
 }

@@ -4,13 +4,11 @@ import { useNavigate } from 'react-router-dom';
 // material-ui
 import { useTheme } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
-import Grid from '@mui/material/Grid';
 import Card from '@mui/material/Card';
 import Button from '@mui/material/Button';
 import Box from '@mui/material/Box';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
-import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
 import Chip from '@mui/material/Chip';
 import LinearProgress from '@mui/material/LinearProgress';
@@ -19,21 +17,20 @@ import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
-import TableContainer from '@mui/material/TableContainer';
 import Table from '@mui/material/Table';
 import TableHead from '@mui/material/TableHead';
+import TableBody from '@mui/material/TableBody';
 import TableRow from '@mui/material/TableRow';
 import TableCell from '@mui/material/TableCell';
-import TableBody from '@mui/material/TableBody';
+import TableContainer from '@mui/material/TableContainer';
+import Grid from '@mui/material/Grid';
 import Paper from '@mui/material/Paper';
 import Avatar from '@mui/material/Avatar';
-import MenuItem from '@mui/material/MenuItem';
 import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
 
 // project imports
 import MainCard from 'ui-component/cards/MainCard';
-import AnimateButton from 'ui-component/extended/AnimateButton';
 import DetailBreadcrumb from 'ui-component/extended/DetailBreadcrumb';
 import Modal from 'ui-component/extended/Modal';
 import { Form, FormRow, FormField, FormActions } from 'ui-component/extended/Form';
@@ -43,7 +40,8 @@ import MaterialsTab from './MaterialsTab';
 import AssignmentsTab from './AssignmentsTab';
 import useConfig from 'hooks/useConfig';
 import ClassGrid from 'ui-component/cards/ClassGrid';
-import { getMyCoursesApi, getCourseSessionsApi } from 'api/courses';
+import { getMyCoursesApi, getCourseWithStudentsApi } from 'api/courses';
+import { formatCourseScheduleTime, isCourseScheduledToday } from 'utils/courseScheduleUtils';
 import {
   ScienceIllustration,
   MathIllustration,
@@ -59,11 +57,8 @@ import {
 
 // assets
 import {
-  IconPlus,
   IconClock,
-  IconFileText,
   IconSearch,
-  IconDownload,
   IconEye
 } from '@tabler/icons-react';
 
@@ -211,17 +206,15 @@ export default function ClassesPage() {
         const courses = await getMyCoursesApi();
         if (!isMounted) return;
         if (Array.isArray(courses) && courses.length > 0) {
-          const transformed = courses.map((c, idx) => ({
+          const transformed = courses.map((c) => ({
             id: c.id,
             name: c.name,
             subject: c.subject?.name || 'PJOK',
-            time: c.schedules?.[0]
-              ? `${c.schedules[0].startTime?.substring(0, 5)} - ${c.schedules[0].endTime?.substring(0, 5)} WITA`
-              : '07:30 - 09:00 WITA',
-            hasScheduleToday: idx === 0,
-            totalStudents: c.totalStudents || 32,
+            time: formatCourseScheduleTime(c.schedules),
+            hasScheduleToday: isCourseScheduledToday(c.schedules),
+            totalStudents: c.class?.current_students || c.totalStudents || 32,
             attendanceRate: '96%',
-            materiProgress: { current: c.completedSessions || 0, total: c.totalSessions || 14 },
+            materiProgress: { current: c.completedSessions || 0, total: c.total_planned_sessions || c.totalSessions || 14 },
             assignmentsCount: c.assignmentsCount || 0,
             students: c.students || [],
             sessions: c.sessions || [],
@@ -255,10 +248,6 @@ export default function ClassesPage() {
   // Dialog States
   const [isRangkumanOpen, setIsRangkumanOpen] = useState(false);
   const [activeSessionSummary, setActiveSessionSummary] = useState(null);
-
-  // Dialog States
-  const [isAddMateriOpen, setIsAddMateriOpen] = useState(false);
-  const [newMateri, setNewMateri] = useState({ title: '', type: 'PDF', size: '2.4 MB', sessionId: 1 });
 
   const [isAddTugasOpen, setIsAddTugasOpen] = useState(false);
   const [newTugas, setNewTugas] = useState({ title: '', deadline: '', points: '100', instructions: '' });
@@ -328,16 +317,19 @@ export default function ClassesPage() {
       // 3. Active session check
       const activeSession = selectedClass.sessions?.find((s) => s.status === 'active');
       if (activeSession) {
+        const isLiveToday = activeSession.isToday;
         todos.push({
           id: `attendance-${activeSession.id}`,
           classId: selectedClass.id,
           type: 'attendance',
-          title: 'Presensi Sesi Aktif',
-          desc: `Pertemuan ${activeSession.number} (${activeSession.title}) sedang berlangsung hari ini.`,
+          title: isLiveToday ? 'Presensi Sesi Hari Ini' : 'Presensi Sesi Berjalan',
+          desc: isLiveToday
+            ? `Pertemuan ${activeSession.number} (${activeSession.title}) sedang berlangsung hari ini.`
+            : `Pertemuan ${activeSession.number} (${activeSession.title}) berstatus aktif dan belum selesai.`,
           actionLabel: 'Isi Presensi',
           targetTab: 0,
           isExternal: true,
-          path: `/attendance?class=${selectedClass.id}`
+          path: `/attendance?class=${selectedClass.id}&session=${activeSession.id}`
         });
       }
 
@@ -376,15 +368,18 @@ export default function ClassesPage() {
 
       const activeSession = cls.sessions?.find((s) => s.status === 'active');
       if (activeSession) {
+        const isLiveToday = activeSession.isToday;
         todos.push({
           id: `attendance-${cls.id}-${activeSession.id}`,
           classId: cls.id,
           type: 'attendance',
           title: `Presensi: ${cls.name}`,
-          desc: `Pertemuan ${activeSession.number} aktif hari ini.`,
+          desc: isLiveToday
+            ? `Pertemuan ${activeSession.number} aktif hari ini.`
+            : `Pertemuan ${activeSession.number} aktif (pertemuan tertunda).`,
           actionLabel: 'Isi Presensi',
           isExternal: true,
-          path: `/attendance?class=${cls.id}`
+          path: `/attendance?class=${cls.id}&session=${activeSession.id}`
         });
       }
     });
@@ -424,6 +419,7 @@ export default function ClassesPage() {
           id: s.id,
           number: s.sessionNumber,
           title: s.topic || s.title || `Pertemuan ${s.sessionNumber}`,
+          rawDate: s.date,
           date: s.date
             ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'full' }).format(new Date(s.date))
             : `Sesi ${s.sessionNumber}`,
@@ -433,6 +429,7 @@ export default function ClassesPage() {
               : s.status?.toLowerCase() === 'in_progress'
                 ? 'active'
                 : 'pending',
+          isToday: isDateToday(s.date),
           summary:
             s.status?.toLowerCase() === 'completed'
               ? { Hadir: 30, Izin: 1, Sakit: 1, Alpa: 0 }
@@ -457,46 +454,63 @@ export default function ClassesPage() {
     } catch (err) {
       console.warn('Failed to load course sessions dynamically:', err);
     }
+
+    try {
+      const [studentsRes, attendanceSummaryRes] = await Promise.allSettled([
+        getCourseWithStudentsApi(cls.id),
+        getCourseAttendanceSummaryApi(cls.id)
+      ]);
+
+      const attMap = {};
+      if (attendanceSummaryRes.status === 'fulfilled' && attendanceSummaryRes.value?.students) {
+        attendanceSummaryRes.value.students.forEach((s) => {
+          attMap[s.studentId] = s;
+        });
+      }
+
+      let mappedStudents = [];
+      if (studentsRes.status === 'fulfilled' && studentsRes.value?.enrolled_students?.length > 0) {
+        mappedStudents = studentsRes.value.enrolled_students.map((s, idx) => {
+          const att = attMap[s.id];
+          return {
+            id: s.id,
+            nis: s.studentNumber || (4073 + idx).toString(),
+            name: s.fullName || s.name || `Siswa ${idx + 1}`,
+            attendanceRate: att ? `${att.attendancePercentage}%` : '100%',
+            avgGrade: 85,
+            gradeExam: 88,
+            status: 'Aktif'
+          };
+        });
+      } else if (attendanceSummaryRes.status === 'fulfilled' && attendanceSummaryRes.value?.students?.length > 0) {
+        mappedStudents = attendanceSummaryRes.value.students.map((s, idx) => ({
+          id: s.studentId,
+          nis: s.idNumber || (4073 + idx).toString(),
+          name: s.studentName,
+          attendanceRate: `${s.attendancePercentage}%`,
+          avgGrade: 85,
+          gradeExam: 88,
+          status: 'Aktif'
+        }));
+      }
+
+      if (mappedStudents.length > 0) {
+        setSelectedClass((prev) => {
+          if (!prev || prev.id !== cls.id) return prev;
+          return {
+            ...prev,
+            students: mappedStudents,
+            totalStudents: mappedStudents.length
+          };
+        });
+      }
+    } catch (err) {
+      console.warn('Failed to load students dynamically:', err);
+    }
   };
 
   const handleBack = () => {
     setSelectedClass(null);
-  };
-
-  // Add Material Logic
-  const handleSaveMateri = () => {
-    if (!newMateri.title.trim()) {
-      showToast('Judul materi tidak boleh kosong!', 'error');
-      return;
-    }
-
-    const updatedMaterials = [
-      ...selectedClass.materials,
-      {
-        id: `m-${Date.now()}`,
-        title: newMateri.title,
-        type: newMateri.type,
-        date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
-        size: newMateri.size || '2.4 MB',
-        sessionId: Number(newMateri.sessionId || 1)
-      }
-    ];
-
-    // Update active class state and class list state
-    const updatedClass = {
-      ...selectedClass,
-      materials: updatedMaterials,
-      materiProgress: {
-        ...selectedClass.materiProgress,
-        current: Math.min(selectedClass.materiProgress.current + 1, selectedClass.materiProgress.total)
-      }
-    };
-
-    setSelectedClass(updatedClass);
-    setClassesList(classesList.map((c) => (c.id === selectedClass.id ? updatedClass : c)));
-    setIsAddMateriOpen(false);
-    setNewMateri({ title: '', type: 'PDF', size: '2.4 MB', sessionId: 1 });
-    showToast('Materi pembelajaran berhasil ditambahkan!', 'success');
   };
 
   // Add Assignment Logic
@@ -506,12 +520,30 @@ export default function ClassesPage() {
       return;
     }
 
+    let formattedDeadline = newTugas.deadline || 'Senin depan, 23:59';
+    if (newTugas.deadline) {
+      try {
+        const d = new Date(newTugas.deadline);
+        if (!isNaN(d.getTime())) {
+          formattedDeadline = `${d.toLocaleDateString('id-ID', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+          })} WIB`;
+        }
+      } catch {
+        formattedDeadline = newTugas.deadline;
+      }
+    }
+
     const updatedAssignments = [
       ...selectedClass.assignments,
       {
         id: `a-${Date.now()}`,
         title: newTugas.title,
-        deadline: newTugas.deadline || 'Senin depan, 23:59',
+        deadline: formattedDeadline,
         submittedCount: 0,
         totalCount: selectedClass.totalStudents,
         status: 'Active'
@@ -565,7 +597,11 @@ export default function ClassesPage() {
           </Box>
 
           {/* Reusable ClassGrid component for consistency and simplicity */}
-          {filteredClasses.length > 0 ? (
+          {loadingClasses ? (
+            <Box sx={{ py: 8, display: 'flex', justifyContent: 'center' }}>
+              <LinearProgress sx={{ width: '50%', borderRadius: 2 }} />
+            </Box>
+          ) : filteredClasses.length > 0 ? (
             <ClassGrid
               classes={filteredClasses}
               onSelect={handleSelectClass}
@@ -835,7 +871,7 @@ export default function ClassesPage() {
                       <TableRow>
                         <TableCell colSpan={7} align="center" sx={{ py: 6 }}>
                           <Typography variant="body1" sx={{ color: 'grey.400' }}>
-                            Tidak ada siswa bernama "{siswaSearchQuery}"
+                            {siswaSearchQuery ? `Tidak ada siswa bernama "${siswaSearchQuery}"` : 'Belum ada data siswa terdaftar di kelas ini.'}
                           </Typography>
                         </TableCell>
                       </TableRow>
@@ -961,10 +997,11 @@ export default function ClassesPage() {
             <FormRow spacing={2}>
               <FormField
                 label="Batas Waktu Pengumpulan (Tenggat)"
-                placeholder="Contoh: Senin, 24 Agustus 2026, 23:59"
+                type="datetime-local"
                 required
                 value={newTugas.deadline}
                 onChange={(e) => setNewTugas({ ...newTugas, deadline: e.target.value })}
+                InputLabelProps={{ shrink: true }}
               />
               <FormField
                 label="Bobot Nilai Maksimal"

@@ -37,12 +37,7 @@ import {
   IconSearch,
   IconEye,
   IconCheck,
-  IconClock,
-  IconAlertCircle,
-  IconFileText,
-  IconUsers,
-  IconAward,
-  IconInfoCircle
+  IconAward
 } from '@tabler/icons-react';
 
 import AnimateButton from 'ui-component/extended/AnimateButton';
@@ -88,8 +83,9 @@ export default function AssignmentDetailView({
 
     const avgScore = countGraded > 0 ? (sum / countGraded).toFixed(1) : '-';
     const submitPercent = total > 0 ? Math.round((submitted / total) * 100) : 0;
+    const gradingPercent = submitted > 0 ? Math.round((graded / submitted) * 100) : 0;
 
-    return { total, submitted, graded, needGrading, avgScore, submitPercent };
+    return { total, submitted, graded, needGrading, avgScore, submitPercent, gradingPercent };
   }, [assignment]);
 
   // Filtered Students List
@@ -97,17 +93,21 @@ export default function AssignmentDetailView({
     if (!assignment || !assignment.submissions) return [];
 
     return assignment.submissions.filter((s) => {
+      const studentNis = String(s.studentNis || s.nis || '');
       const matchSearch =
         s.studentName.toLowerCase().includes(studentSearch.toLowerCase()) ||
-        s.nis.includes(studentSearch);
+        studentNis.includes(studentSearch);
+
+      const isGraded = s.isGraded || (s.score !== null && s.score !== undefined);
+      const isSubmitted = s.status !== 'not_submitted';
 
       let matchStatus = true;
       if (statusFilter === 'need_grading') {
-        matchStatus = s.status === 'submitted' && !s.isGraded;
+        matchStatus = isSubmitted && !isGraded;
       } else if (statusFilter === 'graded') {
-        matchStatus = s.status === 'submitted' && s.isGraded;
+        matchStatus = isGraded;
       } else if (statusFilter === 'not_submitted') {
-        matchStatus = s.status === 'not_submitted';
+        matchStatus = !isSubmitted || s.status === 'not_submitted';
       }
 
       return matchSearch && matchStatus;
@@ -397,22 +397,134 @@ export default function AssignmentDetailView({
                 <TableBody>
                   {filteredSubmissions.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} align="center" sx={{ py: 6 }}>
-                        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                          Tidak ada data siswa yang sesuai dengan filter.
-                        </Typography>
+                      <TableCell colSpan={6} align="center" sx={{ py: 6, px: 3 }}>
+                        {statusFilter === 'need_grading' ? (
+                          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', maxWidth: 460, mx: 'auto' }}>
+                            <Box
+                              sx={{
+                                width: 52,
+                                height: 52,
+                                borderRadius: '50%',
+                                bgcolor: 'success.light',
+                                color: 'success.dark',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                mb: 1.5
+                              }}
+                            >
+                              <IconCheck size={28} stroke={2.5} />
+                            </Box>
+                            <Typography variant="h4" sx={{ fontWeight: 700, color: 'text.primary', mb: 0.75 }}>
+                              Semua Pengumpulan Telah Dinilai! 🎉
+                            </Typography>
+                            <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2.5, lineHeight: 1.6, textAlign: 'center' }}>
+                              Tidak ada tugas siswa yang menunggu penilaian. Semua {summary.graded} tugas yang terkumpul telah berhasil diperiksa dan diberi nilai.
+                            </Typography>
+                            <Stack direction="row" spacing={1.5} justifyContent="center">
+                              <Button
+                                variant="contained"
+                                color="primary"
+                                size="small"
+                                onClick={() => setStatusFilter('graded')}
+                                sx={{ fontWeight: 600, px: 2 }}
+                              >
+                                Lihat Siswa Selesai Dinilai ({summary.graded})
+                              </Button>
+                              <Button
+                                variant="outlined"
+                                color="inherit"
+                                size="small"
+                                onClick={() => setStatusFilter('all')}
+                                sx={{ fontWeight: 600, px: 2 }}
+                              >
+                                Lihat Semua Siswa ({summary.total})
+                              </Button>
+                            </Stack>
+                          </Box>
+                        ) : statusFilter === 'not_submitted' ? (
+                          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', maxWidth: 440, mx: 'auto' }}>
+                            <Typography variant="h4" sx={{ fontWeight: 700, color: 'text.primary', mb: 0.75 }}>
+                              Semua Siswa Telah Mengumpulkan! 👏
+                            </Typography>
+                            <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2.5, textAlign: 'center' }}>
+                              Luar biasa! Seluruh siswa yang terdaftar di kelas telah mengumpulkan tugas ini.
+                            </Typography>
+                            <Button
+                              variant="outlined"
+                              size="small"
+                              onClick={() => setStatusFilter('all')}
+                              sx={{ fontWeight: 600 }}
+                            >
+                              Lihat Semua Siswa ({summary.total})
+                            </Button>
+                          </Box>
+                        ) : statusFilter === 'graded' && summary.graded === 0 ? (
+                          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', maxWidth: 440, mx: 'auto' }}>
+                            <Typography variant="h4" sx={{ fontWeight: 600, color: 'text.primary', mb: 0.75 }}>
+                              Belum Ada Tugas yang Dinilai
+                            </Typography>
+                            <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2.5, textAlign: 'center' }}>
+                              {summary.submitted > 0
+                                ? `Terdapat ${summary.needGrading} siswa yang sudah mengumpulkan dan siap untuk dinilai.`
+                                : 'Belum ada siswa yang mengumpulkan tugas ini.'}
+                            </Typography>
+                            {summary.submitted > 0 && (
+                              <Button
+                                variant="contained"
+                                color="primary"
+                                size="small"
+                                onClick={() => onOpenGrading(assignment)}
+                                sx={{ fontWeight: 600 }}
+                              >
+                                Mulai Penilaian Sekarang
+                              </Button>
+                            )}
+                          </Box>
+                        ) : studentSearch ? (
+                          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', maxWidth: 420, mx: 'auto' }}>
+                            <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'text.primary', mb: 0.5 }}>
+                              Tidak ada siswa dengan kata kunci "{studentSearch}"
+                            </Typography>
+                            <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
+                              Periksa kembali ejaan nama siswa atau NIS yang dicari.
+                            </Typography>
+                            <Button
+                              variant="text"
+                              size="small"
+                              onClick={() => setStudentSearch('')}
+                              sx={{ fontWeight: 600 }}
+                            >
+                              Hapus Pencarian
+                            </Button>
+                          </Box>
+                        ) : (
+                          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', maxWidth: 420, mx: 'auto' }}>
+                            <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.5 }}>
+                              Tidak ada data siswa yang sesuai dengan filter.
+                            </Typography>
+                            <Button
+                              variant="outlined"
+                              size="small"
+                              onClick={() => setStatusFilter('all')}
+                              sx={{ fontWeight: 600 }}
+                            >
+                              Lihat Semua Siswa ({summary.total})
+                            </Button>
+                          </Box>
+                        )}
                       </TableCell>
                     </TableRow>
                   ) : (
                     filteredSubmissions.map((sub, index) => {
-                      const isSubmitted = sub.status === 'submitted';
+                      const canGrade = sub.status !== 'not_submitted';
 
                       return (
                         <TableRow
                           key={sub.studentId}
                           hover
                           sx={{
-                            bgcolor: !isSubmitted ? 'grey.50' : 'inherit',
+                            bgcolor: !canGrade ? 'grey.50' : 'inherit',
                             '& td': {
                               borderBottom: `1px solid ${theme.palette.grey[200]}`
                             },
@@ -446,7 +558,7 @@ export default function AssignmentDetailView({
                                   {sub.studentName}
                                 </Typography>
                                 <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.74rem' }}>
-                                  NIS: {sub.nis}
+                                  NIS: {sub.studentNis || sub.nis || '-'}
                                 </Typography>
                               </Box>
                             </Box>
@@ -454,7 +566,7 @@ export default function AssignmentDetailView({
 
                           {/* 3. Waktu Kumpul */}
                           <TableCell sx={{ py: 1.75 }}>
-                            {isSubmitted ? (
+                            {canGrade ? (
                               <Typography variant="body2" sx={{ color: 'text.primary', fontSize: '0.82rem' }}>
                                 {sub.submittedAt || 'Tepat Waktu'}
                               </Typography>
@@ -467,7 +579,7 @@ export default function AssignmentDetailView({
 
                           {/* 4. Berkas Jawaban (Ramping & Bebas Text Clutter) */}
                           <TableCell sx={{ py: 1.75 }}>
-                            {isSubmitted && sub.file ? (
+                            {canGrade && sub.file ? (
                               <Tooltip title={sub.file.name} arrow placement="top">
                                 <Button
                                   size="small"
@@ -488,7 +600,7 @@ export default function AssignmentDetailView({
                                   Lihat Berkas
                                 </Button>
                               </Tooltip>
-                            ) : isSubmitted ? (
+                            ) : canGrade ? (
                               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                                 Teks Langsung
                               </Typography>
@@ -503,9 +615,9 @@ export default function AssignmentDetailView({
                           <TableCell align="center" sx={{ py: 1.75 }}>
                             {sub.isGraded && sub.score !== null ? (
                               <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'primary.main', fontSize: '0.92rem', whiteSpace: 'nowrap' }}>
-                                {sub.score} <span style={{ fontSize: '0.74rem', color: '#64748b', fontWeight: 400 }}>/ 100</span>
+                                {sub.score} <span style={{ fontSize: '0.74rem', color: '#64748b', fontWeight: 400 }}>/ {assignment.maxScore || 100}</span>
                               </Typography>
-                            ) : isSubmitted ? (
+                            ) : canGrade ? (
                               <Chip
                                 label="Belum Dinilai"
                                 size="small"
@@ -527,7 +639,7 @@ export default function AssignmentDetailView({
 
                           {/* 6. Aksi */}
                           <TableCell align="right" sx={{ py: 1.75 }}>
-                            {isSubmitted && (
+                            {canGrade && (
                               <Button
                                 size="small"
                                 variant="outlined"
@@ -609,14 +721,16 @@ export default function AssignmentDetailView({
 
               {/* 3. Danger: Hapus Tugas */}
               <Button
-                variant="text"
+                variant="outlined"
                 color="error"
                 fullWidth
                 startIcon={<IconTrash size="17px" />}
                 onClick={() => onOpenDelete(assignment)}
                 sx={{
+                  borderColor: 'error.light',
                   color: 'error.main',
                   '&:hover': {
+                    borderColor: 'error.main',
                     bgcolor: 'error.light'
                   }
                 }}
@@ -641,7 +755,7 @@ export default function AssignmentDetailView({
             </Typography>
 
             {/* Submission Progress Bar */}
-            <Box sx={{ mb: 2.5 }}>
+            <Box sx={{ mb: 2 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.75 }}>
                 <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.82rem' }}>
                   Progres Pengumpulan
@@ -659,6 +773,31 @@ export default function AssignmentDetailView({
                   bgcolor: 'grey.200',
                   '& .MuiLinearProgress-bar': {
                     bgcolor: summary.submitPercent === 100 ? 'success.main' : 'primary.main',
+                    borderRadius: 3
+                  }
+                }}
+              />
+            </Box>
+
+            {/* Grading Progress Bar */}
+            <Box sx={{ mb: 2.5 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.75 }}>
+                <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.82rem' }}>
+                  Progres Penilaian
+                </Typography>
+                <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'text.primary' }}>
+                  {summary.graded}/{summary.submitted} Siswa ({summary.gradingPercent}%)
+                </Typography>
+              </Box>
+              <LinearProgress
+                variant="determinate"
+                value={summary.gradingPercent}
+                sx={{
+                  height: 6,
+                  borderRadius: 3,
+                  bgcolor: 'grey.200',
+                  '& .MuiLinearProgress-bar': {
+                    bgcolor: summary.gradingPercent === 100 ? 'success.main' : '#2e7d32',
                     borderRadius: 3
                   }
                 }}

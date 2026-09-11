@@ -136,3 +136,26 @@ export async function getMySubmissionsApi() {
   const response = await httpClient.get('/assignment-submissions/my-submissions');
   return response;
 }
+
+/**
+ * Bulk grade student submissions for an assignment in 1 atomic request
+ * @param {string} assignmentId - Assignment UUID
+ * @param {Array<{ submissionId: string, score: number, feedback?: string, status?: string }>} grades
+ * @returns {Promise<{ message: string, gradedCount: number }>}
+ */
+export async function bulkGradeSubmissionsApi(assignmentId, grades) {
+  const payload = {
+    grades: grades.map((g) => ({
+      submissionId: g.submissionId,
+      score: Number(g.score),
+      feedback: g.feedback || '',
+      status: g.status || 'graded'
+    }))
+  };
+  const response = await httpClient.patch(
+    `/assignment-submissions/assignment/${assignmentId}/bulk-grade`,
+    payload
+  );
+  return response;
+}
+

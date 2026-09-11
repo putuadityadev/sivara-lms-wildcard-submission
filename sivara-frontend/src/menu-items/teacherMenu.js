@@ -19,7 +19,7 @@ const teacherMenu = {
       id: 'dashboard',
       title: 'Beranda',
       type: 'item',
-      url: '/dashboard',
+      url: '/teacher/dashboard',
       icon: IconHome,
       breadcrumbs: false
     },
@@ -27,7 +27,7 @@ const teacherMenu = {
       id: 'classes',
       title: 'Kelas',
       type: 'item',
-      url: '/classes',
+      url: '/teacher/classes',
       icon: IconSchool,
       breadcrumbs: false
     },
@@ -35,7 +35,7 @@ const teacherMenu = {
       id: 'attendance',
       title: 'Absensi',
       type: 'item',
-      url: '/attendance',
+      url: '/teacher/attendance',
       icon: IconCalendarCheck,
       breadcrumbs: false
     },
@@ -43,7 +43,7 @@ const teacherMenu = {
       id: 'assignments',
       title: 'Tugas',
       type: 'item',
-      url: '/assignments',
+      url: '/teacher/assignments',
       icon: IconClipboardText,
       breadcrumbs: false
     },
@@ -51,7 +51,7 @@ const teacherMenu = {
       id: 'materials',
       title: 'Materi',
       type: 'item',
-      url: '/materials',
+      url: '/teacher/materials',
       icon: IconBook,
       breadcrumbs: false
     },
@@ -59,7 +59,7 @@ const teacherMenu = {
       id: 'exams',
       title: 'Ujian',
       type: 'item',
-      url: '/exams',
+      url: '/teacher/exams',
       icon: IconFileCheck,
       breadcrumbs: false
     }

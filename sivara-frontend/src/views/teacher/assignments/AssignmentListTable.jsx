@@ -8,7 +8,6 @@ import { useTheme } from '@mui/material/styles';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
-import Stack from '@mui/material/Stack';
 import LinearProgress from '@mui/material/LinearProgress';
 import TableContainer from '@mui/material/TableContainer';
 import Table from '@mui/material/Table';
@@ -135,17 +134,20 @@ export default function AssignmentListTable({
           {/* Calm & Clean Table Header (Google Material Style) */}
           <TableHead sx={{ bgcolor: 'grey.50' }}>
             <TableRow>
-              <TableCell sx={{ fontWeight: 600, color: 'text.secondary', py: 1.5, fontSize: '0.82rem', width: '44%' }}>
+              <TableCell sx={{ fontWeight: 600, color: 'text.secondary', py: 1.5, fontSize: '0.82rem', width: '36%' }}>
                 Tugas
               </TableCell>
-              <TableCell sx={{ fontWeight: 600, color: 'text.secondary', py: 1.5, fontSize: '0.82rem', width: '22%' }}>
+              <TableCell sx={{ fontWeight: 600, color: 'text.secondary', py: 1.5, fontSize: '0.82rem', width: '18%' }}>
                 Kelas
               </TableCell>
-              <TableCell sx={{ fontWeight: 600, color: 'text.secondary', py: 1.5, fontSize: '0.82rem', width: '18%' }}>
+              <TableCell sx={{ fontWeight: 600, color: 'text.secondary', py: 1.5, fontSize: '0.82rem', width: '16%' }}>
                 Batas Waktu
               </TableCell>
-              <TableCell sx={{ fontWeight: 600, color: 'text.secondary', py: 1.5, fontSize: '0.82rem', width: '10%' }}>
+              <TableCell sx={{ fontWeight: 600, color: 'text.secondary', py: 1.5, fontSize: '0.82rem', width: '12%' }}>
                 Pengumpulan
+              </TableCell>
+              <TableCell sx={{ fontWeight: 600, color: 'text.secondary', py: 1.5, fontSize: '0.82rem', width: '12%' }}>
+                Penilaian
               </TableCell>
               <TableCell align="right" sx={{ fontWeight: 600, color: 'text.secondary', py: 1.5, fontSize: '0.82rem', width: '6%' }}>
                 Aksi
@@ -159,7 +161,9 @@ export default function AssignmentListTable({
               const total = item.totalCount || 30;
               const graded = item.gradedCount || 0;
               const submitPercent = total > 0 ? Math.round((submitted / total) * 100) : 0;
+              const gradePercent = submitted > 0 ? Math.round((graded / submitted) * 100) : 0;
               const isGradedAll = submitted > 0 && graded >= submitted;
+              const needGrading = Math.max(0, submitted - graded);
 
               return (
                 <TableRow
@@ -250,6 +254,28 @@ export default function AssignmentListTable({
                           bgcolor: 'grey.200',
                           '& .MuiLinearProgress-bar': {
                             bgcolor: isGradedAll ? 'success.main' : 'primary.main',
+                            borderRadius: 2
+                          }
+                        }}
+                      />
+                    </Box>
+                  </TableCell>
+
+                  {/* Column 5: Penilaian (Clean Fraction + Progress Bar) */}
+                  <TableCell sx={{ py: 1.75 }}>
+                    <Box sx={{ maxWidth: 110 }}>
+                      <Typography variant="body2" sx={{ color: 'text.primary', fontSize: '0.82rem', fontWeight: 500, mb: 0.5 }}>
+                        {graded}/{submitted} Dinilai
+                      </Typography>
+                      <LinearProgress
+                        variant="determinate"
+                        value={gradePercent}
+                        sx={{
+                          height: 4,
+                          borderRadius: 2,
+                          bgcolor: 'grey.200',
+                          '& .MuiLinearProgress-bar': {
+                            bgcolor: isGradedAll ? 'success.main' : needGrading > 0 ? '#ff9800' : 'grey.400',
                             borderRadius: 2
                           }
                         }}

@@ -10,6 +10,7 @@ import Card from '@mui/material/Card';
 import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
 import Skeleton from '@mui/material/Skeleton';
+import CircularProgress from '@mui/material/CircularProgress';
 
 // project imports
 import ActiveClassBanner from 'ui-component/cards/ActiveClassBanner';
@@ -19,6 +20,7 @@ import useConfig from 'hooks/useConfig';
 import { getMyCoursesApi } from 'api/courses';
 import { getTeacherExamsApi } from 'api/exams';
 import { adaptTeacherExam } from './examAdapter';
+import { formatCourseScheduleTime, isCourseScheduledToday } from 'utils/courseScheduleUtils';
 
 // exam components
 import ExamSummaryCards from './ExamSummaryCards';
@@ -62,9 +64,11 @@ export default function ExamsPage() {
             subject: c.subject?.name || c.name || 'Mata Pelajaran',
             grade: c.class?.name || 'Kelas 7',
             studentsCount: c.class?.current_students || 32,
-            schedule: c.schedule || 'Senin 07:30 - 09:00',
-            room: c.room || 'Ruang Kelas',
-            totalPlannedSessions: c.totalPlannedSessions || 14
+            schedule: formatCourseScheduleTime(c.schedules),
+            time: formatCourseScheduleTime(c.schedules),
+            hasScheduleToday: isCourseScheduledToday(c.schedules),
+            room: c.room || c.schedules?.[0]?.room || 'Ruang Kelas',
+            totalPlannedSessions: c.total_planned_sessions || c.totalPlannedSessions || 14
           }));
           setClassesData(mapped);
           if (!classParam || !mapped.some((m) => m.id === classParam)) {
@@ -214,6 +218,14 @@ export default function ExamsPage() {
     showToast(`Ujian "${exam.title}" telah dihapus.`, 'info');
   };
 
+  if (isLoadingCourses && !currentClass) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 8 }}>
+        <CircularProgress />
+      </Box>
+    );
+  }
+
   return (
     <Box sx={{ minHeight: '100%' }}>
       {/* If looking at full Exam Review sub-view */}
@@ -243,7 +255,7 @@ export default function ExamsPage() {
           ) : (
             <ExamSummaryCards
               exams={currentExams}
-              className={currentClass.name}
+              className={currentClass?.name || ''}
             />
           )}
 
@@ -307,7 +319,7 @@ export default function ExamsPage() {
         onClose={() => setIsFormModalOpen(false)}
         onSave={handleSaveExam}
         examToEdit={examToEdit}
-        currentClassName={currentClass.name}
+        currentClassName={currentClass?.name || ''}
       />
 
       {/* 6. Delete Exam Confirmation Dialog */}

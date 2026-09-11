@@ -3,7 +3,6 @@ import PropTypes from 'prop-types';
 import { useNavigate } from 'react-router-dom';
 
 // material-ui
-import { useTheme } from '@mui/material/styles';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
@@ -16,10 +15,12 @@ import Avatar from '@mui/material/Avatar';
 // assets & icons
 import {
   IconClipboardCheck,
-  IconBookUpload,
+  IconCalendarCheck,
   IconFileCheck,
+  IconAward,
   IconArrowRight,
-  IconCheck
+  IconCheck,
+  IconSparkles
 } from '@tabler/icons-react';
 
 import useConfig from 'hooks/useConfig';
@@ -27,14 +28,24 @@ import useConfig from 'hooks/useConfig';
 // ==============================|| TEACHER AGENDA / TO-DO CARD ||============================== //
 
 export default function TeacherAgendaCard({ todos = [] }) {
-  const theme = useTheme();
   const navigate = useNavigate();
   const {
     state: { borderRadius }
   } = useConfig();
 
-  // Filter: 'all', 'grade', 'material'
+  // Filter: 'all' | 'grade' | 'attendance' | 'supervision' | 'exam'
   const [filterType, setFilterType] = useState('all');
+
+  const counts = useMemo(
+    () => ({
+      all: todos.length,
+      grade: todos.filter((t) => t.category === 'grade').length,
+      attendance: todos.filter((t) => t.category === 'attendance').length,
+      supervision: todos.filter((t) => t.category === 'supervision').length,
+      exam: todos.filter((t) => t.category === 'exam').length
+    }),
+    [todos]
+  );
 
   const filteredTodos = useMemo(() => {
     if (filterType === 'all') return todos;
@@ -45,8 +56,10 @@ export default function TeacherAgendaCard({ todos = [] }) {
     switch (category) {
       case 'grade':
         return <IconClipboardCheck size="16px" />;
-      case 'material':
-        return <IconBookUpload size="16px" />;
+      case 'attendance':
+        return <IconCalendarCheck size="16px" />;
+      case 'supervision':
+        return <IconAward size="16px" />;
       case 'exam':
         return <IconFileCheck size="16px" />;
       default:
@@ -58,23 +71,33 @@ export default function TeacherAgendaCard({ todos = [] }) {
     switch (category) {
       case 'grade':
         return {
-          bg: 'orange.light',
-          color: 'orange.dark'
+          bg: '#fff3e0',
+          color: '#e65100',
+          border: '#ffe0b2'
         };
-      case 'material':
+      case 'attendance':
         return {
-          bg: 'primary.light',
-          color: 'primary.main'
+          bg: '#e3f2fd',
+          color: '#1565c0',
+          border: '#bbdefb'
+        };
+      case 'supervision':
+        return {
+          bg: '#ede7f6',
+          color: '#5e35b1',
+          border: '#d1c4e9'
         };
       case 'exam':
         return {
           bg: '#e8f5e9',
-          color: '#2e7d32'
+          color: '#2e7d32',
+          border: '#c8e6c9'
         };
       default:
         return {
           bg: 'grey.100',
-          color: 'grey.700'
+          color: 'grey.700',
+          border: 'grey.300'
         };
     }
   };
@@ -93,27 +116,27 @@ export default function TeacherAgendaCard({ todos = [] }) {
       {/* 1. Header */}
       <Box sx={{ p: 2.5, pb: 1.75 }}>
         <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.5 }}>
-          <Typography variant="h3" sx={{ fontWeight: 700, color: 'grey.900', fontSize: '1.1rem' }}>
+          <Typography variant="h3" sx={{ fontWeight: 700, color: 'grey.900', fontSize: '1.05rem' }}>
             Agenda Kerja Guru
           </Typography>
           <Chip
-            label={`${todos.length} Tugas`}
+            label={todos.length > 0 ? `${todos.length} Agenda Aktif` : 'Selesai'}
             size="small"
             sx={{
               fontWeight: 700,
               fontSize: '0.725rem',
-              bgcolor: 'primary.light',
-              color: 'primary.main',
+              bgcolor: todos.length > 0 ? 'primary.light' : '#e8f5e9',
+              color: todos.length > 0 ? 'primary.main' : '#2e7d32',
               height: '22px'
             }}
           />
         </Stack>
         <Typography variant="caption" sx={{ color: 'grey.500', display: 'block' }}>
-          Daftar pekerjaan & koreksi yang perlu diselesaikan.
+          Daftar tugas nyata, penilaian siswa & presensi KBM hari ini.
         </Typography>
 
-        {/* 2. Filter Pills */}
-        <Stack direction="row" spacing={0.75} sx={{ mt: 1.75 }}>
+        {/* 2. Dynamic Filter Pills */}
+        <Stack direction="row" spacing={0.75} sx={{ mt: 1.75, flexWrap: 'wrap', gap: 0.5 }}>
           <Button
             size="small"
             variant={filterType === 'all' ? 'contained' : 'outlined'}
@@ -127,7 +150,7 @@ export default function TeacherAgendaCard({ todos = [] }) {
               borderRadius: '6px'
             }}
           >
-            Semua ({todos.length})
+            Semua ({counts.all})
           </Button>
 
           <Button
@@ -140,45 +163,75 @@ export default function TeacherAgendaCard({ todos = [] }) {
               fontSize: '0.725rem',
               py: 0.25,
               px: 1,
-              borderRadius: '6px',
-              color: filterType === 'grade' ? 'white' : 'orange.dark',
-              bgcolor: filterType === 'grade' ? 'orange.main' : 'transparent',
-              borderColor: 'orange.main',
-              '&:hover': {
-                bgcolor: filterType === 'grade' ? 'orange.dark' : 'orange.light',
-                borderColor: 'orange.dark'
-              }
+              borderRadius: '6px'
             }}
           >
-            Penilaian ({todos.filter((t) => t.category === 'grade').length})
+            Penilaian ({counts.grade})
           </Button>
 
           <Button
             size="small"
-            variant={filterType === 'material' ? 'contained' : 'outlined'}
-            color="primary"
-            onClick={() => setFilterType('material')}
+            variant={filterType === 'attendance' ? 'contained' : 'outlined'}
+            color="info"
+            onClick={() => setFilterType('attendance')}
             sx={{
-              fontWeight: filterType === 'material' ? 700 : 600,
+              fontWeight: filterType === 'attendance' ? 700 : 600,
               fontSize: '0.725rem',
               py: 0.25,
               px: 1,
               borderRadius: '6px'
             }}
           >
-            Materi ({todos.filter((t) => t.category === 'material').length})
+            Presensi ({counts.attendance})
           </Button>
+
+          {counts.supervision > 0 && (
+            <Button
+              size="small"
+              variant={filterType === 'supervision' ? 'contained' : 'outlined'}
+              color="secondary"
+              onClick={() => setFilterType('supervision')}
+              sx={{
+                fontWeight: filterType === 'supervision' ? 700 : 600,
+                fontSize: '0.725rem',
+                py: 0.25,
+                px: 1,
+                borderRadius: '6px'
+              }}
+            >
+              Supervisi ({counts.supervision})
+            </Button>
+          )}
+
+          {counts.exam > 0 && (
+            <Button
+              size="small"
+              variant={filterType === 'exam' ? 'contained' : 'outlined'}
+              color="success"
+              onClick={() => setFilterType('exam')}
+              sx={{
+                fontWeight: filterType === 'exam' ? 700 : 600,
+                fontSize: '0.725rem',
+                py: 0.25,
+                px: 1,
+                borderRadius: '6px'
+              }}
+            >
+              Ujian ({counts.exam})
+            </Button>
+          )}
         </Stack>
       </Box>
 
       <Divider />
 
-      {/* 3. Flat Item List (Calm & Minimalist) */}
+      {/* 3. Actionable Items List */}
       <Box sx={{ p: 2, pt: 1 }}>
         <Stack spacing={0}>
           {filteredTodos.length > 0 ? (
             filteredTodos.map((todo, idx) => {
               const colorInfo = getCategoryColor(todo.category);
+              const isUrgent = todo.priority === 'urgent';
               return (
                 <Box
                   key={todo.id}
@@ -204,8 +257,18 @@ export default function TeacherAgendaCard({ todos = [] }) {
                     </Avatar>
 
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.25 }}>
-                        <Typography variant="caption" sx={{ fontWeight: 600, color: 'grey.600' }}>
+                      <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 0.35, flexWrap: 'wrap' }}>
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            fontWeight: 600,
+                            color: 'grey.700',
+                            maxWidth: '160px',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
                           {todo.className}
                         </Typography>
                         <Chip
@@ -215,8 +278,8 @@ export default function TeacherAgendaCard({ todos = [] }) {
                             fontWeight: 600,
                             fontSize: '0.65rem',
                             height: '18px',
-                            bgcolor: colorInfo.bg,
-                            color: colorInfo.color
+                            bgcolor: isUrgent ? '#ffebee' : colorInfo.bg,
+                            color: isUrgent ? '#c62828' : colorInfo.color
                           }}
                         />
                       </Stack>
@@ -227,7 +290,7 @@ export default function TeacherAgendaCard({ todos = [] }) {
                           fontWeight: 600,
                           color: 'grey.900',
                           fontSize: '0.825rem',
-                          lineHeight: 1.3,
+                          lineHeight: 1.35,
                           mb: 0.5
                         }}
                       >
@@ -235,7 +298,17 @@ export default function TeacherAgendaCard({ todos = [] }) {
                       </Typography>
 
                       <Stack direction="row" justifyContent="space-between" alignItems="center">
-                        <Typography variant="caption" sx={{ color: 'grey.500', fontSize: '0.7rem' }}>
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            color: 'grey.500',
+                            fontSize: '0.7rem',
+                            maxWidth: '180px',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
                           {todo.info}
                         </Typography>
                         <Button
@@ -245,11 +318,12 @@ export default function TeacherAgendaCard({ todos = [] }) {
                           endIcon={<IconArrowRight size="13px" />}
                           onClick={() => navigate(todo.link)}
                           sx={{
-                            fontWeight: 600,
+                            fontWeight: 700,
                             fontSize: '0.75rem',
                             py: 0.2,
                             px: 0.75,
-                            borderRadius: '4px'
+                            borderRadius: '4px',
+                            flexShrink: 0
                           }}
                         >
                           {todo.actionText}
@@ -260,22 +334,59 @@ export default function TeacherAgendaCard({ todos = [] }) {
                 </Box>
               );
             })
-          ) : (
-            <Box sx={{ py: 3, textAlign: 'center' }}>
+          ) : todos.length === 0 ? (
+            /* ZERO-INBOX CELEBRATION (When all duties are 100% complete) */
+            <Box sx={{ py: 3.5, px: 1.5, textAlign: 'center' }}>
               <Avatar
                 sx={{
                   bgcolor: '#e8f5e9',
                   color: '#2e7d32',
+                  width: 44,
+                  height: 44,
+                  mx: 'auto',
+                  mb: 1.5
+                }}
+              >
+                <IconCheck size="24px" />
+              </Avatar>
+              <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'grey.900', mb: 0.5 }}>
+                Semua Agenda Selesai 🎉
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'grey.500', display: 'block', mb: 2, lineHeight: 1.4 }}>
+                Tidak ada antrian koreksi tugas atau presensi yang tertunda. KBM Anda berjalan dengan sangat baik!
+              </Typography>
+              <Stack direction="row" spacing={0.75} justifyContent="center" flexWrap="wrap">
+                <Chip
+                  size="small"
+                  icon={<IconCheck size="12px" />}
+                  label="Penilaian Tuntas"
+                  sx={{ bgcolor: '#e8f5e9', color: '#2e7d32', fontWeight: 600, fontSize: '0.675rem' }}
+                />
+                <Chip
+                  size="small"
+                  icon={<IconCheck size="12px" />}
+                  label="Presensi Tertib"
+                  sx={{ bgcolor: '#e3f2fd', color: '#1565c0', fontWeight: 600, fontSize: '0.675rem' }}
+                />
+              </Stack>
+            </Box>
+          ) : (
+            /* EMPTY CATEGORY FILTER */
+            <Box sx={{ py: 3, textAlign: 'center' }}>
+              <Avatar
+                sx={{
+                  bgcolor: 'grey.100',
+                  color: 'grey.500',
                   width: 36,
                   height: 36,
                   mx: 'auto',
                   mb: 1
                 }}
               >
-                <IconCheck size="20px" />
+                <IconSparkles size="18px" />
               </Avatar>
               <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'grey.800' }}>
-                Semua Agenda Selesai
+                Kategori Ini Bersih
               </Typography>
               <Typography variant="caption" sx={{ color: 'grey.500', display: 'block' }}>
                 Tidak ada antrian pekerjaan pada kategori ini.

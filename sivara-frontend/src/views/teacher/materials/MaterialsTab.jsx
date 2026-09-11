@@ -279,7 +279,7 @@ export default function MaterialsTab({
             <MenuItem value="all">Semua Sesi Pertemuan</MenuItem>
             {(classData.sessions || []).map((session) => (
               <MenuItem key={session.id} value={session.id}>
-                Pertemuan {session.number}: {session.title}
+                Pertemuan {session.number || session.sessionNumber || 1}: {session.title}
               </MenuItem>
             ))}
           </TextField>
@@ -376,7 +376,7 @@ export default function MaterialsTab({
                       {sessionInfo ? (
                         <Box>
                           <Chip
-                            label={`Pertemuan ${sessionInfo.number}`}
+                            label={`Pertemuan ${sessionInfo.number || sessionInfo.sessionNumber || 1}`}
                             size="small"
                             sx={{
                               bgcolor: 'primary.light',
@@ -550,7 +550,7 @@ export default function MaterialsTab({
         onClose={() => setIsDeleteDialogOpen(false)}
         onConfirm={handleConfirmDelete}
         material={materialToDelete}
-        sessionTitle={sessionForDelete ? `Pertemuan ${sessionForDelete.number}: ${sessionForDelete.title}` : ''}
+        sessionTitle={sessionForDelete ? `Pertemuan ${sessionForDelete.number || sessionForDelete.sessionNumber || 1}: ${sessionForDelete.title}` : ''}
       />
     </Box>
   );

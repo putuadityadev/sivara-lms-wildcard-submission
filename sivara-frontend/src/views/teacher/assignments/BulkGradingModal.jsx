@@ -99,7 +99,8 @@ export default function BulkGradingModal({
     const scoreVal = Math.min(100, Math.max(0, Number(quickScoreInput)));
     setSubmissionsState((prev) =>
       prev.map((item) => {
-        if (item.status === 'submitted' && (item.currentScore === '' || item.currentScore === null)) {
+        const canGrade = item.status !== 'not_submitted';
+        if (canGrade && (item.currentScore === '' || item.currentScore === null || item.currentScore === undefined)) {
           return { ...item, currentScore: scoreVal };
         }
         return item;
@@ -117,9 +118,11 @@ export default function BulkGradingModal({
     let sumScore = 0;
 
     submissionsState.forEach((item) => {
-      if (item.status === 'submitted') {
+      const isGraded = item.currentScore !== '' && item.currentScore !== null && item.currentScore !== undefined;
+      const isSub = item.status !== 'not_submitted';
+      if (isSub) {
         submitted += 1;
-        if (item.currentScore !== '' && item.currentScore !== null) {
+        if (isGraded) {
           graded += 1;
           sumScore += Number(item.currentScore);
         }
@@ -137,17 +140,21 @@ export default function BulkGradingModal({
   // Filtered submissions
   const filteredSubmissions = useMemo(() => {
     return submissionsState.filter((item) => {
+      const studentNis = String(item.studentNis || item.nis || '');
       const matchSearch =
         item.studentName.toLowerCase().includes(studentSearch.toLowerCase()) ||
-        item.nis.includes(studentSearch);
+        studentNis.includes(studentSearch);
+
+      const isGraded = item.currentScore !== '' && item.currentScore !== null && item.currentScore !== undefined;
+      const isSub = item.status !== 'not_submitted';
 
       let matchStatus = true;
       if (statusFilter === 'need_grading') {
-        matchStatus = item.status === 'submitted' && (item.currentScore === '' || item.currentScore === null);
+        matchStatus = isSub && !isGraded;
       } else if (statusFilter === 'graded') {
-        matchStatus = item.status === 'submitted' && item.currentScore !== '' && item.currentScore !== null;
+        matchStatus = isSub && isGraded;
       } else if (statusFilter === 'not_submitted') {
-        matchStatus = item.status === 'not_submitted';
+        matchStatus = !isSub || item.status === 'not_submitted';
       }
 
       return matchSearch && matchStatus;
@@ -392,22 +399,65 @@ export default function BulkGradingModal({
             <TableBody>
               {filteredSubmissions.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} align="center" sx={{ py: 6 }}>
-                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                      Tidak ada data siswa yang sesuai dengan filter.
-                    </Typography>
+                  <TableCell colSpan={5} align="center" sx={{ py: 6, px: 3 }}>
+                    {statusFilter === 'need_grading' ? (
+                      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', maxWidth: 460, mx: 'auto' }}>
+                        <Typography variant="h4" sx={{ fontWeight: 700, color: 'text.primary', mb: 0.75 }}>
+                          Semua Siswa Telah Diberi Nilai! 🎉
+                        </Typography>
+                        <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2.5, textAlign: 'center' }}>
+                          Tidak ada siswa yang belum dinilai pada tab ini. Anda dapat memeriksa nilai di tab "Selesai" atau langsung klik "Simpan Nilai" di bawah.
+                        </Typography>
+                        <Stack direction="row" spacing={1.5} justifyContent="center">
+                          <Button
+                            variant="contained"
+                            color="primary"
+                            size="small"
+                            onClick={() => setStatusFilter('graded')}
+                            sx={{ fontWeight: 600 }}
+                          >
+                            Lihat Siswa Dinilai ({summary.graded})
+                          </Button>
+                          <Button
+                            variant="outlined"
+                            size="small"
+                            onClick={() => setStatusFilter('all')}
+                            sx={{ fontWeight: 600 }}
+                          >
+                            Lihat Semua ({summary.total})
+                          </Button>
+                        </Stack>
+                      </Box>
+                    ) : (
+                      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', maxWidth: 420, mx: 'auto' }}>
+                        <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.5 }}>
+                          Tidak ada data siswa yang sesuai dengan filter.
+                        </Typography>
+                        <Button
+                          variant="outlined"
+                          size="small"
+                          onClick={() => {
+                            setStatusFilter('all');
+                            setStudentSearch('');
+                          }}
+                          sx={{ fontWeight: 600 }}
+                        >
+                          Tampilkan Semua Siswa ({summary.total})
+                        </Button>
+                      </Box>
+                    )}
                   </TableCell>
                 </TableRow>
               ) : (
                 filteredSubmissions.map((sub, index) => {
-                  const isSubmitted = sub.status === 'submitted';
+                  const canGrade = sub.status !== 'not_submitted';
 
                   return (
                     <TableRow
                       key={sub.studentId}
                       hover
                       sx={{
-                        bgcolor: !isSubmitted ? 'grey.50' : 'inherit',
+                        bgcolor: !canGrade ? 'grey.50' : 'inherit',
                         '&:last-child td, &:last-child th': { border: 0 }
                       }}
                     >
@@ -436,7 +486,7 @@ export default function BulkGradingModal({
                               {sub.studentName}
                             </Typography>
                             <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.76rem' }}>
-                              NIS: {sub.nis}
+                              NIS: {sub.studentNis || sub.nis || '-'}
                             </Typography>
                           </Box>
                         </Box>
@@ -444,7 +494,7 @@ export default function BulkGradingModal({
 
                       {/* 3. Berkas Jawaban */}
                       <TableCell sx={{ py: 2 }}>
-                        {isSubmitted ? (
+                        {canGrade ? (
                           sub.file ? (
                             <Button
                               size="small"
@@ -460,7 +510,7 @@ export default function BulkGradingModal({
                                 justifyContent: 'flex-start'
                               }}
                             >
-                              {sub.file.name.length > 20 ? `${sub.file.name.substring(0, 18)}...` : sub.file.name}
+                              {sub.file.name && sub.file.name.length > 20 ? `${sub.file.name.substring(0, 18)}...` : (sub.file.name || 'Lihat Berkas')}
                             </Button>
                           ) : (
                             <Typography variant="caption" sx={{ color: 'success.dark', fontWeight: 500 }}>
@@ -476,7 +526,7 @@ export default function BulkGradingModal({
 
                       {/* 4. Input Nilai */}
                       <TableCell align="center" sx={{ py: 2 }}>
-                        {isSubmitted ? (
+                        {canGrade ? (
                           <TextField
                             size="small"
                             type="number"
@@ -503,7 +553,7 @@ export default function BulkGradingModal({
                                 margin: 0
                               },
                               '& .MuiOutlinedInput-root': {
-                                bgcolor: sub.currentScore !== '' ? 'primary.light' : '#ffffff'
+                                bgcolor: sub.currentScore !== '' && sub.currentScore !== null && sub.currentScore !== undefined ? '#f0fdf4' : '#ffffff'
                               }
                             }}
                           />
@@ -516,7 +566,7 @@ export default function BulkGradingModal({
 
                       {/* 5. Catatan / Feedback */}
                       <TableCell sx={{ py: 2 }}>
-                        {isSubmitted ? (
+                        {canGrade ? (
                           <TextField
                             size="small"
                             placeholder="Catatan guru..."

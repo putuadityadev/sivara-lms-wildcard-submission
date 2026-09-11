@@ -46,10 +46,11 @@ export default function DashboardPage() {
         const transformedTeacher = {
           name: res.teacher?.fullName || user?.name || 'Pendidik Sivara',
           role: `Guru Mata Pelajaran ${res.teacher?.department || 'PJOK'}`,
-          school: 'SMP Negeri 6 Denpasar',
-          activeSemester: 'Semester Genap 2025/2026',
+          school: res.schoolName || user?.schoolName || 'SMP Negeri 6 Denpasar',
+          activeSemester: res.academicYear || 'Semester Genap 2025/2026',
           currentDate: currentDateStr
         };
+
 
         // Format schedules: combining todaySchedule and recent courses
         let transformedSchedules = [];
@@ -89,55 +90,13 @@ export default function DashboardPage() {
           transformedSchedules = [...transformedSchedules, ...extraCourses];
         }
 
-        // Generate dynamic todos based on real backend metrics
-        const dynamicTodos = [];
-        if (res.stats?.pendingAssignments > 0) {
-          dynamicTodos.push({
-            id: 'td-assign-1',
-            category: 'grade',
-            categoryLabel: 'Penilaian',
-            title: `Koreksi Tugas KBM: Terdapat ${res.stats.pendingAssignments} Penugasan Aktif`,
-            className: 'Kelas 7A (PJOK)',
-            classId: res.recentCourses?.[0]?.id || 'pjok-7a',
-            info: 'Periksa pengumpulan siswa dan masukkan nilai.',
-            badge: `${res.stats.pendingAssignments} Tugas`,
-            link: '/teacher/assignments',
-            actionText: 'Nilai'
-          });
-        }
-
-        if (res.stats?.totalSessions?.completed < res.stats?.totalSessions?.planned) {
-          dynamicTodos.push({
-            id: 'td-kbm-1',
-            category: 'material',
-            categoryLabel: 'KBM Digital',
-            title: `Keterlaksanaan KBM: ${res.stats.totalSessions.completed}/${res.stats.totalSessions.planned} Sesi`,
-            className: 'Semua Rombel',
-            classId: 'all-courses',
-            info: `Tingkat kehadiran rata-rata saat ini ${res.stats.averageAttendanceRate}%`,
-            badge: 'KBM Aktif',
-            link: '/teacher/attendance',
-            actionText: 'Presensi'
-          });
-        }
-
-        dynamicTodos.push({
-          id: 'td-rpp-1',
-          category: 'supervision',
-          categoryLabel: 'Supervisi',
-          title: 'Monitoring Supervisi Pembelajaran Semester Genap',
-          className: 'Kurikulum Merdeka',
-          classId: 'rpp-modul',
-          info: 'Periksa kesiapan Modul Ajar dan Rubrik Asesmen.',
-          badge: 'Supervisi',
-          link: '/teacher/classes',
-          actionText: 'Lihat'
-        });
+        // Use real actionable agendas from backend response (zero dummy / zero hanging logic)
+        const realAgendas = Array.isArray(res.agendas) ? res.agendas : [];
 
         setDashboardData({
           teacher: transformedTeacher,
           schedules: transformedSchedules,
-          teacherTodos: dynamicTodos
+          teacherTodos: realAgendas
         });
       } catch (err) {
         console.error('Error loading real teacher dashboard:', err);

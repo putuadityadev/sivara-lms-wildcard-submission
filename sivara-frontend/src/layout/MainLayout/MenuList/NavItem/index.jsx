@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import { Activity, useEffect, useRef, useState } from 'react';
+import { Activity, useEffect, useRef, useState, useMemo } from 'react';
 import { Link, matchPath, useLocation } from 'react-router-dom';
 
 // material-ui
@@ -33,7 +33,51 @@ export default function NavItem({ item, level, isParents = false, setSelectedID 
 
   const { menuMaster } = useGetMenuMaster();
   const drawerOpen = menuMaster.isDashboardDrawerOpened;
-  const isSelected = !!matchPath({ path: item?.link ? item.link : item.url, end: false }, pathname);
+
+  const isSelected = useMemo(() => {
+    const targetUrl = item?.link || item?.url;
+    if (!targetUrl) return false;
+
+    // 1. Direct matchPath check
+    const isDashboard =
+      item.id === 'dashboard' ||
+      item.id === 'teacher-dashboard' ||
+      targetUrl === '/' ||
+      targetUrl === '/dashboard' ||
+      targetUrl === '/teacher/dashboard';
+
+    if (matchPath({ path: targetUrl, end: isDashboard }, pathname)) {
+      return true;
+    }
+
+    // 2. Root / Dashboard aliases match
+    if (isDashboard && (pathname === '/' || pathname === '/dashboard' || pathname === '/teacher/dashboard' || pathname === '/teacher')) {
+      return true;
+    }
+
+    // 3. Feature segment matching across child/detail sub-pages
+    // e.g. targetUrl = '/teacher/assignments' or '/assignments'
+    // matches pathname = '/teacher/assignments', '/assignments', '/teacher/assignments/123', etc.
+    const targetSegments = targetUrl.split('/').filter(Boolean);
+    const pathSegments = pathname.split('/').filter(Boolean);
+
+    const mainTargetSegment = targetSegments[targetSegments.length - 1];
+    if (mainTargetSegment && mainTargetSegment !== 'dashboard') {
+      if (pathSegments.includes(mainTargetSegment)) {
+        return true;
+      }
+    }
+
+    // 4. Role prefix stripped match
+    const strippedTarget = targetUrl.replace(/^\/(teacher|student|principal|admin)/, '');
+    const strippedPath = pathname.replace(/^\/(teacher|student|principal|admin)/, '');
+
+    if (strippedTarget && strippedTarget !== '/' && strippedPath.startsWith(strippedTarget)) {
+      return true;
+    }
+
+    return false;
+  }, [item?.link, item?.url, item.id, pathname]);
 
   const [hoverStatus, setHover] = useState(false);
 

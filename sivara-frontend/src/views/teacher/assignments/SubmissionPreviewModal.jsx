@@ -20,19 +20,13 @@ import IconButton from '@mui/material/IconButton';
 import Grid from '@mui/material/Grid';
 import InputAdornment from '@mui/material/InputAdornment';
 import Paper from '@mui/material/Paper';
-import Divider from '@mui/material/Divider';
 
 // assets & icons
 import {
   IconX,
   IconDownload,
   IconFileText,
-  IconCheck,
-  IconChevronLeft,
-  IconChevronRight,
-  IconSparkles,
-  IconDeviceFloppy,
-  IconClock
+  IconDeviceFloppy
 } from '@tabler/icons-react';
 
 import AnimateButton from 'ui-component/extended/AnimateButton';
@@ -204,7 +198,7 @@ export default function SubmissionPreviewModal({
                   {assignment.title}
                 </Typography>
                 <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                  Nama: <strong>{submission.studentName}</strong> | NIS: <strong>{submission.nis}</strong> | Kelas: <strong>{assignment.className}</strong>
+                  Nama: <strong>{submission.studentName}</strong> | NIS: <strong>{submission.studentNis || submission.nis || '-'}</strong> | Kelas: <strong>{assignment.className || 'Kelas'}</strong>
                 </Typography>
               </Box>
 
@@ -255,21 +249,21 @@ export default function SubmissionPreviewModal({
               }}
             >
               <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'primary.dark', mb: 1 }}>
-                Nilai Akhir (Skala 0 - 100) <span style={{ color: 'red' }}>*</span>
+                Nilai Akhir (Skala 0 - {assignment.maxScore || 100}) <span style={{ color: 'red' }}>*</span>
               </Typography>
 
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                 <TextField
                   fullWidth
                   size="medium"
-                  placeholder="0 - 100"
+                  placeholder={`0 - ${assignment.maxScore || 100}`}
                   value={score}
                   onChange={(e) => handleScoreChange(e.target.value)}
                   inputProps={{
                     style: { textAlign: 'center', fontWeight: 800, fontSize: '1.4rem', color: theme.palette.primary.main }
                   }}
                   InputProps={{
-                    endAdornment: <InputAdornment position="end">/ 100 Poin</InputAdornment>,
+                    endAdornment: <InputAdornment position="end">/ {assignment.maxScore || 100} Poin</InputAdornment>,
                     sx: { borderRadius: '8px', bgcolor: '#ffffff', height: 50 }
                   }}
                 />

@@ -22,7 +22,7 @@ export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, process.cwd(), '');
     const API_URL = `${env.VITE_APP_BASE_NAME}`;
     const PORT = 3000;
-    const BACKEND_URL = env.VITE_API_BASE_URL?.replace('/api', '') || 'http://localhost:3001';
+    const BACKEND_URL = env.VITE_API_BASE_URL?.replace('/api', '') || 'http://127.0.0.1:3001';
     const DEFAULT_TENANT = env.VITE_DEFAULT_TENANT || 'spensixkita';
 
     return {

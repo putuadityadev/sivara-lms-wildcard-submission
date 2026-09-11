@@ -6,7 +6,6 @@ import { useSearchParams } from 'react-router-dom';
 // material-ui
 import { useTheme } from '@mui/material/styles';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
@@ -38,11 +37,12 @@ import SubmissionPreviewModal from './SubmissionPreviewModal';
 import DeleteConfirmDialog from './DeleteConfirmDialog';
 
 // API Services
-import { getMyCoursesApi } from 'api/courses';
+import { getMyCoursesApi, getCourseWithStudentsApi } from 'api/courses';
 import {
   getAssignmentsByCourseApi,
   getAssignmentSubmissionsApi,
   gradeSubmissionApi,
+  bulkGradeSubmissionsApi,
   createAssignmentApi,
   updateAssignmentApi,
   deleteAssignmentApi
@@ -62,6 +62,35 @@ function formatIndoDate(dateStr) {
   } catch {
     return dateStr;
   }
+}
+
+// Helper: Map raw submission to frontend model
+function mapSubmissionItem(s) {
+  const nis = s.student?.nis || s.student?.IDNumber || (s.student?.email ? s.student.email.replace(/\D/g, '') || '4072' : '4072');
+  const isGraded = s.status === 'graded' || (s.grade !== null && s.grade !== undefined) || (s.score !== null && s.score !== undefined);
+  const scoreVal = s.grade !== null && s.grade !== undefined ? Number(s.grade) : (s.score !== null && s.score !== undefined ? Number(s.score) : null);
+  return {
+    id: s.id,
+    studentId: s.student?.id || s.studentId || s.id,
+    studentName: s.student?.fullName || s.studentName || 'Siswa',
+    nis: nis,
+    studentNis: nis,
+    studentAvatar: s.student?.fullName?.charAt(0) || 'S',
+    avatar: s.student?.fullName?.charAt(0) || 'S',
+    submittedAt: s.submissionDate || s.submittedAt ? formatIndoDate(s.submissionDate || s.submittedAt) : 'Tepat Waktu',
+    status: s.status || (isGraded ? 'graded' : 'submitted'),
+    isGraded: isGraded,
+    score: scoreVal,
+    feedback: s.feedback || '',
+    file: s.filePath
+      ? {
+          name: s.fileName || s.filePath.split('/').pop() || 'jawaban_siswa.pdf',
+          size: 'Tersimpan di Cloud',
+          type: 'file',
+          url: s.filePath
+        }
+      : null
+  };
 }
 
 export default function AssignmentsPage() {
@@ -157,33 +186,46 @@ export default function AssignmentsPage() {
   const loadAssignments = useCallback(async (courseId) => {
     setLoadingAssignments(true);
     try {
-      // Determine target course id to query
-      const targetId = courseId !== 'all' ? courseId : (courses[0]?.id || '19eef423-357b-4153-bedc-bd958cada90d');
-      const response = await getAssignmentsByCourseApi(targetId);
+      let rawAssignments = [];
+      if (courseId !== 'all') {
+        const res = await getAssignmentsByCourseApi(courseId);
+        if (Array.isArray(res)) rawAssignments = res;
+      } else if (courses.length > 0) {
+        // Parallel fetch assignments across all courses taught by the teacher
+        const results = await Promise.allSettled(
+          courses.map((c) => getAssignmentsByCourseApi(c.id))
+        );
+        rawAssignments = results
+          .filter((r) => r.status === 'fulfilled' && Array.isArray(r.value))
+          .flatMap((r) => r.value);
+      }
 
-      if (Array.isArray(response) && response.length > 0) {
-        const transformed = response.map((a) => {
-          const isSubmittedMock = a.sessionId ? 8 : 12;
-          const isGradedMock = a.sessionId ? 8 : 10;
+      if (rawAssignments.length > 0) {
+        const transformed = rawAssignments.map((a) => {
+          const totalCount = a.totalSubmissions || (a.submissions ? a.submissions.length : 32);
+          const submittedCount = a.submittedCount !== undefined ? a.submittedCount : (a.submissions ? a.submissions.filter((s) => s.status !== 'not_submitted').length : 0);
+          const gradedCount = a.gradedCount !== undefined ? a.gradedCount : (a.submissions ? a.submissions.filter((s) => s.status === 'graded' || s.score !== null).length : 0);
+          const isGradedAll = submittedCount > 0 && gradedCount >= submittedCount;
+
           return {
             id: a.id,
             title: a.title,
             description: a.description || '',
             instructions: a.instructions || a.description || '',
             classId: a.courseId,
-            className: a.course?.name || 'PJOK Kelas 7A',
+            className: a.course?.name || 'Kelas',
             subject: a.course?.subject?.name || 'PJOK',
-            sessionId: a.sessionId || 1,
-            sessionTitle: a.session ? `Pertemuan ${a.session.sessionNumber}` : 'Pertemuan KBM',
+            sessionId: a.sessionId || null,
+            sessionTitle: a.session ? `Pertemuan ${a.session.sessionNumber}` : '',
             dueDate: a.dueDate,
             deadline: a.dueDate,
             deadlineFormatted: formatIndoDate(a.dueDate),
             maxScore: a.maxScore || 100,
-            submittedCount: isSubmittedMock,
-            gradedCount: isGradedMock,
-            totalCount: 32,
-            totalStudents: 32,
-            status: isGradedMock >= isSubmittedMock ? 'graded' : 'need_grading',
+            submittedCount: submittedCount,
+            gradedCount: gradedCount,
+            totalCount: totalCount,
+            totalStudents: totalCount,
+            status: isGradedAll ? 'graded' : 'need_grading',
             submissions: []
           };
         });
@@ -199,6 +241,7 @@ export default function AssignmentsPage() {
     }
   }, [courses]);
 
+
   useEffect(() => {
     loadAssignments(selectedClass);
   }, [selectedClass, loadAssignments]);
@@ -209,46 +252,54 @@ export default function AssignmentsPage() {
   const handleViewDetail = async (assignment) => {
     setLoadingDetail(true);
     try {
+      // 1. Fetch real submissions from backend
       const realSubs = await getAssignmentSubmissionsApi(assignment.id);
-      if (Array.isArray(realSubs) && realSubs.length > 0) {
-        const mappedSubs = realSubs.map((s) => ({
-          id: s.id,
-          studentId: s.student?.id || s.id,
-          studentName: s.student?.fullName || 'Siswa',
-          studentNis: s.student?.email ? s.student.email.replace(/\D/g, '') || '4072' : '4072',
-          studentAvatar: s.student?.fullName?.charAt(0) || 'S',
-          submittedAt: formatIndoDate(s.submissionDate || s.createdAt),
-          status: s.status === 'graded' ? 'graded' : 'submitted',
-          isGraded: s.status === 'graded',
-          score: s.grade,
-          feedback: s.feedback || '',
-          file: s.filePath
-            ? {
-                name: s.filePath.split('/').pop() || 'video_praktik.mp4',
-                size: '15.2 MB',
-                type: 'video',
-                url: s.filePath
-              }
-            : null
-        }));
+      let mappedSubs = Array.isArray(realSubs) ? realSubs.map(mapSubmissionItem) : [];
 
-        const gradedCount = mappedSubs.filter((sub) => sub.isGraded).length;
-        setSelectedAssignment({
-          ...assignment,
-          submissions: mappedSubs,
-          submittedCount: mappedSubs.length,
-          gradedCount: gradedCount,
-          totalCount: 32,
-          status: gradedCount >= mappedSubs.length ? 'graded' : 'need_grading'
-        });
-      } else {
-        setSelectedAssignment({
-          ...assignment,
-          submissions: [],
-          submittedCount: 0,
-          gradedCount: 0
-        });
+      // 2. Fetch course enrolled students to include unsubmitted students roster
+      const courseId = assignment.classId || assignment.courseId || assignment.course?.id;
+      if (courseId) {
+        try {
+          const courseData = await getCourseWithStudentsApi(courseId);
+          if (courseData && Array.isArray(courseData.enrolled_students) && courseData.enrolled_students.length > 0) {
+            const submittedStudentIds = new Set(mappedSubs.map((s) => s.studentId));
+            const unsubmittedStudents = courseData.enrolled_students
+              .filter((st) => !submittedStudentIds.has(st.id))
+              .map((st) => {
+                const nis = st.studentNumber || (st.email ? st.email.replace(/\D/g, '') || '4072' : '4072');
+                return {
+                  id: `unsub-${st.id}`,
+                  studentId: st.id,
+                  studentName: st.fullName,
+                  nis: nis,
+                  studentNis: nis,
+                  studentAvatar: st.fullName.charAt(0) || 'S',
+                  avatar: st.fullName.charAt(0) || 'S',
+                  submittedAt: '-',
+                  status: 'not_submitted',
+                  isGraded: false,
+                  score: null,
+                  feedback: '',
+                  file: null
+                };
+              });
+            mappedSubs = [...mappedSubs, ...unsubmittedStudents];
+          }
+        } catch (courseErr) {
+          console.warn('Could not fetch enrolled students for assignment detail:', courseErr);
+        }
       }
+
+      const gradedCount = mappedSubs.filter((sub) => sub.isGraded).length;
+      const submittedCount = mappedSubs.filter((sub) => sub.status !== 'not_submitted').length;
+      setSelectedAssignment({
+        ...assignment,
+        submissions: mappedSubs,
+        submittedCount: submittedCount,
+        gradedCount: gradedCount,
+        totalCount: mappedSubs.length,
+        status: gradedCount >= submittedCount && submittedCount > 0 ? 'graded' : 'need_grading'
+      });
     } catch (err) {
       console.error('Error loading assignment submissions:', err);
       setSelectedAssignment({
@@ -345,32 +396,100 @@ export default function AssignmentsPage() {
   };
 
   // Handlers for Bulk Grading Modal
-  const handleOpenGradingModal = (assignment) => {
-    setSelectedAssignmentForGrading(assignment);
+  const handleOpenGradingModal = async (assignment) => {
+    let targetAssignment = assignment;
+    if (!assignment.submissions || assignment.submissions.length === 0) {
+      try {
+        const realSubs = await getAssignmentSubmissionsApi(assignment.id);
+        let mappedSubs = Array.isArray(realSubs) ? realSubs.map(mapSubmissionItem) : [];
+
+        const courseId = assignment.classId || assignment.courseId || assignment.course?.id;
+        if (courseId) {
+          try {
+            const courseData = await getCourseWithStudentsApi(courseId);
+            if (courseData && Array.isArray(courseData.enrolled_students) && courseData.enrolled_students.length > 0) {
+              const submittedStudentIds = new Set(mappedSubs.map((s) => s.studentId));
+              const unsubmittedStudents = courseData.enrolled_students
+                .filter((st) => !submittedStudentIds.has(st.id))
+                .map((st) => {
+                  const nis = st.studentNumber || (st.email ? st.email.replace(/\D/g, '') || '4072' : '4072');
+                  return {
+                    id: `unsub-${st.id}`,
+                    studentId: st.id,
+                    studentName: st.fullName,
+                    nis: nis,
+                    studentNis: nis,
+                    studentAvatar: st.fullName.charAt(0) || 'S',
+                    avatar: st.fullName.charAt(0) || 'S',
+                    submittedAt: '-',
+                    status: 'not_submitted',
+                    isGraded: false,
+                    score: null,
+                    feedback: '',
+                    file: null
+                  };
+                });
+              mappedSubs = [...mappedSubs, ...unsubmittedStudents];
+            }
+          } catch (courseErr) {
+            console.warn('Could not fetch enrolled students for grading modal:', courseErr);
+          }
+        }
+
+        const gradedCount = mappedSubs.filter((sub) => sub.isGraded).length;
+        const submittedCount = mappedSubs.filter((sub) => sub.status !== 'not_submitted').length;
+        targetAssignment = {
+          ...assignment,
+          submissions: mappedSubs,
+          submittedCount,
+          gradedCount,
+          totalCount: mappedSubs.length,
+          status: gradedCount >= submittedCount && submittedCount > 0 ? 'graded' : 'need_grading'
+        };
+      } catch (err) {
+        console.error('Error fetching submissions for grading modal:', err);
+      }
+    }
+    setSelectedAssignmentForGrading(targetAssignment);
     setIsGradingModalOpen(true);
   };
 
   const handleSaveGrading = async (updatedAssignment, isPublished) => {
     try {
-      // Submit grades to backend for all updated submissions
       const submissions = updatedAssignment.submissions || [];
-      for (const sub of submissions) {
-        if (sub.currentScore !== '' && sub.currentScore !== null && sub.currentScore !== undefined) {
-          try {
-            await gradeSubmissionApi(sub.id, {
-              score: Number(sub.currentScore),
-              feedback: sub.currentFeedback || 'Selesai dinilai.',
-              status: 'graded'
-            });
-          } catch (e) {
-            console.warn(`Could not save grade for sub ${sub.id}:`, e);
-          }
+      const gradesPayload = submissions
+        .filter((sub) => sub.status !== 'not_submitted')
+        .filter((sub) => (sub.currentScore !== '' && sub.currentScore !== null && sub.currentScore !== undefined) || (sub.score !== null && sub.score !== undefined))
+        .map((sub) => ({
+          submissionId: sub.id,
+          score: Number(sub.score !== null && sub.score !== undefined ? sub.score : sub.currentScore),
+          feedback: sub.feedback || sub.currentFeedback || 'Selesai dinilai.',
+          status: 'graded'
+        }));
+
+      if (gradesPayload.length > 0) {
+        try {
+          // 1. Atomic bulk grade API
+          await bulkGradeSubmissionsApi(updatedAssignment.id, gradesPayload);
+        } catch (bulkErr) {
+          console.warn('Bulk grading API fallback to concurrent grading:', bulkErr);
+          // 2. Fallback to concurrent Promise.allSettled
+          await Promise.allSettled(
+            gradesPayload.map((g) =>
+              gradeSubmissionApi(g.submissionId, {
+                score: g.score,
+                feedback: g.feedback,
+                status: g.status
+              })
+            )
+          );
         }
       }
 
-      // Refresh detail
+      // Optimistically update selectedAssignment locally first to prevent empty fallback
       if (selectedAssignment && selectedAssignment.id === updatedAssignment.id) {
-        await handleViewDetail(selectedAssignment);
+        setSelectedAssignment(updatedAssignment);
+        await handleViewDetail(updatedAssignment);
       }
       await loadAssignments(selectedClass);
 
@@ -384,6 +503,7 @@ export default function AssignmentsPage() {
       showToast('Gagal menyimpan nilai massal', 'error');
     }
   };
+
 
   // Handlers for Submission Preview Modal
   const handleOpenSubmissionPreview = (submission, assignment) => {
@@ -402,24 +522,36 @@ export default function AssignmentsPage() {
         status: 'graded'
       });
 
-      // Update local state
+      // Update selectedAssignment directly so submissions are NOT wiped
+      setSelectedAssignment((prev) => {
+        if (!prev || prev.id !== previewAssignmentContext.id) return prev;
+        const currentSubs = prev.submissions || [];
+        const updatedSubs = currentSubs.map((sub) =>
+          sub.id === updatedSubmission.id || sub.studentId === updatedSubmission.studentId
+            ? { ...sub, ...updatedSubmission, isGraded: true, status: 'graded', score: Number(updatedSubmission.score) }
+            : sub
+        );
+        const gradedCount = updatedSubs.filter((s) => s.isGraded).length;
+        const submittedCount = updatedSubs.filter((s) => s.status !== 'not_submitted').length;
+        return {
+          ...prev,
+          submissions: updatedSubs,
+          gradedCount,
+          submittedCount,
+          status: gradedCount >= submittedCount && submittedCount > 0 ? 'graded' : 'need_grading'
+        };
+      });
+
+      // Update assignments list summary counts
       setAssignments((prev) =>
         prev.map((item) => {
           if (item.id === previewAssignmentContext.id) {
-            const updatedSubmissions = (item.submissions || []).map((sub) =>
-              sub.id === updatedSubmission.id ? { ...sub, ...updatedSubmission, isGraded: true, status: 'graded' } : sub
-            );
-            const gradedCount = updatedSubmissions.filter((s) => s.isGraded).length;
-            const updatedItem = {
+            const nextGradedCount = (item.gradedCount || 0) + 1;
+            return {
               ...item,
-              submissions: updatedSubmissions,
-              gradedCount,
-              status: gradedCount >= item.submittedCount ? 'graded' : 'need_grading'
+              gradedCount: nextGradedCount,
+              status: nextGradedCount >= item.submittedCount ? 'graded' : 'need_grading'
             };
-            if (selectedAssignment && selectedAssignment.id === updatedItem.id) {
-              setSelectedAssignment(updatedItem);
-            }
-            return updatedItem;
           }
           return item;
         })
@@ -454,12 +586,16 @@ export default function AssignmentsPage() {
 
   // Available classes for dropdown
   const classDropdownOptions = useMemo(() => {
-    return courses.length > 0 ? courses : mockAvailableClasses;
+    return courses;
   }, [courses]);
 
   return (
     <Box sx={{ minHeight: '100%' }}>
-      {selectedAssignment ? (
+      {loadingDetail ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 8 }}>
+          <CircularProgress size={36} />
+        </Box>
+      ) : selectedAssignment ? (
         /* DETAIL TUGAS VIEW */
         <AssignmentDetailView
           assignment={selectedAssignment}
@@ -492,6 +628,7 @@ export default function AssignmentsPage() {
               <TextField
                 select
                 size="small"
+                disabled={loadingCourses}
                 value={selectedClass}
                 onChange={(e) => setSelectedClass(e.target.value)}
                 sx={{
@@ -601,6 +738,7 @@ export default function AssignmentsPage() {
         open={isFormModalOpen}
         onClose={() => setIsFormModalOpen(false)}
         assignmentToEdit={assignmentToEdit}
+        courses={courses}
         onSave={handleSaveAssignment}
       />
 
@@ -618,9 +756,8 @@ export default function AssignmentsPage() {
         open={isPreviewModalOpen}
         onClose={() => setIsPreviewModalOpen(false)}
         submission={activeSubmission}
-        assignmentTitle={previewAssignmentContext?.title}
-        maxScore={previewAssignmentContext?.maxScore || 100}
-        onSaveGrade={handleSaveSingleGrade}
+        assignment={previewAssignmentContext}
+        onSaveSingleGrade={handleSaveSingleGrade}
       />
 
       {/* MODAL 4: Konfirmasi Hapus Tugas */}

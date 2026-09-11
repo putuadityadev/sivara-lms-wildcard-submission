@@ -121,12 +121,29 @@ export function AuthProvider({ children }) {
         setIsAuthenticated(true);
         localStorage.setItem(AUTH_USER_KEY, JSON.stringify(normalized));
       } catch (err) {
-        console.error('Session validation failed. Clearing session...', err);
-        localStorage.removeItem(AUTH_TOKEN_KEY);
-        localStorage.removeItem(AUTH_REFRESH_TOKEN_KEY);
-        localStorage.removeItem(AUTH_USER_KEY);
-        setCurrentUser(null);
-        setIsAuthenticated(false);
+        console.warn('Session validation check error:', err?.message || err);
+        const isUnauthorized = err.statusCode === 401 || err.response?.status === 401;
+        if (isUnauthorized) {
+          console.warn('[Auth] Token expired or invalid (401). Clearing session...');
+          localStorage.removeItem(AUTH_TOKEN_KEY);
+          localStorage.removeItem(AUTH_REFRESH_TOKEN_KEY);
+          localStorage.removeItem(AUTH_USER_KEY);
+          setCurrentUser(null);
+          setIsAuthenticated(false);
+        } else {
+          // Network error, ECONNREFUSED, or backend restarting:
+          // Keep session active from cached AUTH_USER_KEY instead of logging out
+          const saved = localStorage.getItem(AUTH_USER_KEY);
+          if (saved) {
+            try {
+              const cached = JSON.parse(saved);
+              setCurrentUser(cached);
+              setIsAuthenticated(true);
+            } catch {
+              // ignore json parse error
+            }
+          }
+        }
       } finally {
         setIsLoading(false);
       }

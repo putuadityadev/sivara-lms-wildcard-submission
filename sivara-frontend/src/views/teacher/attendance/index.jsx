@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 // material-ui
@@ -31,7 +31,6 @@ import CircularProgress from '@mui/material/CircularProgress';
 // icons
 import SaveIcon from '@mui/icons-material/Save';
 import GroupAddIcon from '@mui/icons-material/GroupAdd';
-import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 
 // project imports
 import MainCard from 'ui-component/cards/MainCard';
@@ -39,10 +38,17 @@ import Alert from 'ui-component/extended/Alert';
 import Modal from 'ui-component/extended/Modal';
 import ClassGrid from 'ui-component/cards/ClassGrid';
 import ActiveClassBanner from 'ui-component/cards/ActiveClassBanner';
-import { mockClassesData } from 'views/teacher/classes/mockClassesData';
 import AttendanceHistory from './AttendanceHistory';
 import useConfig from 'hooks/useConfig';
 import NoScheduleIllustration from 'ui-component/illustrations/NoScheduleIllustration';
+import {
+  formatCourseScheduleTime,
+  isCourseScheduledToday,
+  isDateToday,
+  formatIndoDate,
+  getTodayDayNameIndo,
+  getTodayFormattedIndo
+} from 'utils/courseScheduleUtils';
 
 // API Services
 import { getMyCoursesApi, getCourseSessionsApi } from 'api/courses';
@@ -51,23 +57,6 @@ import {
   recordBulkAttendanceApi,
   STATUS_MAP_BACKEND_TO_UI
 } from 'api/attendance';
-
-// Helper: Format Date in Indonesian Locale
-function formatIndoDate(dateStr) {
-  if (!dateStr) return '-';
-  try {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return dateStr;
-    return d.toLocaleDateString('id-ID', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric'
-    });
-  } catch {
-    return dateStr;
-  }
-}
 
 // ==============================|| ATTENDANCE PAGE ||============================== //
 
@@ -79,13 +68,14 @@ export default function AttendancePage() {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const classParam = searchParams.get('class');
+  const sessionParam = searchParams.get('session');
 
   // Master Courses State
-  const [courses, setCourses] = useState(mockClassesData);
+  const [courses, setCourses] = useState([]);
   const [loadingCourses, setLoadingCourses] = useState(true);
 
   // Selected Course
-  const [selectedClassId, setSelectedClassId] = useState(classParam || mockClassesData[0].id);
+  const [selectedClassId, setSelectedClassId] = useState(classParam || '');
   const [isClassModalOpen, setIsClassModalOpen] = useState(false);
 
   // Sessions State
@@ -98,7 +88,7 @@ export default function AttendancePage() {
   const [loadingStudents, setLoadingStudents] = useState(false);
   const [savingAttendance, setSavingAttendance] = useState(false);
 
-  const [showAttendanceForm, setShowAttendanceForm] = useState(true);
+  const [showAttendanceForm, setShowAttendanceForm] = useState(false);
 
   // Toast State
   const [toastOpen, setToastOpen] = useState(false);
@@ -123,21 +113,20 @@ export default function AttendancePage() {
         const response = await getMyCoursesApi();
         if (!isMounted) return;
         if (Array.isArray(response) && response.length > 0) {
-          const transformed = response.map((c, idx) => ({
+          const transformed = response.map((c) => ({
             id: c.id,
             name: c.name,
             subject: c.subject?.name || 'PJOK',
-            time: c.schedules?.[0]
-              ? `${c.schedules[0].startTime?.substring(0, 5)} - ${c.schedules[0].endTime?.substring(0, 5)} WITA`
-              : '07:30 - 09:00 WITA',
-            hasScheduleToday: idx === 0,
+            time: formatCourseScheduleTime(c.schedules),
+            hasScheduleToday: isCourseScheduledToday(c.schedules),
             class_id: c.class_id,
             academic_year_id: c.academic_year_id
           }));
           setCourses(transformed);
 
-          // If classParam matches one of the courses, select it; otherwise default to first
-          const target = transformed.find((cls) => cls.id === classParam) || transformed[0];
+          // If classParam matches, select it; else pick course with schedule today; fallback to first
+          const scheduledTodayCourse = transformed.find((cls) => cls.hasScheduleToday);
+          const target = transformed.find((cls) => cls.id === classParam) || scheduledTodayCourse || transformed[0];
           setSelectedClassId(target.id);
         }
       } catch (err) {
@@ -155,93 +144,121 @@ export default function AttendancePage() {
 
   // Current selected class object
   const currentClass = useMemo(() => {
-    return courses.find((c) => c.id === selectedClassId) || courses[0] || mockClassesData[0];
+    return courses.find((c) => c.id === selectedClassId) || courses[0] || null;
   }, [courses, selectedClassId]);
 
-  // ---------------------------------------------------------------------------
-  // 2. Fetch Sessions for Selected Course
-  // ---------------------------------------------------------------------------
-  const loadCourseSessions = useCallback(async (courseId) => {
-    setLoadingSessions(true);
-    try {
-      const response = await getCourseSessionsApi(courseId);
-      if (Array.isArray(response) && response.length > 0) {
-        const transformedSessions = response.map((s) => ({
-          id: s.id,
-          number: s.sessionNumber,
-          title: s.title || `Pertemuan Ke-${s.sessionNumber}`,
-          topic: s.topic,
-          date: s.date,
-          status: (s.status || 'pending').toLowerCase(),
-          summary: s.status?.toLowerCase() === 'completed' ? { Hadir: 30, Izin: 1, Sakit: 1, Alpa: 0 } : null
-        }));
-        setSessions(transformedSessions);
-
-        // Auto-select session: first in_progress/pending session, or session 1
-        const active =
-          transformedSessions.find((s) => s.status === 'in_progress') ||
-          transformedSessions.find((s) => s.status === 'pending') ||
-          transformedSessions[0];
-        setSelectedSessionId(active.id);
-      } else {
-        // Fallback default 6 mock sessions if backend returns empty
-        const defaultMockSessions = [
-          { id: 'mock-1', number: 1, title: 'Pertemuan 1', date: '2026-08-03', status: 'completed', summary: { Hadir: 31, Izin: 1, Sakit: 0, Alpa: 0 } },
-          { id: 'mock-2', number: 2, title: 'Pertemuan 2', date: '2026-08-10', status: 'pending', summary: null },
-          { id: 'mock-3', number: 3, title: 'Pertemuan 3', date: '2026-08-17', status: 'locked', summary: null }
-        ];
-        setSessions(defaultMockSessions);
-        setSelectedSessionId(defaultMockSessions[0].id);
-      }
-    } catch (err) {
-      console.warn('Error loading course sessions:', err);
-    } finally {
-      setLoadingSessions(false);
-    }
-  }, []);
-
+  // Sync form visibility based on schedule today or explicit session navigation
   useEffect(() => {
-    if (selectedClassId) {
-      loadCourseSessions(selectedClassId);
+    if (currentClass) {
+      if (sessionParam) {
+        setShowAttendanceForm(true);
+      } else {
+        setShowAttendanceForm(Boolean(currentClass.hasScheduleToday));
+      }
     }
-  }, [selectedClassId, loadCourseSessions]);
+  }, [currentClass?.id, currentClass?.hasScheduleToday, sessionParam]);
 
   // ---------------------------------------------------------------------------
-  // 3. Fetch Student Attendance Roster for Selected Session
+  // 2. Fetch Sessions for Selected Course (Race-Condition Immune)
   // ---------------------------------------------------------------------------
-  const loadSessionRoster = useCallback(async (courseId, sessionId) => {
-    if (!courseId || !sessionId) return;
-    setLoadingStudents(true);
-    setValidationErrors([]);
-    try {
-      const roster = await getSessionAttendanceApi(courseId, sessionId);
-      if (Array.isArray(roster) && roster.length > 0) {
-        const transformedStudents = roster.map((item) => ({
-          id: item.studentId,
-          nis: item.idNumber || '4000',
-          name: item.studentName || 'Siswa',
-          status: item.status ? STATUS_MAP_BACKEND_TO_UI[item.status] || 'Hadir' : null,
-          notes: item.notes || '',
-          isMarked: item.isMarked
-        }));
-        setStudents(transformedStudents);
-      } else {
-        // Fallback students
-        setStudents(mockClassesData[0].students || []);
+  useEffect(() => {
+    let isCancelled = false;
+    async function loadSessions() {
+      if (!selectedClassId) {
+        setSessions([]);
+        setSelectedSessionId('');
+        return;
       }
-    } catch (err) {
-      console.warn('Error fetching session attendance roster, using fallback:', err);
-      setStudents(mockClassesData[0].students || []);
-    } finally {
+
+      setLoadingSessions(true);
+      try {
+        const response = await getCourseSessionsApi(selectedClassId);
+        if (isCancelled) return;
+        if (Array.isArray(response) && response.length > 0) {
+          const transformedSessions = response.map((s) => ({
+            id: s.id,
+            number: s.sessionNumber,
+            title: s.title || `Pertemuan Ke-${s.sessionNumber}`,
+            topic: s.topic,
+            date: s.date,
+            status: (s.status || 'pending').toLowerCase(),
+            summary: s.attendanceSummary || (s.status?.toLowerCase() === 'completed' ? { Hadir: s.attendanceCount || 0, Izin: 0, Sakit: 0, Alpa: 0 } : null)
+          }));
+          setSessions(transformedSessions);
+
+          // Auto-select session:
+          // 1. Explicit sessionParam if matches
+          // 2. Session whose date is today
+          // 3. Active (in_progress) session
+          // 4. Pending session or first session
+          const active =
+            (sessionParam && transformedSessions.find((s) => s.id === sessionParam)) ||
+            transformedSessions.find((s) => isDateToday(s.date)) ||
+            transformedSessions.find((s) => s.status === 'in_progress') ||
+            transformedSessions.find((s) => s.status === 'pending') ||
+            transformedSessions[0];
+          setSelectedSessionId(active?.id || '');
+        } else {
+          setSessions([]);
+          setSelectedSessionId('');
+        }
+      } catch (err) {
+        console.warn('Error loading course sessions:', err);
+      } finally {
+        if (!isCancelled) {
+          setLoadingSessions(false);
+        }
+      }
+    }
+
+    loadSessions();
+    return () => {
+      isCancelled = true;
+    };
+  }, [selectedClassId, sessionParam]);
+
+  // ---------------------------------------------------------------------------
+  // 3. Fetch Student Attendance Roster for Selected Session (Race-Condition Immune)
+  // ---------------------------------------------------------------------------
+  useEffect(() => {
+    let isCurrent = true;
+    if (selectedClassId && selectedSessionId) {
+      setLoadingStudents(true);
+      setValidationErrors([]);
+      getSessionAttendanceApi(selectedClassId, selectedSessionId)
+        .then((roster) => {
+          if (!isCurrent) return;
+          if (Array.isArray(roster) && roster.length > 0) {
+            const transformedStudents = roster.map((item) => ({
+              id: item.studentId,
+              nis: item.idNumber || '4000',
+              name: item.studentName || 'Siswa',
+              status: item.isMarked && item.status ? STATUS_MAP_BACKEND_TO_UI[item.status] || 'Hadir' : null,
+              notes: item.notes || '',
+              isMarked: item.isMarked
+            }));
+            setStudents(transformedStudents);
+          } else {
+            setStudents([]);
+          }
+        })
+        .catch((err) => {
+          if (!isCurrent) return;
+          console.warn('Error fetching session attendance roster:', err);
+          setStudents([]);
+        })
+        .finally(() => {
+          if (isCurrent) setLoadingStudents(false);
+        });
+    } else {
+      setStudents([]);
       setLoadingStudents(false);
     }
-  }, []);
 
-  useEffect(() => {
-    if (selectedClassId && selectedSessionId) {
-      loadSessionRoster(selectedClassId, selectedSessionId);
-    }
-  }, [selectedClassId, selectedSessionId, loadSessionRoster]);
+    return () => {
+      isCurrent = false;
+    };
+  }, [selectedClassId, selectedSessionId]);
 
   // Selected session object
   const currentSession = useMemo(() => {
@@ -268,6 +285,13 @@ export default function AttendancePage() {
 
   // Save Attendance Trigger (Validates completeness)
   const handleSaveAttendance = () => {
+    if (students.length === 0) {
+      setToastMessage('Tidak ada data siswa terdaftar di rombel ini untuk diabsen.');
+      setToastSeverity('warning');
+      setToastOpen(true);
+      return;
+    }
+
     const unassigned = students.filter((s) => !s.status).map((s) => s.id);
     if (unassigned.length > 0) {
       setValidationErrors(unassigned);
@@ -280,6 +304,7 @@ export default function AttendancePage() {
     setValidationErrors([]);
     setIsConfirmModalOpen(true);
   };
+
 
   // Confirmed Save Attendance: Submits to backend API
   const confirmSaveAttendance = async () => {
@@ -343,6 +368,14 @@ export default function AttendancePage() {
     return counts;
   }, [students]);
 
+  if (loadingCourses) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 400 }}>
+        <CircularProgress size={36} />
+      </Box>
+    );
+  }
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
       {/* 1. Active Class Header Banner */}
@@ -392,37 +425,54 @@ export default function AttendancePage() {
         {activeTab === 0 && (
           <Box role="tabpanel" id="attendance-tabpanel-0" aria-labelledby="attendance-tab-0" sx={{ p: 3 }}>
             {!showAttendanceForm ? (
-              /* Empty / No Schedule State */
+              /* Empty / No Schedule Protected State */
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                 <Card
                   sx={{
-                    p: 4,
+                    p: { xs: 3, sm: 5 },
                     textAlign: 'center',
                     borderRadius: `${borderRadius}px`,
-                    border: `1px solid ${theme.vars?.palette?.grey[200] || theme.palette.grey[200]}`
+                    border: `1px solid ${theme.vars?.palette?.grey[200] || theme.palette.grey[200]}`,
+                    bgcolor: 'background.paper',
+                    boxShadow: '0 2px 14px 0 rgba(32, 40, 45, 0.04)'
                   }}
                 >
-                  <NoScheduleIllustration />
-                  <Typography variant="h3" sx={{ fontWeight: 700, mb: 1.5, color: 'grey.900' }}>
+                  <Box sx={{ mb: 2, display: 'flex', justifyContent: 'center' }}>
+                    <NoScheduleIllustration />
+                  </Box>
+                  <Typography variant="h3" sx={{ fontWeight: 800, mb: 1.25, color: 'grey.900' }}>
                     Tidak Ada Jadwal Kelas Hari Ini
                   </Typography>
-                  <Typography variant="body1" sx={{ color: 'grey.600', mb: 3, maxWidth: 500, mx: 'auto' }}>
-                    Klik tombol di bawah jika Anda ingin memulai pengisian absensi secara manual untuk kelas ini.
+                  <Typography variant="body1" sx={{ color: 'grey.700', mb: 1, maxWidth: 620, mx: 'auto', lineHeight: 1.6 }}>
+                    Kelas <strong>{currentClass?.name}</strong> ({currentClass?.subject}) tidak memiliki jadwal KBM tatap muka reguler pada hari ini (<strong>{getTodayDayNameIndo()}, {getTodayFormattedIndo()}</strong>).
                   </Typography>
-                  <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', flexWrap: 'wrap' }}>
+                  <Typography variant="caption" sx={{ color: 'grey.500', display: 'block', mb: 3.5, maxWidth: 560, mx: 'auto' }}>
+                    Jadwal rutin kelas: <strong>{currentClass?.time}</strong>. Pengisian presensi dikunci secara otomatis oleh sistem untuk menghilangkan potensi kesalahan input kehadiran siswa (human error).
+                  </Typography>
+                  <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <Button
+                      variant="contained"
+                      color="primary"
+                      onClick={() => setActiveTab(1)}
+                      sx={{ fontWeight: 600, px: 3, py: 1 }}
+                    >
+                      Lihat Riwayat Pertemuan
+                    </Button>
                     <Button
                       variant="outlined"
                       color="primary"
                       onClick={() => setIsClassModalOpen(true)}
+                      sx={{ fontWeight: 600, px: 3, py: 1 }}
                     >
-                      Ubah Kelas
+                      Pilih Kelas Lain
                     </Button>
                     <Button
-                      variant="contained"
-                      color="primary"
+                      variant="text"
+                      color="warning"
                       onClick={() => setShowAttendanceForm(true)}
+                      sx={{ fontWeight: 600, px: 2 }}
                     >
-                      Mulai Absensi Manual
+                      Buka Presensi Manual / Kelas Pengganti
                     </Button>
                   </Box>
                 </Card>
@@ -430,6 +480,23 @@ export default function AttendancePage() {
             ) : (
               /* Interactive Student List Table & Form */
               <Box>
+                {/* Out-of-Schedule Warning Banner */}
+                {currentSession && !isDateToday(currentSession.date) && (
+                  <Alert
+                    severity="warning"
+                    sx={{ mb: 3, borderRadius: '8px', border: '1px solid #ffe0b2' }}
+                  >
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#e65100' }}>
+                        Perhatian: Pengisian Presensi di Luar Tanggal Jadwal
+                      </Typography>
+                      <Typography variant="body2" sx={{ color: 'grey.800', fontSize: '0.85rem' }}>
+                        Pertemuan yang dipilih adalah <strong>Pertemuan Ke-{currentSession.number} ({formatIndoDate(currentSession.date)})</strong>, sedangkan hari ini adalah <strong>{getTodayDayNameIndo()}, {getTodayFormattedIndo()}</strong>. Pastikan data kehadiran siswa yang dimasukkan sudah benar sebelum disimpan.
+                      </Typography>
+                    </Box>
+                  </Alert>
+                )}
+
                 {/* Session Selector & Bulk Action Bar */}
                 <Box
                   sx={{
@@ -446,7 +513,7 @@ export default function AttendancePage() {
                   }}
                 >
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-                    <FormControl size="small" sx={{ minWidth: 260 }}>
+                    <FormControl size="small" sx={{ minWidth: 280 }}>
                       <InputLabel id="session-select-label">Pilih Pertemuan KBM</InputLabel>
                       <Select
                         labelId="session-select-label"
@@ -456,24 +523,58 @@ export default function AttendancePage() {
                         onChange={(e) => setSelectedSessionId(e.target.value)}
                         disabled={loadingSessions}
                       >
-                        {sessions.map((s) => (
-                          <MenuItem key={s.id} value={s.id}>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                              <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                                Pertemuan Ke-{s.number}
-                              </Typography>
-                              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                                ({formatIndoDate(s.date)})
-                              </Typography>
-                              <Chip
-                                label={s.status === 'completed' ? 'Selesai' : 'Aktif'}
-                                size="small"
-                                color={s.status === 'completed' ? 'success' : 'primary'}
-                                sx={{ height: 18, fontSize: '0.65rem' }}
-                              />
-                            </Box>
-                          </MenuItem>
-                        ))}
+                        {sessions.map((s) => {
+                          const isSessionDayToday = isDateToday(s.date);
+                          const isDone = s.status === 'completed';
+                          const isInProg = s.status === 'in_progress';
+                          let badgeLabel = 'Terjadwal';
+                          let badgeBg = '#f5f5f5';
+                          let badgeColor = '#616161';
+
+                          if (isDone) {
+                            badgeLabel = 'Selesai';
+                            badgeBg = '#e8f5e9';
+                            badgeColor = '#2e7d32';
+                          } else if (isSessionDayToday && isInProg) {
+                            badgeLabel = 'Hari Ini • Berlangsung';
+                            badgeBg = '#fff3e0';
+                            badgeColor = '#e65100';
+                          } else if (isSessionDayToday) {
+                            badgeLabel = 'Hari Ini';
+                            badgeBg = '#ede7f6';
+                            badgeColor = '#5e35b1';
+                          } else if (isInProg) {
+                            badgeLabel = 'Sesi Berjalan';
+                            badgeBg = '#fff3e0';
+                            badgeColor = '#e65100';
+                          }
+
+                          return (
+                            <MenuItem key={s.id} value={s.id}>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, width: '100%', justifyContent: 'space-between' }}>
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                    Pertemuan Ke-{s.number}
+                                  </Typography>
+                                  <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                                    ({formatIndoDate(s.date)})
+                                  </Typography>
+                                </Box>
+                                <Chip
+                                  label={badgeLabel}
+                                  size="small"
+                                  sx={{
+                                    height: 20,
+                                    fontSize: '0.675rem',
+                                    fontWeight: 700,
+                                    bgcolor: badgeBg,
+                                    color: badgeColor
+                                  }}
+                                />
+                              </Box>
+                            </MenuItem>
+                          );
+                        })}
                       </Select>
                     </FormControl>
 

@@ -5,7 +5,7 @@ export const CSS_VAR_PREFIX = '';
 
 const config = {
   fontFamily: `'Poppins', sans-serif`,
-  borderRadius: 24
+  borderRadius: 12
 };
 
 export default config;

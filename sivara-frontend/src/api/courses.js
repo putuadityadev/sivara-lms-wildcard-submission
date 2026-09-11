@@ -38,6 +38,15 @@ export async function getCourseByIdApi(courseId) {
 }
 
 /**
+ * Get course details with enrolled students
+ * @param {string} courseId
+ * @returns {Promise<object>}
+ */
+export async function getCourseWithStudentsApi(courseId) {
+  return await httpClient.get(`/courses/${courseId}/with-students`);
+}
+
+/**
  * Get all sessions timeline for a course (e.g. 14 semester sessions)
  * @param {string} courseId
  * @returns {Promise<Array<object>>}

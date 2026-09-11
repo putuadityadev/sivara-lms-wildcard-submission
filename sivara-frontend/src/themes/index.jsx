@@ -35,6 +35,9 @@ export default function ThemeCustomization({ children }) {
           }
         }
       },
+      shape: {
+        borderRadius: borderRadius || 12
+      },
       typography: themeTypography,
       colorSchemes: {
         light: {
@@ -47,7 +50,7 @@ export default function ThemeCustomization({ children }) {
         colorSchemeSelector: 'data-color-scheme'
       }
     }),
-    [themeTypography, palette]
+    [themeTypography, palette, borderRadius]
   );
 
   const themes = createTheme(themeOptions);

@@ -12,7 +12,7 @@ import { IconCheck, IconCalendarEvent, IconPlayerPlay } from '@tabler/icons-reac
 
 export default function SessionAgenda({ sessions, classId, onShowSummary, navigate }) {
   const theme = useTheme();
-  const borderRadius = theme.shape.borderRadius || 24;
+  const borderRadius = theme.shape?.borderRadius || 12;
 
   return (
     <Box>
@@ -28,6 +28,7 @@ export default function SessionAgenda({ sessions, classId, onShowSummary, naviga
         {sessions.map((session, i) => {
           const isCompleted = session.status === 'completed';
           const isActive = session.status === 'active';
+          const isToday = Boolean(session.isToday);
           const isLast = i === sessions.length - 1;
 
           return (
@@ -39,18 +40,18 @@ export default function SessionAgenda({ sessions, classId, onShowSummary, naviga
               sx={{
                 p: { xs: 2, sm: 2.25 },
                 borderBottom: isLast ? 'none' : `1px solid ${theme.palette.grey[200]}`,
-                bgcolor: isActive ? 'rgba(103, 58, 183, 0.04)' : 'transparent',
+                bgcolor: isToday && isActive ? 'rgba(103, 58, 183, 0.04)' : 'transparent',
                 transition: 'background-color 0.2s',
                 '&:hover': {
-                  bgcolor: isActive ? 'rgba(103, 58, 183, 0.07)' : 'grey.50'
+                  bgcolor: isToday && isActive ? 'rgba(103, 58, 183, 0.07)' : 'grey.50'
                 }
               }}
             >
               <Stack direction="row" spacing={2} alignItems="center" sx={{ flex: 1, minWidth: 0, pr: 2 }}>
                 <Avatar
                   sx={{
-                    bgcolor: isCompleted ? '#e8f5e9' : isActive ? 'primary.main' : 'grey.100',
-                    color: isCompleted ? '#2e7d32' : isActive ? 'white' : 'grey.500',
+                    bgcolor: isCompleted ? '#e8f5e9' : isToday ? 'primary.main' : isActive ? '#fff3e0' : 'grey.100',
+                    color: isCompleted ? '#2e7d32' : isToday ? 'white' : isActive ? '#e65100' : 'grey.500',
                     fontWeight: 600,
                     width: 38,
                     height: 38,
@@ -61,24 +62,50 @@ export default function SessionAgenda({ sessions, classId, onShowSummary, naviga
                 </Avatar>
                 
                 <Box sx={{ minWidth: 0 }}>
-                  <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.25 }}>
+                  <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.25, flexWrap: 'wrap', gap: 0.5 }}>
                     <Typography
                       variant="subtitle1"
                       sx={{
                         fontWeight: 600,
-                        color: isActive ? 'primary.main' : 'grey.900',
+                        color: isToday ? 'primary.main' : 'grey.900',
                         fontSize: '0.925rem'
                       }}
                     >
                       Pertemuan {session.number}: {session.title}
                     </Typography>
-                    {isActive && (
+                    {isToday && isActive && (
                       <Chip
-                        label="Hari Ini"
+                        label="Hari Ini • Berlangsung"
                         size="small"
                         sx={{
                           bgcolor: 'orange.light',
                           color: 'orange.dark',
+                          fontWeight: 700,
+                          fontSize: '0.675rem',
+                          height: '20px'
+                        }}
+                      />
+                    )}
+                    {isToday && !isActive && !isCompleted && (
+                      <Chip
+                        label="Hari Ini"
+                        size="small"
+                        sx={{
+                          bgcolor: 'primary.light',
+                          color: 'primary.main',
+                          fontWeight: 700,
+                          fontSize: '0.675rem',
+                          height: '20px'
+                        }}
+                      />
+                    )}
+                    {!isToday && isActive && (
+                      <Chip
+                        label="Sesi Berjalan"
+                        size="small"
+                        sx={{
+                          bgcolor: '#fff3e0',
+                          color: '#e65100',
                           fontWeight: 700,
                           fontSize: '0.675rem',
                           height: '20px'
@@ -112,15 +139,25 @@ export default function SessionAgenda({ sessions, classId, onShowSummary, naviga
                   >
                     Rangkuman
                   </Button>
-                ) : isActive ? (
+                ) : isToday ? (
                   <Button
                     variant="contained"
                     color="primary"
                     size="small"
                     startIcon={<IconPlayerPlay size="14px" />}
-                    onClick={() => navigate(`/attendance?class=${classId}`)}
+                    onClick={() => navigate(`/attendance?class=${classId}&session=${session.id}`)}
                   >
-                    Mulai Sesi
+                    {isActive ? 'Lanjutkan Sesi' : 'Mulai Sesi'}
+                  </Button>
+                ) : isActive ? (
+                  <Button
+                    variant="contained"
+                    color="warning"
+                    size="small"
+                    startIcon={<IconPlayerPlay size="14px" />}
+                    onClick={() => navigate(`/attendance?class=${classId}&session=${session.id}`)}
+                  >
+                    Lanjutkan Sesi
                   </Button>
                 ) : (
                   <Chip

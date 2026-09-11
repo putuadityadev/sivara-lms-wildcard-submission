@@ -26,7 +26,7 @@ function formatSessionDate(dateStr) {
       month: 'long',
       year: 'numeric'
     });
-  } catch (e) {
+  } catch {
     return dateStr;
   }
 }
@@ -53,7 +53,7 @@ export default function AttendanceHistory({ activeClass, sessions, onStartAttend
             <TableCell align="center" sx={{ fontWeight: 600, color: 'success.main' }}>Hadir</TableCell>
             <TableCell align="center" sx={{ fontWeight: 600, color: 'orange.dark' }}>Izin</TableCell>
             <TableCell align="center" sx={{ fontWeight: 600, color: 'primary.main' }}>Sakit</TableCell>
-            <TableCell align="center" sx={{ fontWeight: 600, color: 'error.main' }}>Alfa</TableCell>
+            <TableCell align="center" sx={{ fontWeight: 600, color: 'error.main' }}>Alpa</TableCell>
             <TableCell align="center" sx={{ fontWeight: 600 }}>Status</TableCell>
             <TableCell align="right" sx={{ fontWeight: 600, pr: 3 }}>Aksi</TableCell>
           </TableRow>
