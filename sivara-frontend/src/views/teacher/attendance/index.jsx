@@ -18,6 +18,7 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Snackbar from '@mui/material/Snackbar';
 import Paper from '@mui/material/Paper';
 import Chip from '@mui/material/Chip';
+import Divider from '@mui/material/Divider';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import Card from '@mui/material/Card';
@@ -31,6 +32,14 @@ import CircularProgress from '@mui/material/CircularProgress';
 // icons
 import SaveIcon from '@mui/icons-material/Save';
 import GroupAddIcon from '@mui/icons-material/GroupAdd';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import EditIcon from '@mui/icons-material/Edit';
+import {
+  IconHistory,
+  IconEdit,
+  IconSwitchHorizontal,
+  IconCalendarPlus
+} from '@tabler/icons-react';
 
 // project imports
 import MainCard from 'ui-component/cards/MainCard';
@@ -41,6 +50,7 @@ import ActiveClassBanner from 'ui-component/cards/ActiveClassBanner';
 import AttendanceHistory from './AttendanceHistory';
 import useConfig from 'hooks/useConfig';
 import NoScheduleIllustration from 'ui-component/illustrations/NoScheduleIllustration';
+import AttendanceCompletedIllustration from 'ui-component/illustrations/AttendanceCompletedIllustration';
 import {
   formatCourseScheduleTime,
   isCourseScheduledToday,
@@ -89,6 +99,12 @@ export default function AttendancePage() {
   const [savingAttendance, setSavingAttendance] = useState(false);
 
   const [showAttendanceForm, setShowAttendanceForm] = useState(false);
+  const [isManualEditMode, setIsManualEditMode] = useState(false);
+
+  // Reset manual edit mode when selected class or session changes
+  useEffect(() => {
+    setIsManualEditMode(false);
+  }, [selectedClassId, selectedSessionId]);
 
   // Toast State
   const [toastOpen, setToastOpen] = useState(false);
@@ -339,6 +355,7 @@ export default function AttendancePage() {
 
       // Switch to Tab 1 (Riwayat Pertemuan)
       setActiveTab(1);
+      setIsManualEditMode(false);
 
       setToastMessage(
         `Presensi ${currentClass.name} (Pertemuan Ke-${currentSession?.number || ''}) berhasil disimpan secara permanen!`
@@ -368,6 +385,25 @@ export default function AttendancePage() {
     return counts;
   }, [students]);
 
+  // Check if current session attendance is already completed (all students recorded or session marked completed)
+  const isSessionAlreadyCompleted = useMemo(() => {
+    if (!currentSession) return false;
+    if (currentSession.status === 'completed') return true;
+    if (students.length > 0 && summary.Belum === 0 && students.some((s) => s.isMarked)) {
+      return true;
+    }
+    return false;
+  }, [currentSession, students, summary.Belum]);
+
+  // Check if today's scheduled class/session has already been fully attended
+  const isTodayClassCompleted = useMemo(() => {
+    const isToday = Boolean(
+      (currentSession && isDateToday(currentSession.date)) ||
+      currentClass?.hasScheduleToday
+    );
+    return isToday && isSessionAlreadyCompleted;
+  }, [currentClass?.hasScheduleToday, currentSession, isSessionAlreadyCompleted]);
+
   if (loadingCourses) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 400 }}>
@@ -384,15 +420,48 @@ export default function AttendancePage() {
         onChangeClass={() => setIsClassModalOpen(true)}
         extraActions={
           activeTab === 0 && showAttendanceForm && (
-            <Button
-              variant="contained"
-              color="primary"
-              startIcon={savingAttendance ? <CircularProgress size={18} color="inherit" /> : <SaveIcon />}
-              onClick={handleSaveAttendance}
-              disabled={savingAttendance || loadingStudents}
-            >
-              {savingAttendance ? 'Menyimpan...' : 'Simpan Absensi'}
-            </Button>
+            isTodayClassCompleted && !isManualEditMode ? (
+              <Button
+                variant="outlined"
+                color="primary"
+                startIcon={<IconEdit size={18} stroke={2} />}
+                onClick={() => setIsManualEditMode(true)}
+                sx={{
+                  fontWeight: 600,
+                  bgcolor: 'background.paper',
+                  borderWidth: '1.5px',
+                  height: 40,
+                  borderRadius: `${borderRadius}px`,
+                  px: 2.25,
+                  textTransform: 'none',
+                  '&:hover': { borderWidth: '1.5px', bgcolor: 'rgba(103, 58, 183, 0.04)' }
+                }}
+              >
+                Koreksi Presensi
+              </Button>
+            ) : (
+              <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
+                {isManualEditMode && (
+                  <Button
+                    variant="outlined"
+                    color="secondary"
+                    onClick={() => setIsManualEditMode(false)}
+                    sx={{ fontWeight: 600 }}
+                  >
+                    Batal
+                  </Button>
+                )}
+                <Button
+                  variant="contained"
+                  color="primary"
+                  startIcon={savingAttendance ? <CircularProgress size={18} color="inherit" /> : <SaveIcon />}
+                  onClick={handleSaveAttendance}
+                  disabled={savingAttendance || loadingStudents}
+                >
+                  {savingAttendance ? 'Menyimpan...' : isManualEditMode ? 'Simpan Perubahan' : 'Simpan Absensi'}
+                </Button>
+              </Box>
+            )
           )
         }
       />
@@ -426,60 +495,326 @@ export default function AttendancePage() {
           <Box role="tabpanel" id="attendance-tabpanel-0" aria-labelledby="attendance-tab-0" sx={{ p: 3 }}>
             {!showAttendanceForm ? (
               /* Empty / No Schedule Protected State */
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                <Card
+              <Box
+                sx={{
+                  py: { xs: 4, sm: 6 },
+                  px: { xs: 2, sm: 4 },
+                  textAlign: 'center',
+                  maxWidth: 680,
+                  mx: 'auto',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center'
+                }}
+              >
+                <Box sx={{ mb: 2, display: 'flex', justifyContent: 'center' }}>
+                  <NoScheduleIllustration />
+                </Box>
+                <Typography variant="h3" sx={{ fontWeight: 800, mb: 1.25, color: 'text.primary', fontSize: { xs: '1.25rem', sm: '1.5rem' } }}>
+                  Tidak Ada Jadwal Kelas Hari Ini
+                </Typography>
+                <Typography variant="body1" sx={{ color: 'text.secondary', mb: 1, maxWidth: 580, mx: 'auto', lineHeight: 1.6, fontSize: '0.9375rem' }}>
+                  Kelas <strong>{currentClass?.name}</strong> ({currentClass?.subject}) tidak memiliki jadwal KBM tatap muka reguler pada hari ini (<strong>{formatIndoDate(new Date())}</strong>).
+                </Typography>
+                <Typography variant="caption" sx={{ color: 'text.disabled', display: 'block', mb: 3.5, maxWidth: 540, mx: 'auto', lineHeight: 1.5 }}>
+                  Jadwal rutin kelas: <strong>{currentClass?.time}</strong>. Pengisian presensi dikunci secara otomatis oleh sistem untuk menghilangkan potensi kesalahan input kehadiran siswa.
+                </Typography>
+                <Box sx={{ display: 'flex', gap: 1.5, justifyContent: 'center', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <Button
+                    variant="contained"
+                    color="primary"
+                    startIcon={<IconHistory size={18} stroke={2} />}
+                    onClick={() => setActiveTab(1)}
+                    sx={{
+                      height: 42,
+                      px: 2.5,
+                      borderRadius: `${borderRadius}px`,
+                      fontWeight: 600,
+                      fontSize: '0.875rem',
+                      textTransform: 'none',
+                      boxShadow: '0 2px 8px rgba(103, 58, 183, 0.25)',
+                      '&:hover': {
+                        boxShadow: '0 4px 12px rgba(103, 58, 183, 0.35)'
+                      }
+                    }}
+                  >
+                    Lihat Riwayat
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    color="primary"
+                    startIcon={<IconSwitchHorizontal size={18} stroke={2} />}
+                    onClick={() => setIsClassModalOpen(true)}
+                    sx={{
+                      height: 42,
+                      px: 2.5,
+                      borderRadius: `${borderRadius}px`,
+                      fontWeight: 600,
+                      fontSize: '0.875rem',
+                      textTransform: 'none',
+                      borderWidth: '1.5px',
+                      bgcolor: 'background.paper',
+                      '&:hover': {
+                        borderWidth: '1.5px',
+                        bgcolor: 'rgba(103, 58, 183, 0.04)'
+                      }
+                    }}
+                  >
+                    Pilih Kelas Lain
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    color="warning"
+                    startIcon={<IconCalendarPlus size={18} stroke={2} />}
+                    onClick={() => setShowAttendanceForm(true)}
+                    sx={{
+                      height: 42,
+                      px: 2.5,
+                      borderRadius: `${borderRadius}px`,
+                      fontWeight: 600,
+                      fontSize: '0.875rem',
+                      textTransform: 'none',
+                      borderWidth: '1.5px',
+                      bgcolor: 'background.paper',
+                      '&:hover': {
+                        borderWidth: '1.5px'
+                      }
+                    }}
+                  >
+                    Buka Presensi Manual
+                  </Button>
+                </Box>
+              </Box>
+            ) : isTodayClassCompleted && !isManualEditMode ? (
+              /* State: Presensi Kelas Hari Ini Sudah Selesai Dicatat */
+              <Box
+                sx={{
+                  py: { xs: 4, sm: 6 },
+                  px: { xs: 2, sm: 4 },
+                  textAlign: 'center',
+                  maxWidth: 680,
+                  mx: 'auto',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center'
+                }}
+              >
+                <Box sx={{ mb: 2, display: 'flex', justifyContent: 'center' }}>
+                  <AttendanceCompletedIllustration />
+                </Box>
+
+                <Typography variant="h3" sx={{ fontWeight: 600, mb: 1.25, color: 'text.primary', fontSize: { xs: '1.25rem', sm: '1.5rem' } }}>
+                  Presensi Kelas Hari Ini Sudah Selesai Dicatat
+                </Typography>
+
+                <Typography variant="body1" sx={{ color: 'text.secondary', mb: 1, maxWidth: 580, mx: 'auto', lineHeight: 1.65, fontSize: '0.7375rem' }}>
+                  Kehadiran seluruh siswa kelas <strong>{currentClass?.name}</strong> pada{' '}
+                  <strong>
+                    {currentSession?.title || `Pertemuan Ke-${currentSession?.number || ''}`} ({formatIndoDate(currentSession?.date || new Date())})
+                  </strong>{' '}
+                  telah berhasil direkap dan tersimpan aman di sistem.
+                </Typography>
+
+                {/* Clean Metrics Summary Row */}
+                <Box
                   sx={{
-                    p: { xs: 3, sm: 5 },
-                    textAlign: 'center',
-                    borderRadius: `${borderRadius}px`,
-                    border: `1px solid ${theme.vars?.palette?.grey[200] || theme.palette.grey[200]}`,
-                    bgcolor: 'background.paper',
-                    boxShadow: '0 2px 14px 0 rgba(32, 40, 45, 0.04)'
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexWrap: 'wrap',
+                    gap: { xs: 2, sm: 3 },
+                    px: { xs: 2.5, sm: 4 },
+                    py: 1.75,
+                    my: 3,
+                    bgcolor: theme.palette.mode === 'dark' ? 'dark.800' : 'grey.50',
+                    borderRadius: '16px',
+                    border: `1px solid ${theme.palette.grey[200]}`
                   }}
                 >
-                  <Box sx={{ mb: 2, display: 'flex', justifyContent: 'center' }}>
-                    <NoScheduleIllustration />
+                  <Box sx={{ textAlign: 'center', minWidth: 65 }}>
+                    <Typography variant="h4" sx={{ fontWeight: 800, color: 'text.primary', lineHeight: 1.2 }}>
+                      {students.length}
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.75rem' }}>
+                      Total Siswa
+                    </Typography>
                   </Box>
-                  <Typography variant="h3" sx={{ fontWeight: 800, mb: 1.25, color: 'grey.900' }}>
-                    Tidak Ada Jadwal Kelas Hari Ini
-                  </Typography>
-                  <Typography variant="body1" sx={{ color: 'grey.700', mb: 1, maxWidth: 620, mx: 'auto', lineHeight: 1.6 }}>
-                    Kelas <strong>{currentClass?.name}</strong> ({currentClass?.subject}) tidak memiliki jadwal KBM tatap muka reguler pada hari ini (<strong>{getTodayDayNameIndo()}, {getTodayFormattedIndo()}</strong>).
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: 'grey.500', display: 'block', mb: 3.5, maxWidth: 560, mx: 'auto' }}>
-                    Jadwal rutin kelas: <strong>{currentClass?.time}</strong>. Pengisian presensi dikunci secara otomatis oleh sistem untuk menghilangkan potensi kesalahan input kehadiran siswa (human error).
-                  </Typography>
-                  <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', flexWrap: 'wrap', alignItems: 'center' }}>
-                    <Button
-                      variant="contained"
-                      color="primary"
-                      onClick={() => setActiveTab(1)}
-                      sx={{ fontWeight: 600, px: 3, py: 1 }}
-                    >
-                      Lihat Riwayat Pertemuan
-                    </Button>
-                    <Button
-                      variant="outlined"
-                      color="primary"
-                      onClick={() => setIsClassModalOpen(true)}
-                      sx={{ fontWeight: 600, px: 3, py: 1 }}
-                    >
-                      Pilih Kelas Lain
-                    </Button>
-                    <Button
-                      variant="text"
-                      color="warning"
-                      onClick={() => setShowAttendanceForm(true)}
-                      sx={{ fontWeight: 600, px: 2 }}
-                    >
-                      Buka Presensi Manual / Kelas Pengganti
-                    </Button>
+
+                  <Divider orientation="vertical" flexItem sx={{ height: 26, my: 'auto', borderColor: 'grey.300' }} />
+
+                  <Box sx={{ textAlign: 'center', minWidth: 60 }}>
+                    <Typography variant="h4" sx={{ fontWeight: 800, color: '#2e7d32', lineHeight: 1.2 }}>
+                      {summary.Hadir}
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: '#2e7d32', fontWeight: 600, fontSize: '0.75rem' }}>
+                      Hadir
+                    </Typography>
                   </Box>
-                </Card>
+
+                  {summary.Izin > 0 && (
+                    <>
+                      <Divider orientation="vertical" flexItem sx={{ height: 26, my: 'auto', borderColor: 'grey.300' }} />
+                      <Box sx={{ textAlign: 'center', minWidth: 50 }}>
+                        <Typography variant="h4" sx={{ fontWeight: 800, color: '#e65100', lineHeight: 1.2 }}>
+                          {summary.Izin}
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: '#e65100', fontWeight: 600, fontSize: '0.75rem' }}>
+                          Izin
+                        </Typography>
+                      </Box>
+                    </>
+                  )}
+
+                  {summary.Sakit > 0 && (
+                    <>
+                      <Divider orientation="vertical" flexItem sx={{ height: 26, my: 'auto', borderColor: 'grey.300' }} />
+                      <Box sx={{ textAlign: 'center', minWidth: 50 }}>
+                        <Typography variant="h4" sx={{ fontWeight: 800, color: '#5e35b1', lineHeight: 1.2 }}>
+                          {summary.Sakit}
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: '#5e35b1', fontWeight: 600, fontSize: '0.75rem' }}>
+                          Sakit
+                        </Typography>
+                      </Box>
+                    </>
+                  )}
+
+                  {summary.Alpa > 0 && (
+                    <>
+                      <Divider orientation="vertical" flexItem sx={{ height: 26, my: 'auto', borderColor: 'grey.300' }} />
+                      <Box sx={{ textAlign: 'center', minWidth: 50 }}>
+                        <Typography variant="h4" sx={{ fontWeight: 800, color: '#c62828', lineHeight: 1.2 }}>
+                          {summary.Alpa}
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: '#c62828', fontWeight: 600, fontSize: '0.75rem' }}>
+                          Alpa
+                        </Typography>
+                      </Box>
+                    </>
+                  )}
+
+                  <Divider orientation="vertical" flexItem sx={{ height: 26, my: 'auto', borderColor: 'grey.300' }} />
+
+                  <Box sx={{ textAlign: 'center', minWidth: 75 }}>
+                    <Typography variant="h4" sx={{ fontWeight: 800, color: '#1565c0', lineHeight: 1.2 }}>
+                      {((summary.Hadir / (students.length || 1)) * 100).toFixed(0)}%
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: '#1565c0', fontWeight: 600, fontSize: '0.75rem' }}>
+                      Kehadiran
+                    </Typography>
+                  </Box>
+                </Box>
+
+                {/* Uniform Action Buttons */}
+                <Box
+                  sx={{
+                    display: 'flex',
+                    gap: 1.5,
+                    justifyContent: 'center',
+                    flexWrap: 'wrap',
+                    alignItems: 'center'
+                  }}
+                >
+                  <Button
+                    variant="contained"
+                    color="primary"
+                    startIcon={<IconHistory size={18} stroke={2} />}
+                    onClick={() => setActiveTab(1)}
+                    sx={{
+                      height: 42,
+                      px: 2.5,
+                      borderRadius: `${borderRadius}px`,
+                      fontWeight: 600,
+                      fontSize: '0.875rem',
+                      textTransform: 'none',
+                      boxShadow: '0 2px 8px rgba(103, 58, 183, 0.25)',
+                      '&:hover': {
+                        boxShadow: '0 4px 12px rgba(103, 58, 183, 0.35)'
+                      }
+                    }}
+                  >
+                    Lihat Riwayat
+                  </Button>
+
+                  <Button
+                    variant="outlined"
+                    color="primary"
+                    startIcon={<IconEdit size={18} stroke={2} />}
+                    onClick={() => setIsManualEditMode(true)}
+                    sx={{
+                      height: 42,
+                      px: 2.5,
+                      borderRadius: `${borderRadius}px`,
+                      fontWeight: 600,
+                      fontSize: '0.875rem',
+                      textTransform: 'none',
+                      borderWidth: '1.5px',
+                      bgcolor: 'background.paper',
+                      '&:hover': {
+                        borderWidth: '1.5px',
+                        bgcolor: 'rgba(103, 58, 183, 0.04)'
+                      }
+                    }}
+                  >
+                    Koreksi Presensi
+                  </Button>
+
+                  <Button
+                    variant="outlined"
+                    color="inherit"
+                    startIcon={<IconSwitchHorizontal size={18} stroke={2} />}
+                    onClick={() => setIsClassModalOpen(true)}
+                    sx={{
+                      height: 42,
+                      px: 2.5,
+                      borderRadius: `${borderRadius}px`,
+                      fontWeight: 600,
+                      fontSize: '0.875rem',
+                      textTransform: 'none',
+                      borderColor: 'grey.300',
+                      color: 'grey.800',
+                      borderWidth: '1.5px',
+                      bgcolor: 'background.paper',
+                      '&:hover': {
+                        borderColor: 'grey.400',
+                        borderWidth: '1.5px',
+                        bgcolor: 'grey.50'
+                      }
+                    }}
+                  >
+                    Pilih Kelas Lain
+                  </Button>
+                </Box>
               </Box>
             ) : (
               /* Interactive Student List Table & Form */
               <Box>
+                {/* Manual Correction Mode Alert */}
+                {isManualEditMode && (
+                  <Alert
+                    severity="info"
+                    sx={{ mb: 3, borderRadius: '8px', border: '1px solid #b3e5fc' }}
+                    action={
+                      <Button
+                        color="inherit"
+                        size="small"
+                        onClick={() => setIsManualEditMode(false)}
+                        sx={{ fontWeight: 700 }}
+                      >
+                        Batal Koreksi
+                      </Button>
+                    }
+                  >
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#0277bd' }}>
+                        Mode Koreksi Presensi Aktif
+                      </Typography>
+                      <Typography variant="body2" sx={{ color: 'grey.800', fontSize: '0.85rem' }}>
+                        Data presensi untuk pertemuan ini sudah tersimpan. Anda dapat mengubah status kehadiran siswa di bawah ini jika terdapat koreksi, kemudian klik <strong>Simpan Perubahan</strong>.
+                      </Typography>
+                    </Box>
+                  </Alert>
+                )}
                 {/* Out-of-Schedule Warning Banner */}
                 {currentSession && !isDateToday(currentSession.date) && (
                   <Alert
