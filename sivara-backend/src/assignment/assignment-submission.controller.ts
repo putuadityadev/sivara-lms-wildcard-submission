@@ -124,6 +124,29 @@ export class AssignmentSubmissionController {
     );
   }
 
+  @Patch('assignment/:assignmentId/bulk-grade')
+  @Roles(UserRole.TEACHER)
+  bulkGrade(
+    @Param('assignmentId') assignmentId: string,
+    @Body()
+    bulkDto: {
+      grades: Array<{
+        submissionId: string;
+        score: number;
+        feedback?: string;
+        remarks?: string;
+        status?: string;
+      }>;
+    },
+    @CurrentUser() teacher: User,
+  ) {
+    return this.assignmentSubmissionService.bulkGrade(
+      assignmentId,
+      bulkDto.grades,
+      teacher,
+    );
+  }
+
   @Patch(':id')
   @Roles(UserRole.TEACHER, UserRole.STUDENT)
   @UseInterceptors(

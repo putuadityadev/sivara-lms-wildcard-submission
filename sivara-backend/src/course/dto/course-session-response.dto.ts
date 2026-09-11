@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SessionStatus } from '../entities/course-session.entity';
 
 export class SessionMaterialResponseDto {
@@ -64,9 +64,22 @@ export class CourseSessionResponseDto {
   @ApiProperty({ example: 0 })
   attendanceCount?: number;
 
+  @ApiPropertyOptional({
+    description: 'Attendance summary counts breakdown for completed session',
+    example: { Hadir: 30, Izin: 1, Sakit: 1, Alpa: 0, total: 32 }
+  })
+  attendanceSummary?: {
+    Hadir: number;
+    Izin: number;
+    Sakit: number;
+    Alpa: number;
+    total: number;
+  } | null;
+
   @ApiProperty({ example: '2026-09-07T00:00:00.000Z' })
   createdAt: Date;
 
   @ApiProperty({ example: '2026-09-07T00:00:00.000Z' })
   updatedAt: Date;
 }
+

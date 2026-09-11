@@ -3,6 +3,7 @@ import {
   BadRequestException,
   NotFoundException,
   ConflictException,
+  ForbiddenException,
   UnprocessableEntityException,
   Scope,
 } from '@nestjs/common';
@@ -547,6 +548,8 @@ export class AttendanceService {
 
   /**
    * Session-Bound: Record bulk attendance for a specific course session
+   * Transactional & Batch-Optimized: Runs in a single atomic ACID transaction,
+   * eliminating N+1 DB queries and preventing partial/corrupted states during network drops.
    */
   async recordSessionBulkAttendance(
     courseId: string,
@@ -554,6 +557,10 @@ export class AttendanceService {
     teacherId: string,
     dto: BulkMarkSessionAttendanceDto,
   ): Promise<{ message: string; recordsUpdated: number }> {
+    if (!dto.records || dto.records.length === 0) {
+      throw new BadRequestException('Daftar data presensi siswa tidak boleh kosong.');
+    }
+
     const session = await this.sessionRepo.findOne({
       where: { id: sessionId, courseId },
       relations: ['course'],
@@ -565,31 +572,67 @@ export class AttendanceService {
     }
 
     const now = new Date();
-    for (const record of dto.records) {
-      let attendance = await this.attendanceRepository.findOne({
-        where: { sessionId, studentId: record.studentId },
-      });
+    const sessionDate =
+      typeof session.date === 'string'
+        ? new Date(session.date)
+        : session.date;
 
-      if (!attendance) {
-        attendance = this.attendanceRepository.create({
-          sessionId,
-          studentId: record.studentId,
-          course_id: courseId,
-          academic_year_id: session.course?.academic_year_id,
-          session_date:
-            typeof session.date === 'string'
-              ? new Date(session.date)
-              : session.date,
-        });
-      }
+    // Execute within database transaction for atomic guarantees
+    await this.attendanceRepository.manager.transaction(
+      async (transactionalEntityManager) => {
+        // Fetch all existing attendance records for this session in 1 query (resolving N+1)
+        const existingAttendances = await transactionalEntityManager.find(
+          LiveCourseAttendance,
+          { where: { sessionId } },
+        );
 
-      attendance.status = record.status;
-      attendance.notes = record.notes || null;
-      attendance.markedAt = now;
-      attendance.markedBy = teacherId;
+        const attendanceMap = new Map<string, LiveCourseAttendance>();
+        for (const att of existingAttendances) {
+          attendanceMap.set(att.studentId, att);
+        }
 
-      await this.attendanceRepository.save(attendance);
-    }
+        const entitiesToSave: LiveCourseAttendance[] = [];
+
+        for (const record of dto.records) {
+          let attendance = attendanceMap.get(record.studentId);
+
+          if (!attendance) {
+            attendance = transactionalEntityManager.create(
+              LiveCourseAttendance,
+              {
+                sessionId,
+                studentId: record.studentId,
+                course_id: courseId,
+                academic_year_id: session.course?.academic_year_id,
+                session_date: sessionDate,
+              },
+            );
+          }
+
+          attendance.status = record.status;
+          attendance.notes = record.notes || null;
+          attendance.markedAt = now;
+          attendance.markedBy = teacherId;
+
+          entitiesToSave.push(attendance);
+        }
+
+        // Batch save in a single database round-trip
+        if (entitiesToSave.length > 0) {
+          await transactionalEntityManager.save(
+            LiveCourseAttendance,
+            entitiesToSave,
+          );
+        }
+
+        // Atomically update session status to COMPLETED upon recording attendance
+        if (session.status !== SessionStatus.COMPLETED) {
+          session.status = SessionStatus.COMPLETED;
+          session.completedAt = now;
+          await transactionalEntityManager.save(CourseSession, session);
+        }
+      },
+    );
 
     return {
       message: 'Attendance recorded successfully',
@@ -599,6 +642,7 @@ export class AttendanceService {
 
   /**
    * Session-Bound: Get attendance for a specific course session
+   * Alphabetically sorted and mapped to student details
    */
   async getSessionAttendance(courseId: string, sessionId: string) {
     const session = await this.sessionRepo.findOne({
@@ -614,6 +658,11 @@ export class AttendanceService {
     const enrollments = await this.classEnrollmentRepository.find({
       where: { class_id: session.course.class_id, status: EnrollmentStatus.ACTIVE },
       relations: ['student'],
+      order: {
+        student: {
+          fullName: 'ASC',
+        },
+      },
     });
 
     const existingAttendances = await this.attendanceRepository.find({
@@ -632,7 +681,7 @@ export class AttendanceService {
         studentId: enr.student_id,
         studentName: enr.student?.fullName || '',
         idNumber: enr.student?.IDNumber || null,
-        status: att ? att.status : AttendanceStatus.ABSENT,
+        status: att ? att.status : null,
         notes: att?.notes || null,
         markedAt: att?.markedAt || null,
         markedBy: att?.markedBy || null,
@@ -640,6 +689,7 @@ export class AttendanceService {
       };
     });
   }
+
 
   /**
    * Session-Bound: Get course attendance summary (rekap per siswa)

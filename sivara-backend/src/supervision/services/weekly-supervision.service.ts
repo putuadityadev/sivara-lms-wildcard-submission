@@ -233,7 +233,6 @@ export class WeeklySupervisionService {
       .createQueryBuilder('supervision')
       .leftJoinAndSelect('supervision.principal', 'principal')
       .leftJoinAndSelect('supervision.teacher', 'teacher')
-      .leftJoinAndSelect('teacher.user', 'teacherUser')
       .leftJoinAndSelect('supervision.academicYear', 'academicYear')
       .leftJoinAndSelect('supervision.template', 'template')
       .leftJoinAndSelect('supervision.course', 'course')
@@ -245,7 +244,7 @@ export class WeeklySupervisionService {
 
     // If user is a teacher, only show their own supervisions
     if (currentUserRole === UserRole.TEACHER) {
-      queryBuilder.andWhere('teacher.user_id = :currentUserId', {
+      queryBuilder.andWhere('supervision.teacher_id = :currentUserId', {
         currentUserId,
       });
     }
@@ -279,7 +278,7 @@ export class WeeklySupervisionService {
 
     if (search) {
       queryBuilder.andWhere(
-        '(supervision.title ILIKE :search OR supervision.description ILIKE :search OR teacherUser.fullName ILIKE :search)',
+        '(supervision.title ILIKE :search OR supervision.description ILIKE :search OR teacher.fullName ILIKE :search)',
         { search: `%${search}%` },
       );
     }
@@ -330,7 +329,6 @@ export class WeeklySupervisionService {
       relations: [
         'principal',
         'teacher',
-        'teacher.user',
         'academicYear',
         'template',
         'course',

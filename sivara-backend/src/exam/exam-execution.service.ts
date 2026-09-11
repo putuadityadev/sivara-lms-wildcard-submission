@@ -47,7 +47,7 @@ export class ExamExecutionService {
 
   async findStudentExams(userId: string) {
     const student = await this.studentRepository.findOne({
-      where: { user_id: userId },
+      where: { userId } as any,
     });
     if (!student) throw new NotFoundException('Data siswa tidak ditemukan');
 
@@ -117,7 +117,7 @@ export class ExamExecutionService {
   ): Promise<ExamWithStatusResponseDto[]> {
     // 1. Find student record
     const student = await this.studentRepository.findOne({
-      where: { user_id: userId },
+      where: { userId } as any,
     });
     if (!student) throw new NotFoundException('Data siswa tidak ditemukan');
 

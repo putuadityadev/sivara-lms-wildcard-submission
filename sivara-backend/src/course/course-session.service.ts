@@ -12,6 +12,7 @@ import { Course } from './entities/course.entity';
 import { CourseSchedule, DayOfWeek } from './entities/course-schedule.entity';
 import { SessionMaterial } from './entities/session-material.entity';
 import { Material } from '../material/entities/material.entity';
+import { AttendanceStatus } from '../attendance/entities/attendance.entity';
 import { InjectTenantRepository } from '../multi-tenant/decorators';
 import { CreateCourseSessionDto } from './dto/create-course-session.dto';
 import { UpdateCourseSessionDto } from './dto/update-course-session.dto';
@@ -48,7 +49,11 @@ export class CourseSessionService {
   async findByCourse(courseId: string): Promise<CourseSessionResponseDto[]> {
     const sessions = await this.sessionRepo.find({
       where: { courseId },
-      relations: ['sessionMaterials', 'sessionMaterials.material'],
+      relations: [
+        'sessionMaterials',
+        'sessionMaterials.material',
+        'attendances',
+      ],
       order: { sessionNumber: 'ASC' },
     });
 
@@ -58,7 +63,12 @@ export class CourseSessionService {
   async findOne(id: string): Promise<CourseSessionResponseDto> {
     const session = await this.sessionRepo.findOne({
       where: { id },
-      relations: ['course', 'sessionMaterials', 'sessionMaterials.material'],
+      relations: [
+        'course',
+        'sessionMaterials',
+        'sessionMaterials.material',
+        'attendances',
+      ],
     });
     if (!session) {
       throw new NotFoundException(`Course session with ID "${id}" not found`);
@@ -184,14 +194,23 @@ export class CourseSessionService {
     }));
 
     const sessionsToInsert: Partial<CourseSession>[] = [];
-    const currentDate = new Date(dto.startDate);
+    let currentDate: Date;
+    if (typeof dto.startDate === 'string' && dto.startDate.includes('-')) {
+      const [y, m, d] = dto.startDate.split('-').map(Number);
+      currentDate = new Date(y, m - 1, d, 12, 0, 0);
+    } else {
+      currentDate = new Date(dto.startDate);
+    }
 
     // Limit iteration safety
     let maxDays = 365;
     while (sessionsToInsert.length < totalToGenerate && maxDays > 0) {
       maxDays--;
       const dayOfWeek = currentDate.getDay();
-      const dateStr = currentDate.toISOString().split('T')[0];
+      const year = currentDate.getFullYear();
+      const month = String(currentDate.getMonth() + 1).padStart(2, '0');
+      const day = String(currentDate.getDate()).padStart(2, '0');
+      const dateStr = `${year}-${month}-${day}`;
 
       if (!skipSet.has(dateStr)) {
         const matchingSchedules = scheduleDays.filter(
@@ -215,6 +234,7 @@ export class CourseSessionService {
 
       currentDate.setDate(currentDate.getDate() + 1);
     }
+
 
     if (sessionsToInsert.length > 0) {
       await this.sessionRepo.save(sessionsToInsert);
@@ -300,6 +320,35 @@ export class CourseSessionService {
   }
 
   private mapToResponseDto(session: CourseSession): CourseSessionResponseDto {
+    let attendanceSummary: any = null;
+    let attendanceCount = 0;
+
+    if (session.attendances && session.attendances.length > 0) {
+      attendanceCount = session.attendances.length;
+      const hadir = session.attendances.filter(
+        (a) =>
+          a.status === AttendanceStatus.PRESENT ||
+          a.status === AttendanceStatus.LATE,
+      ).length;
+      const izin = session.attendances.filter(
+        (a) => a.status === AttendanceStatus.EXCUSED,
+      ).length;
+      const sakit = session.attendances.filter(
+        (a) => a.status === AttendanceStatus.SICK,
+      ).length;
+      const alpa = session.attendances.filter(
+        (a) => a.status === AttendanceStatus.ABSENT,
+      ).length;
+
+      attendanceSummary = {
+        Hadir: hadir,
+        Izin: izin,
+        Sakit: sakit,
+        Alpa: alpa,
+        total: attendanceCount,
+      };
+    }
+
     return {
       id: session.id,
       sessionNumber: session.sessionNumber,
@@ -321,8 +370,11 @@ export class CourseSessionService {
         title: sm.material?.title || '',
         sortOrder: sm.sortOrder,
       })),
+      attendanceCount,
+      attendanceSummary,
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
     };
   }
 }
+

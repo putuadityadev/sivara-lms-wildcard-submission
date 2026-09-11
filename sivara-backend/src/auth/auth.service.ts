@@ -102,14 +102,14 @@ export class AuthService {
     }
 
     const accessToken = this.jwtService.sign(payload, {
-      expiresIn: '15m',
+      expiresIn: '8h',
     });
 
     const refreshToken = this.jwtService.sign(payload, {
       expiresIn: '7d',
     });
 
-    const expiresIn = 15 * 60;
+    const expiresIn = 8 * 3600;
     const userResponse = plainToClass(UserResponseDto, user, {
       excludeExtraneousValues: false,
     });
@@ -173,7 +173,7 @@ export class AuthService {
       }
 
       const accessToken = this.jwtService.sign(newPayload, {
-        expiresIn: '15m',
+        expiresIn: '8h',
       });
 
       return { access_token: accessToken };

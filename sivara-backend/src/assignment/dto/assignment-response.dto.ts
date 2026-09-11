@@ -71,6 +71,15 @@ export class AssignmentResponseDto {
   @ApiProperty({ description: 'Academic year ID' })
   academic_year_id: string;
 
+  @ApiPropertyOptional({ description: 'Total enrolled submissions count' })
+  totalSubmissions?: number;
+
+  @ApiPropertyOptional({ description: 'Number of submitted assignments' })
+  submittedCount?: number;
+
+  @ApiPropertyOptional({ description: 'Number of graded assignments' })
+  gradedCount?: number;
+
   @ApiPropertyOptional({ description: 'Academic year metadata' })
   academic_year?: AcademicYearMetadataDto;
 
@@ -124,6 +133,16 @@ export class AssignmentResponseDto {
     this.academic_year_id = assignment.academic_year_id;
     this.createdAt = assignment.createdAt;
     this.updatedAt = assignment.updatedAt;
+
+    if (assignment.submissions && Array.isArray(assignment.submissions)) {
+      this.totalSubmissions = assignment.submissions.length;
+      this.submittedCount = assignment.submissions.filter(
+        (s) => s.status !== 'not_submitted',
+      ).length;
+      this.gradedCount = assignment.submissions.filter(
+        (s) => s.status === 'graded' || s.score !== null,
+      ).length;
+    }
 
     if (assignment.course) {
       this.course = {

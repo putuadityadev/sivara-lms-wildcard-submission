@@ -24,6 +24,7 @@ export class AssignmentSubmissionResponseDto {
     id: string;
     fullName: string;
     email: string;
+    nis?: string;
   };
 
   @ApiPropertyOptional({ description: 'Submission date' })
@@ -76,6 +77,7 @@ export class AssignmentSubmissionResponseDto {
       id: submission.student.id,
       fullName: submission.student.fullName,
       email: submission.student.email,
+      nis: submission.student.IDNumber || (submission.student as any).idNumber || '',
     };
 
     this.submissionDate = submission.submissionDate;

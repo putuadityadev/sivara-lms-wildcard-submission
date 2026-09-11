@@ -63,17 +63,19 @@ export class AssignmentController {
 
   @Get()
   @ApiOperation({
-    summary: 'Get all assignments for the selected academic year',
+    summary: 'Get all assignments for the selected academic year (scoped to teacher if role is TEACHER)',
   })
   @ApiResponse({
     status: 200,
     description: 'Assignments retrieved successfully',
     type: [AssignmentResponseDto],
   })
-  async findAll(): Promise<AssignmentResponseDto[]> {
-    const assignments = await this.assignmentService.findAll();
+  async findAll(@CurrentUser() user?: User): Promise<AssignmentResponseDto[]> {
+    const teacherId = user && user.role === UserRole.TEACHER ? user.id : undefined;
+    const assignments = await this.assignmentService.findAll(teacherId);
     return assignments.map((a) => new AssignmentResponseDto(a));
   }
+
 
   @Get('my-assignments')
   @Roles(UserRole.STUDENT)

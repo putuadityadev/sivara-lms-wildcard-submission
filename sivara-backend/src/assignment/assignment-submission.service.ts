@@ -6,7 +6,7 @@ import {
   Scope,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import {
   AssignmentSubmission,
   SubmissionStatus,
@@ -396,4 +396,85 @@ export class AssignmentSubmissionService {
 
     return stats;
   }
+
+  async bulkGrade(
+    assignmentId: string,
+    grades: Array<{
+      submissionId: string;
+      score: number;
+      feedback?: string;
+      remarks?: string;
+      status?: string;
+    }>,
+    teacher: User,
+  ): Promise<{ message: string; gradedCount: number }> {
+    if (teacher.role !== UserRole.TEACHER && teacher.role !== UserRole.ADMIN) {
+      throw new ForbiddenException('Only teachers or admins can grade submissions');
+    }
+
+    if (!grades || grades.length === 0) {
+      return { message: 'No grades provided', gradedCount: 0 };
+    }
+
+    const assignment = await this.assignmentRepository.findOne({
+      where: { id: assignmentId },
+      relations: ['course'],
+    });
+
+    if (!assignment) {
+      throw new NotFoundException(`Assignment with ID "${assignmentId}" not found`);
+    }
+
+    if (
+      teacher.role === UserRole.TEACHER &&
+      assignment.course?.teacher_id &&
+      assignment.course.teacher_id !== teacher.id
+    ) {
+      throw new ForbiddenException('You are not authorized to grade this assignment');
+    }
+
+    const submissionIds = grades.map((g) => g.submissionId);
+    const now = new Date();
+
+    await this.submissionRepository.manager.transaction(
+      async (transactionalEntityManager) => {
+        const submissions = await transactionalEntityManager.find(
+          AssignmentSubmission,
+          {
+            where: { id: In(submissionIds), assignment: { id: assignmentId } },
+          },
+        );
+
+        const submissionMap = new Map<string, AssignmentSubmission>();
+        for (const sub of submissions) {
+          submissionMap.set(sub.id, sub);
+        }
+
+        const toSave: AssignmentSubmission[] = [];
+
+        for (const item of grades) {
+          const sub = submissionMap.get(item.submissionId);
+          if (sub) {
+            sub.grade = item.score;
+            sub.score = item.score !== undefined ? Math.round(Number(item.score)) : null;
+            sub.gradedAt = now;
+            sub.feedback = item.feedback || null;
+            if (item.remarks) sub.remarks = item.remarks;
+            sub.status = (item.status as SubmissionStatus) || SubmissionStatus.GRADED;
+            toSave.push(sub);
+          }
+        }
+
+        if (toSave.length > 0) {
+          await transactionalEntityManager.save(AssignmentSubmission, toSave);
+        }
+      },
+    );
+
+    return {
+      message: 'Submissions graded successfully',
+      gradedCount: grades.length,
+    };
+  }
 }
+

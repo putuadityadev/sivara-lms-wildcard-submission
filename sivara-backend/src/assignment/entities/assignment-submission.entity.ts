@@ -66,6 +66,9 @@ export class AssignmentSubmission {
   @Column({ name: 'score', type: 'int', nullable: true })
   score: number | null;
 
+  @Column({ name: 'grade', type: 'numeric', nullable: true })
+  gradeValue: number | null;
+
   @Column({ name: 'feedback', type: 'text', nullable: true })
   feedback: string | null;
 
@@ -118,9 +121,10 @@ export class AssignmentSubmission {
   }
 
   get grade(): number | null {
-    return this.score;
+    return this.score ?? (this.gradeValue !== null && this.gradeValue !== undefined ? Number(this.gradeValue) : null);
   }
   set grade(v: number | null) {
     this.score = v !== null ? Math.round(Number(v)) : null;
+    this.gradeValue = v !== null ? Number(v) : null;
   }
 }

@@ -98,7 +98,7 @@ export class AssignmentService {
     }
   }
 
-  async findAll(): Promise<Assignment[]> {
+  async findAll(teacherId?: string): Promise<Assignment[]> {
     let academicYearId: string | null = null;
     try {
       academicYearId = AcademicYearContextService.getAcademicYearId();
@@ -110,18 +110,22 @@ export class AssignmentService {
     if (academicYearId) {
       whereClause.academic_year_id = academicYearId;
     }
+    if (teacherId) {
+      whereClause.course = { teacher_id: teacherId };
+    }
 
     return this.assignmentRepository.find({
       where: whereClause,
-      relations: ['course', 'session', 'academicYear'],
+      relations: ['course', 'session', 'academicYear', 'submissions'],
       order: { dueDate: 'DESC' },
     });
   }
 
+
   async findOne(id: string): Promise<Assignment> {
     const assignment = await this.assignmentRepository.findOne({
       where: { id },
-      relations: ['course', 'session', 'academicYear'],
+      relations: ['course', 'session', 'academicYear', 'submissions'],
     });
     if (!assignment) {
       throw new NotFoundException(`Assignment with ID "${id}" not found`);
@@ -142,7 +146,7 @@ export class AssignmentService {
 
     return this.assignmentRepository.find({
       where: whereClause,
-      relations: ['course', 'session'],
+      relations: ['course', 'session', 'submissions'],
       order: { dueDate: 'ASC' },
     });
   }

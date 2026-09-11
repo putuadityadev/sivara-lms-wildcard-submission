@@ -8,7 +8,7 @@ import { CourseSchedule, DayOfWeek } from '../course/entities/course-schedule.en
 import { Class } from '../class/entities/class.entity';
 import { ClassEnrollment, EnrollmentStatus } from '../class-enrollment/entities/class-enrollment.entity';
 import { Assignment } from '../assignment/entities/assignment.entity';
-import { AssignmentSubmission } from '../assignment/entities/assignment-submission.entity';
+import { AssignmentSubmission, SubmissionStatus } from '../assignment/entities/assignment-submission.entity';
 import { LiveCourseAttendance } from '../attendance/entities/live-course-attendance.entity';
 import { Material } from '../material/entities/material.entity';
 import { Exam, ExamStatus } from '../exam/entities/exam.entity';
@@ -52,18 +52,37 @@ export class DashboardService {
     private readonly academicYearRepository: Repository<AcademicYear>,
   ) {}
 
-  private getTodayDayOfWeek(): DayOfWeek {
-    const days: DayOfWeek[] = [
-      DayOfWeek.SUNDAY,
-      DayOfWeek.MONDAY,
-      DayOfWeek.TUESDAY,
-      DayOfWeek.WEDNESDAY,
-      DayOfWeek.THURSDAY,
-      DayOfWeek.FRIDAY,
-      DayOfWeek.SATURDAY,
-    ];
-    return days[new Date().getDay()];
+  /**
+   * Resilient timezone helper for Indonesian school schedules (defaults to Asia/Makassar - WITA).
+   * Prevents UTC midnight skew where early morning accesses (00:00-08:00 WITA) mismatch today's day/date.
+   */
+  private getLocalDateInIndonesia(timeZone = 'Asia/Makassar'): {
+    todayDay: DayOfWeek;
+    todayStr: string;
+  } {
+    const now = new Date();
+    const formatterDate = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const todayStr = formatterDate.format(now);
+
+    const formatterDay = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      weekday: 'long',
+    });
+    const dayName = formatterDay.format(now).toUpperCase();
+    const todayDay = (DayOfWeek as any)[dayName] || DayOfWeek.MONDAY;
+
+    return { todayDay, todayStr };
   }
+
+  private getTodayDayOfWeek(): DayOfWeek {
+    return this.getLocalDateInIndonesia().todayDay;
+  }
+
 
   // ══════════════════════════════════════════════════════════════════════════════
   // 1. TEACHER DASHBOARD
@@ -127,12 +146,49 @@ export class DashboardService {
       }
     }
 
-    // Pending assignments (assignments in course with active status)
-    let pendingAssignments = 0;
+    // Real Pending Grading: Check submissions that truly require teacher grading
+    const gradingAgendas: any[] = [];
+    let pendingGradingSubmissionsCount = 0;
+    let assignmentsNeedingGrading = 0;
+
     if (courseIds.length > 0) {
-      pendingAssignments = await this.assignmentRepository.count({
+      const activeAssignments = await this.assignmentRepository.find({
         where: { course: { id: In(courseIds) }, isActive: true },
+        relations: ['course', 'course.class'],
+        order: { dueDate: 'ASC' },
       });
+
+      for (const asg of activeAssignments) {
+        const pendingForThisAsg = await this.submissionRepository
+          .createQueryBuilder('s')
+          .where('s.assignment_id = :asgId', { asgId: asg.id })
+          .andWhere("s.status::text IN ('submitted', 'late', 'resubmitted', 'SUBMITTED', 'LATE', 'RESUBMITTED')")
+          .getCount();
+
+        if (pendingForThisAsg > 0) {
+          assignmentsNeedingGrading += 1;
+          pendingGradingSubmissionsCount += pendingForThisAsg;
+          const isLate = asg.dueDate && new Date(asg.dueDate) < new Date();
+          const className = asg.course?.class?.name || 'Kelas';
+          const subjectName = asg.course?.name || 'Mata Pelajaran';
+
+          gradingAgendas.push({
+            id: `grade-${asg.id}`,
+            category: 'grade',
+            categoryLabel: 'Penilaian',
+            priority: isLate ? 'urgent' : 'normal',
+            title: `Koreksi: ${asg.title}`,
+            className: `${subjectName} (${className})`,
+            classId: asg.course?.id || asg.courseId,
+            assignmentId: asg.id,
+            info: `${pendingForThisAsg} siswa telah mengumpulkan & menunggu dinilai.`,
+            badge: isLate ? `${pendingForThisAsg} Lewat Batas` : `${pendingForThisAsg} Menunggu`,
+            link: '/teacher/assignments',
+            actionText: 'Beri Nilai',
+            dueDate: asg.dueDate,
+          });
+        }
+      }
     }
 
     // Total materials
@@ -143,9 +199,8 @@ export class DashboardService {
       });
     }
 
-    // Today's schedule
-    const todayDay = this.getTodayDayOfWeek();
-    const todayStr = new Date().toISOString().split('T')[0];
+    // Today's schedule computed in school timezone (Asia/Makassar)
+    const { todayDay, todayStr } = this.getLocalDateInIndonesia();
 
     const todaySchedules: any[] = [];
     for (const course of courses) {
@@ -178,6 +233,122 @@ export class DashboardService {
       }
     }
 
+    // Attendance Agendas: Today's scheduled sessions that need attendance recording
+    const attendanceAgendas: any[] = [];
+    for (const ts of todaySchedules) {
+      let isAttendanceDone = false;
+      if (ts.currentSession) {
+        if (ts.currentSession.status === SessionStatus.COMPLETED) {
+          isAttendanceDone = true;
+        } else {
+          const recordedCount = await this.attendanceRepository.count({
+            where: { sessionId: ts.currentSession.id },
+          });
+          if (recordedCount > 0) {
+            isAttendanceDone = true;
+          }
+        }
+      }
+
+      if (!isAttendanceDone) {
+        attendanceAgendas.push({
+          id: `att-${ts.courseId}-${todayStr}`,
+          category: 'attendance',
+          categoryLabel: 'Presensi KBM',
+          priority: 'urgent',
+          title: `Presensi KBM: ${ts.courseName}`,
+          className: `${ts.className} • ${ts.schedule.startTime} - ${ts.schedule.endTime} WITA`,
+          classId: ts.courseId,
+          info: `Sesi KBM hari ini di ${ts.schedule.room}. Presensi siswa belum dicatat.`,
+          badge: 'Hari Ini',
+          link: '/teacher/attendance',
+          actionText: 'Catat Presensi',
+        });
+      }
+    }
+
+    // Supervision Agendas: Check if there is an active scheduled supervision for this teacher
+    const supervisionAgendas: any[] = [];
+    try {
+      const activeSupervision = await this.supervisionRepository.findOne({
+        where: {
+          teacher: { id: userId },
+          status: In([SupervisionStatus.SCHEDULED, SupervisionStatus.IN_PROGRESS]),
+        },
+        order: { scheduledDate: 'ASC' },
+      });
+
+      if (activeSupervision) {
+        supervisionAgendas.push({
+          id: `sup-${activeSupervision.id}`,
+          category: 'supervision',
+          categoryLabel: 'Supervisi',
+          priority: 'normal',
+          title: activeSupervision.title || 'Supervisi Akademik Semester Ini',
+          className: 'Supervisi Pembelajaran',
+          classId: activeSupervision.courseId || 'supervision',
+          info: 'Jadwal supervisi pembelajaran aktif. Pastikan Modul Ajar dan Rubrik Asesmen siap.',
+          badge: 'Supervisi',
+          link: '/teacher/classes',
+          actionText: 'Cek Modul',
+        });
+      }
+    } catch {
+      // Non-blocking if supervision query encounters edge case
+    }
+
+    // Exam Agendas: Check if there are active exams with ungraded essay answers
+    const examAgendas: any[] = [];
+    try {
+      if (courseIds.length > 0) {
+        const publishedExams = await this.examRepository.find({
+          where: [
+            { created_by_id: userId, is_active: true },
+            { course_id: In(courseIds), is_active: true },
+          ],
+          relations: ['subject'],
+        });
+
+        for (const exam of publishedExams) {
+          const pendingEssays = await this.examSessionRepository
+            .createQueryBuilder('es')
+            .innerJoin('es.responses', 'er')
+            .innerJoin('er.question', 'eq')
+            .where('es.exam_id = :examId', { examId: exam.id })
+            .andWhere("eq.type = 'ESSAY'")
+            .andWhere('er.score IS NULL')
+            .getCount();
+
+          if (pendingEssays > 0) {
+            examAgendas.push({
+              id: `exam-${exam.id}`,
+              category: 'exam',
+              categoryLabel: 'Ujian / CBT',
+              priority: 'urgent',
+              title: `Koreksi Esai: ${exam.title}`,
+              className: exam.subject?.name || 'Ujian CBT',
+              classId: exam.course_id || 'cbt',
+              examId: exam.id,
+              info: `${pendingEssays} jawaban esai siswa menunggu penilaian manual.`,
+              badge: `${pendingEssays} Esai`,
+              link: '/teacher/exams',
+              actionText: 'Koreksi Soal',
+            });
+          }
+        }
+      }
+    } catch {
+      // Non-blocking
+    }
+
+    // Combine all real actionable agendas
+    const allAgendas = [
+      ...attendanceAgendas,
+      ...gradingAgendas,
+      ...examAgendas,
+      ...supervisionAgendas,
+    ];
+
     // Recent courses with progress
     const recentCourses: any[] = [];
     for (const course of courses.slice(0, 5)) {
@@ -197,6 +368,14 @@ export class DashboardService {
       });
     }
 
+    // Fetch active academic year label dynamically
+    const activeAcademicYear = await this.academicYearRepository.findOne({
+      where: { is_active: true },
+    });
+    const academicYearLabel = activeAcademicYear
+      ? `${activeAcademicYear.name} (${activeAcademicYear.semester})`
+      : 'Semester Genap 2025/2026';
+
     return {
       teacher: {
         id: user.id,
@@ -206,6 +385,8 @@ export class DashboardService {
         department: user.teacherProfile?.department || null,
         employeeNumber: user.teacherProfile?.employeeNumber || user.IDNumber || null,
       },
+      academicYear: academicYearLabel,
+      schoolName: 'SMP Negeri 6 Denpasar',
       stats: {
         totalCourses: courses.length,
         totalStudents,
@@ -215,13 +396,16 @@ export class DashboardService {
           completionRate: sessionCompletionRate,
         },
         averageAttendanceRate,
-        pendingAssignments,
+        pendingAssignments: assignmentsNeedingGrading,
+        pendingGradingSubmissions: pendingGradingSubmissionsCount,
         totalMaterials,
       },
       todaySchedule: todaySchedules,
       recentCourses,
+      agendas: allAgendas,
     };
   }
+
 
   // ══════════════════════════════════════════════════════════════════════════════
   // 2. STUDENT DASHBOARD

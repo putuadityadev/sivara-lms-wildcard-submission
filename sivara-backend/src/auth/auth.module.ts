@@ -23,7 +23,7 @@ import { User } from '../user/entities/user.entity';
         secret:
           configService.get<string>('JWT_SECRET') || 'your-secret-key-here',
         signOptions: {
-          expiresIn: '15m',
+          expiresIn: '8h',
         },
       }),
       inject: [ConfigService],
