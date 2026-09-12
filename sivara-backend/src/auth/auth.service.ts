@@ -84,7 +84,7 @@ export class AuthService {
 
     const user = await this.validateUser(email, password);
     if (!user) {
-      throw new UnauthorizedException('Invalid email or password!');
+      throw new UnauthorizedException('Invalid email or password');
     }
 
     // Build JWT payload with tenant information if available

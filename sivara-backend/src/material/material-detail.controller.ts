@@ -69,22 +69,45 @@ export class MaterialDetailController {
     FileInterceptor('file', {
       storage: memoryStorage(),
       fileFilter: (req, file, cb) => {
-        if (file.mimetype === 'application/pdf') {
+        const allowedMimes = [
+          'application/pdf',
+          'application/msword',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          'application/vnd.ms-powerpoint',
+          'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+          'application/vnd.ms-excel',
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'text/plain',
+          'image/jpeg',
+          'image/png',
+          'image/webp',
+          'application/zip',
+          'application/x-zip-compressed'
+        ];
+        if (
+          allowedMimes.includes(file.mimetype) ||
+          Boolean(file.originalname.match(/\.(pdf|doc|docx|ppt|pptx|xls|xlsx|txt|zip|jpg|jpeg|png)$/i))
+        ) {
           cb(null, true);
         } else {
-          cb(new BadRequestException('Only PDF files are allowed'), false);
+          cb(
+            new BadRequestException(
+              'Format berkas tidak didukung. Harap unggah berkas PDF, Word (.doc/.docx), PPT (.ppt/.pptx), Excel, atau Gambar.',
+            ),
+            false,
+          );
         }
       },
       limits: {
-        fileSize: 10 * 1024 * 1024, // 10MB limit
+        fileSize: 50 * 1024 * 1024, // 50MB limit
       },
     }),
   )
-  @ApiOperation({ summary: 'Upload PDF file for material detail' })
+  @ApiOperation({ summary: 'Upload document/PDF file for material detail' })
   @ApiConsumes('multipart/form-data')
   @ApiResponse({
     status: 201,
-    description: 'PDF uploaded and material detail created successfully',
+    description: 'File uploaded and material detail created successfully',
     type: MaterialDetailResponseDto,
   })
   @ApiResponse({ status: 400, description: 'Invalid file or bad request' })
@@ -95,14 +118,19 @@ export class MaterialDetailController {
     @Req() req: any,
   ): Promise<MaterialDetailResponseDto> {
     if (!file) {
-      throw new BadRequestException('PDF file is required');
+      throw new BadRequestException('File is required');
+    }
+
+    const materialId = createDto.material_id || (createDto as any).materialId;
+    if (!materialId) {
+      throw new BadRequestException('material_id is required');
     }
 
     // Extract tenant slug from request context
     const tenantSlug = req?.tenantContext?.slug || 'default';
     const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-    const ext = extname(file.originalname);
-    const key = `uploads/${tenantSlug}/materials/${file.fieldname}-${uniqueSuffix}${ext}`;
+    const safeName = file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_');
+    const key = `uploads/${tenantSlug}/materials/${uniqueSuffix}-${safeName}`;
 
     const fileUrl = await this.storageService.uploadFile(
       file.buffer,
@@ -112,6 +140,7 @@ export class MaterialDetailController {
 
     const createMaterialDetailDto: CreateMaterialDetailDto = {
       ...createDto,
+      material_id: materialId,
       content_type: 'pdf' as any,
       file_path: fileUrl,
       file_size: file.size,
@@ -229,6 +258,43 @@ export class MaterialDetailController {
 
     try {
       const stream = await this.storageService.getFileStream(key);
+      const safeFilename = encodeURIComponent(material.title || 'materi');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${safeFilename}"; filename*=UTF-8''${safeFilename}`,
+      );
+      if (material.file_type) {
+        res.setHeader('Content-Type', material.file_type);
+      }
+      stream.pipe(res);
+    } catch {
+      throw new BadRequestException('Could not retrieve file');
+    }
+  }
+
+  @Get(':id/view')
+  @ApiOperation({ summary: 'View/stream material file inline' })
+  @ApiParam({ name: 'id', description: 'Material detail ID', type: 'string' })
+  async view(@Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
+    const material = await this.materialDetailService.findOne(id);
+    if (!material || !material.file_path) {
+      throw new BadRequestException('File not found');
+    }
+
+    let key = material.file_path;
+    if (key.startsWith('http')) {
+      const uploadsIndex = key.indexOf('uploads/');
+      if (uploadsIndex !== -1) {
+        key = key.substring(uploadsIndex);
+      }
+    }
+
+    try {
+      const stream = await this.storageService.getFileStream(key);
+      res.setHeader('Content-Disposition', 'inline');
+      if (material.file_type) {
+        res.setHeader('Content-Type', material.file_type);
+      }
       stream.pipe(res);
     } catch {
       throw new BadRequestException('Could not retrieve file');

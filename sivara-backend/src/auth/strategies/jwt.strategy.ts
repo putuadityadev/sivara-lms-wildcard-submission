@@ -30,7 +30,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: process.env.JWT_SECRET || '//Generate JWT Auth',
+      secretOrKey: process.env.JWT_SECRET || 'your-secret-key-here',
       // Pass request to validate callback for tenant context access
       passReqToCallback: true,
     });

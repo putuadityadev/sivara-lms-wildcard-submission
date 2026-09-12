@@ -72,6 +72,12 @@ export class MaterialDetailResponseDto {
   })
   file_type?: string;
 
+  @ApiPropertyOptional({
+    description: 'URL akses file (langsung atau streaming proxy)',
+    example: '/api/material-details/123e4567-e89b-12d3-a456-426614174000/download',
+  })
+  file_url?: string;
+
   @ApiProperty({
     description: 'Urutan konten',
     example: 1,
@@ -103,6 +109,11 @@ export class MaterialDetailResponseDto {
     this.title = materialDetail.title;
     this.description = materialDetail.description;
     this.file_path = materialDetail.file_path;
+    this.file_url = materialDetail.file_path
+      ? materialDetail.file_path.startsWith('http')
+        ? materialDetail.file_path
+        : `/api/material-details/${materialDetail.id}/download`
+      : undefined;
     this.external_url = materialDetail.external_url;
     this.youtube_url = materialDetail.youtube_url;
     this.youtube_video_id = materialDetail.youtube_video_id;

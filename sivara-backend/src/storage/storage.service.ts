@@ -15,17 +15,27 @@ export class StorageService {
   private readonly logger = new Logger(StorageService.name);
 
   constructor(private readonly configService: ConfigService) {
-    const accountId = this.configService.get<string>('R2_ACCOUNT_ID');
+    const accountId =
+      this.configService.get<string>('R2_ACCOUNT_ID') ||
+      '8d6db17fe25d333750c98b23dd1fb041';
     const accessKeyId = this.configService.get<string>('R2_ACCESS_KEY_ID');
     const secretAccessKey = this.configService.get<string>(
       'R2_SECRET_ACCESS_KEY',
     );
 
-    this.bucketName = this.configService.get<string>('R2_BUCKET_NAME') || '';
+    const isProd =
+      this.configService.get<string>('NODE_ENV') === 'production';
+    this.bucketName =
+      this.configService.get<string>('R2_BUCKET_NAME') ||
+      (isProd ? 'prod-sivara' : 'local-sivara');
+
+    this.logger.log(
+      `StorageService initialized. Target R2 Bucket: ${this.bucketName} (Mode: ${isProd ? 'PRODUCTION' : 'DEVELOPMENT'})`,
+    );
 
     if (!accountId || !accessKeyId || !secretAccessKey || !this.bucketName) {
       this.logger.warn(
-        'Cloudflare R2 credentials are missing. StorageService will not function correctly.',
+        'Cloudflare R2 credentials are missing or incomplete. StorageService may not function correctly.',
       );
     }
 
@@ -57,22 +67,23 @@ export class StorageService {
 
       await this.s3Client.send(command);
 
-      const publicDomain = this.configService.get<string>('R2_PUBLIC_DOMAIN');
+      const isProd =
+        this.configService.get<string>('NODE_ENV') === 'production';
+      const publicDomain =
+        this.configService.get<string>('R2_PUBLIC_DOMAIN') ||
+        (isProd ? 'https://cdn.sivara.id' : undefined);
 
       if (publicDomain) {
         // Remove trailing slash if present
         const cleanDomain = publicDomain.replace(/\/$/, '');
-        // Ensure key doesn't start with slash if domain doesn't end with one (handled above),
-        // but nice to be safe. Key usually doesn't have leading slash.
         return `${cleanDomain}/${key}`;
       }
 
-      // Fallback: Return the key if no public domain is configured.
-      // The application logic should handle this, or use the download proxy.
+      // Return the key if no public domain is configured
       return key;
     } catch (error) {
       this.logger.error(
-        `Failed to upload file to R2: ${error.message}`,
+        `Failed to upload file to R2 (${this.bucketName}): ${error.message}`,
         error.stack,
       );
       throw error;

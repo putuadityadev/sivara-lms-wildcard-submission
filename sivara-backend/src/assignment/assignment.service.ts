@@ -37,7 +37,12 @@ export class AssignmentService {
   ) {}
 
   async create(createAssignmentDto: CreateAssignmentDto): Promise<Assignment> {
-    const { courseId, sessionId, ...assignmentData } = createAssignmentDto;
+    const courseId = createAssignmentDto.courseId || createAssignmentDto.course_id;
+    const sessionId = createAssignmentDto.sessionId || createAssignmentDto.session_id;
+    if (!courseId) {
+      throw new NotFoundException('courseId is required');
+    }
+    const { course_id, session_id, ...assignmentData } = createAssignmentDto;
 
     // Find the course with academic year
     const course = await this.courseRepository.findOne({

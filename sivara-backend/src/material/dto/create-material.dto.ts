@@ -37,6 +37,14 @@ export class CreateMaterialDto {
   @IsEnum(MaterialStatus)
   status?: MaterialStatus;
 
+  @ApiPropertyOptional({
+    description: 'Tipe materi (opsional, untuk fleksibilitas klien)',
+    example: 'pdf',
+  })
+  @IsOptional()
+  @IsString()
+  type?: string;
+
   @ApiProperty({
     description: 'ID Subject yang terkait (wajib)',
     example: '123e4567-e89b-12d3-a456-426614174000',

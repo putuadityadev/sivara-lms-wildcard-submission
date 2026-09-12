@@ -59,11 +59,21 @@ export class CreateAssignmentDto {
 
   @ApiProperty({ description: 'Course ID' })
   @IsUUID()
-  @IsNotEmpty()
-  courseId: string;
+  @IsOptional()
+  courseId?: string;
+
+  @ApiPropertyOptional({ description: 'Alias for courseId (snake_case)' })
+  @IsUUID()
+  @IsOptional()
+  course_id?: string;
 
   @ApiPropertyOptional({ description: 'Optional Course Session ID' })
   @IsUUID()
   @IsOptional()
   sessionId?: string;
+
+  @ApiPropertyOptional({ description: 'Alias for sessionId (snake_case)' })
+  @IsUUID()
+  @IsOptional()
+  session_id?: string;
 }
