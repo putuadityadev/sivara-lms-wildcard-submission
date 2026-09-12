@@ -22,6 +22,7 @@ import TableBody from '@mui/material/TableBody';
 import Paper from '@mui/material/Paper';
 import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
+import CircularProgress from '@mui/material/CircularProgress';
 
 // assets & icons
 import {
@@ -94,6 +95,7 @@ export const getMaterialTypeConfig = (type = '', theme) => {
 
 export default function MaterialsTab({
   classData,
+  loading = false,
   searchQuery: externalSearchQuery,
   onSearchChange: externalOnSearchChange,
   onAddMaterial: externalOnAddMaterial,
@@ -282,6 +284,7 @@ export default function MaterialsTab({
             }}
           >
             <MenuItem value="all">Semua Sesi Pertemuan</MenuItem>
+            <MenuItem value="general">Umum / Seluruh Sesi</MenuItem>
             {(classData.sessions || []).map((session) => (
               <MenuItem key={session.id} value={session.id}>
                 Pertemuan {session.number || session.sessionNumber || 1}: {session.title}
@@ -300,7 +303,7 @@ export default function MaterialsTab({
               variant="contained"
               color="primary"
               startIcon={<IconPlus size="18px" />}
-              onClick={() => handleOpenAddModal(selectedSessionFilter === 'all' ? 1 : Number(selectedSessionFilter))}
+              onClick={() => handleOpenAddModal(selectedSessionFilter === 'all' || selectedSessionFilter === 'general' ? (classData.sessions?.[0]?.id || null) : selectedSessionFilter)}
               sx={{ fontWeight: 600 }}
             >
               Unggah Materi Baru
@@ -329,7 +332,16 @@ export default function MaterialsTab({
             </TableRow>
           </TableHead>
           <TableBody>
-            {filteredMaterials.length > 0 ? (
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={4} sx={{ py: 6, textAlign: 'center' }}>
+                  <CircularProgress size={32} thickness={4} />
+                  <Typography variant="body2" sx={{ mt: 1.5, color: 'grey.500', fontWeight: 500 }}>
+                    Memuat materi pembelajaran...
+                  </Typography>
+                </TableCell>
+              </TableRow>
+            ) : filteredMaterials.length > 0 ? (
               filteredMaterials.map((mat) => {
                 const typeConfig = getMaterialTypeConfig(mat.type, theme);
                 const sessionInfo = mat.sessionId ? sessionMap[mat.sessionId] : null;
@@ -576,6 +588,7 @@ export default function MaterialsTab({
 
 MaterialsTab.propTypes = {
   classData: PropTypes.object.isRequired,
+  loading: PropTypes.bool,
   searchQuery: PropTypes.string,
   onSearchChange: PropTypes.func,
   onAddMaterial: PropTypes.func,

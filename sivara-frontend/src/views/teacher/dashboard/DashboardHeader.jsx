@@ -20,6 +20,18 @@ export default function DashboardHeader({ teacher, todaySchedule, todoCount }) {
     state: { borderRadius }
   } = useConfig();
 
+  const safeTeacher = teacher || {
+    name: 'Pendidik Sivara',
+    currentDate: new Intl.DateTimeFormat('id-ID', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    }).format(new Date()),
+    school: 'SMP Negeri 6 Denpasar',
+    activeSemester: 'Tahun Ajaran 2025/2026'
+  };
+
   return (
     <Card
       elevation={0}
@@ -48,10 +60,10 @@ export default function DashboardHeader({ teacher, todaySchedule, todoCount }) {
               mb: 0.5
             }}
           >
-            Selamat Datang, {teacher.name}!
+            Selamat Datang, {safeTeacher.name || 'Pendidik'}!
           </Typography>
           <Typography variant="body2" sx={{ color: 'grey.600', fontWeight: 500 }}>
-            {teacher.currentDate} • {teacher.school} • {teacher.activeSemester}
+            {safeTeacher.currentDate} • {safeTeacher.school} • {safeTeacher.activeSemester}
           </Typography>
         </Box>
 

@@ -48,7 +48,8 @@ export default function MaterialFormModal({
   useEffect(() => {
     if (open) {
       if (materialToEdit) {
-        setSessionId(targetSession?.id || allSessions[0]?.id || '');
+        const initSession = materialToEdit.sessionId || targetSession?.id || (allSessions.length > 0 ? allSessions[0].id : 'general');
+        setSessionId(initSession);
         setTitle(materialToEdit.title || '');
         const rawType = (materialToEdit.type || '').toLowerCase();
         const isYt = rawType === 'youtube' || rawType === 'video' || (materialToEdit.url && (materialToEdit.url.includes('youtube.com') || materialToEdit.url.includes('youtu.be')));
@@ -68,7 +69,8 @@ export default function MaterialFormModal({
         setDescription(materialToEdit.description || '');
         setSelectedFile(materialToEdit.file ? { name: materialToEdit.title, size: materialToEdit.size } : (materialToEdit.size ? { name: materialToEdit.title, size: materialToEdit.size } : null));
       } else {
-        setSessionId(targetSession?.id || (allSessions.length > 0 ? allSessions[0].id : ''));
+        const defaultSession = targetSession?.id || (allSessions.length > 0 ? allSessions[0].id : 'general');
+        setSessionId(defaultSession);
         setTitle('');
         setMaterialType('pdf');
         setDescription('');
@@ -79,6 +81,12 @@ export default function MaterialFormModal({
       setIsSubmitting(false);
     }
   }, [open, materialToEdit, targetSession, allSessions]);
+
+  useEffect(() => {
+    if (open && !sessionId && allSessions.length > 0 && !materialToEdit) {
+      setSessionId(targetSession?.id || allSessions[0].id);
+    }
+  }, [open, allSessions, targetSession, sessionId, materialToEdit]);
 
   // Handle file selection
   const handleFileChange = (e) => {
@@ -101,7 +109,7 @@ export default function MaterialFormModal({
     if (e && e.preventDefault) e.preventDefault();
 
     const newErrors = {};
-    if (!sessionId) newErrors.sessionId = 'Pilih sesi pertemuan';
+    if (!sessionId) newErrors.sessionId = 'Pilih sesi pertemuan atau Umum';
     if (!title.trim()) newErrors.title = 'Judul materi wajib diisi';
 
     if (materialType === 'youtube') {
@@ -143,7 +151,8 @@ export default function MaterialFormModal({
         youtubeUrl: isYt ? externalUrl.trim() : null
       };
 
-      await onSave(savedData, sessionId, Boolean(materialToEdit));
+      const targetSessionId = sessionId === 'general' ? null : sessionId;
+      await onSave(savedData, targetSessionId, Boolean(materialToEdit));
       onClose();
     } catch (err) {
       console.error('Error submitting material:', err);
@@ -152,18 +161,23 @@ export default function MaterialFormModal({
     }
   };
 
-  const sessionOptions = allSessions.map((s, idx) => {
-    const sNum = s.sessionNumber ?? s.number ?? s.session_number ?? (idx + 1);
-    const rawTitle = s.title || s.topic || `Sesi ${sNum}`;
-    const cleanTitle = rawTitle.startsWith(`Pertemuan ${sNum}`)
-      ? rawTitle
-      : `Pertemuan ${sNum}: ${rawTitle}`;
-    const dateSuffix = s.date ? ` (${s.date})` : '';
-    return {
-      value: s.id,
-      label: `${cleanTitle}${dateSuffix}`
-    };
-  });
+  const sessionOptions = [
+    { value: 'general', label: 'Umum / Seluruh Sesi (Materi Tambahan)' },
+    ...(allSessions.length > 0
+      ? allSessions.map((s, idx) => {
+          const sNum = s.sessionNumber ?? s.number ?? s.session_number ?? (idx + 1);
+          const rawTitle = s.title || s.topic || `Sesi ${sNum}`;
+          const cleanTitle = rawTitle.startsWith(`Pertemuan ${sNum}`)
+            ? rawTitle
+            : `Pertemuan ${sNum}: ${rawTitle}`;
+          const dateSuffix = s.date ? ` (${s.date})` : '';
+          return {
+            value: s.id,
+            label: `${cleanTitle}${dateSuffix}`
+          };
+        })
+      : [])
+  ];
 
   const acceptDocTypes = '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt';
 
@@ -218,7 +232,6 @@ export default function MaterialFormModal({
                 setErrors((prev) => ({ ...prev, sessionId: null }));
               }}
               options={sessionOptions}
-              disabled={Boolean(materialToEdit)}
               error={Boolean(errors.sessionId)}
               helperText={errors.sessionId}
             />
