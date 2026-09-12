@@ -133,8 +133,6 @@ export class CourseResponseDto {
     this.id = course.id;
     this.name = course.name;
     this.description = course.description;
-    this.room = course.room;
-    this.schedule = course.schedule;
     this.status = course.status;
     this.is_active = course.is_active;
     this.total_planned_sessions = course.totalPlannedSessions || 14;
@@ -142,8 +140,6 @@ export class CourseResponseDto {
     this.subject_id = course.subject_id;
     this.class_id = course.class_id;
     this.teacher_id = course.teacher_id;
-    this.time_start = course.time_start;
-    this.time_end = course.time_end;
     this.is_live = course.is_live;
     this.created_at = course.created_at;
     this.updated_at = course.updated_at;
@@ -170,6 +166,27 @@ export class CourseResponseDto {
         room: s.room,
         isActive: s.isActive,
       }));
+    } else {
+      this.schedules = [];
     }
+
+    const primarySchedule = this.schedules?.[0];
+    const dayMap: Record<string, string> = {
+      MONDAY: 'Senin',
+      TUESDAY: 'Selasa',
+      WEDNESDAY: 'Rabu',
+      THURSDAY: 'Kamis',
+      FRIDAY: 'Jumat',
+      SATURDAY: 'Sabtu',
+      SUNDAY: 'Minggu',
+    };
+    const dayLabel = primarySchedule ? (dayMap[primarySchedule.dayOfWeek] || primarySchedule.dayOfWeek) : null;
+
+    this.schedule = primarySchedule
+      ? `${dayLabel} ${primarySchedule.startTime.substring(0, 5)}-${primarySchedule.endTime.substring(0, 5)}`
+      : undefined;
+    this.time_start = primarySchedule ? primarySchedule.startTime : undefined;
+    this.time_end = primarySchedule ? primarySchedule.endTime : undefined;
+    this.room = primarySchedule?.room || course.room || 'Lapangan';
   }
 }

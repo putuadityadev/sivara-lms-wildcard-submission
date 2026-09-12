@@ -17,6 +17,26 @@ import { Supervision, SupervisionStatus } from '../supervision/entities/supervis
 import { LessonPlan } from '../supervision/entities/lesson-plan.entity';
 import { AcademicYear } from '../academic-year/entities/academic-year.entity';
 
+const DAY_MAP_INDO: Record<string, string> = {
+  MONDAY: 'Senin',
+  TUESDAY: 'Selasa',
+  WEDNESDAY: 'Rabu',
+  THURSDAY: 'Kamis',
+  FRIDAY: 'Jumat',
+  SATURDAY: 'Sabtu',
+  SUNDAY: 'Minggu',
+};
+
+const DAY_ORDER: Record<string, number> = {
+  MONDAY: 1,
+  TUESDAY: 2,
+  WEDNESDAY: 3,
+  THURSDAY: 4,
+  FRIDAY: 5,
+  SATURDAY: 6,
+  SUNDAY: 7,
+};
+
 @Injectable({ scope: Scope.REQUEST })
 export class DashboardService {
   constructor(
@@ -204,7 +224,7 @@ export class DashboardService {
 
     const todaySchedules: any[] = [];
     for (const course of courses) {
-      const matchingSchedule = course.schedules?.find((s) => s.dayOfWeek === todayDay && s.isActive);
+      const matchingSchedule = course.schedules?.find((s) => s.dayOfWeek === todayDay && s.isActive !== false);
       if (matchingSchedule) {
         const todaySession = await this.sessionRepository.findOne({
           where: { courseId: course.id, date: todayStr as any },
@@ -349,25 +369,6 @@ export class DashboardService {
       ...supervisionAgendas,
     ];
 
-    const dayMap: Record<string, string> = {
-      MONDAY: 'Senin',
-      TUESDAY: 'Selasa',
-      WEDNESDAY: 'Rabu',
-      THURSDAY: 'Kamis',
-      FRIDAY: 'Jumat',
-      SATURDAY: 'Sabtu',
-      SUNDAY: 'Minggu',
-    };
-    const dayOrder: Record<string, number> = {
-      MONDAY: 1,
-      TUESDAY: 2,
-      WEDNESDAY: 3,
-      THURSDAY: 4,
-      FRIDAY: 5,
-      SATURDAY: 6,
-      SUNDAY: 7,
-    };
-
     // Recent / Weekly courses with schedules and progress
     const recentCourses: any[] = [];
     for (const course of courses) {
@@ -377,10 +378,11 @@ export class DashboardService {
       });
 
       const primarySchedule = course.schedules?.[0];
-      const dayName = primarySchedule ? (dayMap[primarySchedule.dayOfWeek] || primarySchedule.dayOfWeek) : '-';
+      const dayName = primarySchedule ? (DAY_MAP_INDO[primarySchedule.dayOfWeek] || primarySchedule.dayOfWeek) : '-';
+      const dayOrderVal = primarySchedule ? (DAY_ORDER[primarySchedule.dayOfWeek] || 99) : 99;
       const timeStr = primarySchedule
         ? `${primarySchedule.startTime?.slice(0, 5)} - ${primarySchedule.endTime?.slice(0, 5)} WITA`
-        : (course.schedule || '08:00 - 09:30 WITA');
+        : '07:30 - 09:00 WITA';
       const roomStr = primarySchedule?.room || course.room || 'Lapangan';
 
       recentCourses.push({
@@ -392,7 +394,7 @@ export class DashboardService {
         time: timeStr,
         room: roomStr,
         dayOfWeek: primarySchedule?.dayOfWeek || null,
-        dayOrder: primarySchedule ? (dayOrder[primarySchedule.dayOfWeek] || 99) : 99,
+        dayOrder: dayOrderVal,
         sessionsCompleted: cSessionsDone,
         totalSessions: cSessionsTotal > 0 ? cSessionsTotal : 14,
         attendanceRate: averageAttendanceRate,

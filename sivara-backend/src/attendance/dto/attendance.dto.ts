@@ -185,10 +185,23 @@ export class LiveCourseDto {
     this.id = course.id;
     this.name = course.name;
     this.description = course.description;
-    this.room = course.room;
-    this.schedule = course.schedule;
-    this.time_start = course.time_start; // Already a string in TIME format
-    this.time_end = course.time_end; // Already a string in TIME format
+    const primarySchedule = course.schedules?.[0];
+    const dayMap: Record<string, string> = {
+      MONDAY: 'Senin',
+      TUESDAY: 'Selasa',
+      WEDNESDAY: 'Rabu',
+      THURSDAY: 'Kamis',
+      FRIDAY: 'Jumat',
+      SATURDAY: 'Sabtu',
+      SUNDAY: 'Minggu',
+    };
+    const dayLabel = primarySchedule ? (dayMap[primarySchedule.dayOfWeek] || primarySchedule.dayOfWeek) : '';
+    this.room = primarySchedule?.room || course.room || 'Lapangan';
+    this.schedule = primarySchedule
+      ? `${dayLabel} ${primarySchedule.startTime?.slice(0, 5)}-${primarySchedule.endTime?.slice(0, 5)}`
+      : undefined;
+    this.time_start = primarySchedule?.startTime;
+    this.time_end = primarySchedule?.endTime;
     this.is_live = course.is_live;
     this.status = course.status;
     this.is_active = course.is_active;

@@ -86,7 +86,7 @@ export class AttendanceService {
     // Validate course exists and is currently live
     const course = await this.courseRepository.findOne({
       where: { id: courseId },
-      relations: ['class'],
+      relations: ['class', 'schedules'],
     });
 
     if (!course) {
@@ -202,9 +202,10 @@ export class AttendanceService {
       attendance.academic_year_id = academicYearId; // Auto-inject academic year
       attendance.session_date = sessionDateObj;
 
-      // Convert TIME string to TIMESTAMP for this session
-      if (course.time_start) {
-        const [hour, minute] = course.time_start.split(':').map(Number);
+      // Convert TIME string to TIMESTAMP for this session from primary schedule
+      const primarySchedule = course.schedules?.[0];
+      if (primarySchedule?.startTime) {
+        const [hour, minute] = primarySchedule.startTime.split(':').map(Number);
         const sessionStart = new Date(sessionDateObj);
         sessionStart.setHours(hour, minute, 0, 0);
         attendance.session_start = sessionStart;
@@ -212,8 +213,8 @@ export class AttendanceService {
         attendance.session_start = now;
       }
 
-      if (course.time_end) {
-        const [hour, minute] = course.time_end.split(':').map(Number);
+      if (primarySchedule?.endTime) {
+        const [hour, minute] = primarySchedule.endTime.split(':').map(Number);
         const sessionEnd = new Date(sessionDateObj);
         sessionEnd.setHours(hour, minute, 0, 0);
         attendance.session_end = sessionEnd;

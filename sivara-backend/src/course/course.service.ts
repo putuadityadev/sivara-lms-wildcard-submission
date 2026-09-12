@@ -8,6 +8,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Course } from './entities/course.entity';
+import { CourseSchedule, DayOfWeek } from './entities/course-schedule.entity';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { UpdateCourseDto } from './dto/update-course.dto';
 import { CourseResponseDto } from './dto/course-response.dto';
@@ -62,6 +63,8 @@ export class CourseService {
     private readonly attendanceRepository: Repository<LiveCourseAttendance>,
     @InjectTenantRepository(Material)
     private readonly materialRepository: Repository<Material>,
+    @InjectTenantRepository(CourseSchedule)
+    private readonly scheduleRepository: Repository<CourseSchedule>,
   ) {}
 
   async create(createCourseDto: CreateCourseDto): Promise<CourseResponseDto> {
@@ -171,7 +174,14 @@ export class CourseService {
       });
 
       const savedCourse = await this.courseRepository.save(course);
-      return new CourseResponseDto(savedCourse);
+      await this.syncCourseScheduleRecord(savedCourse, createCourseDto);
+
+      const reloadedCourse = await this.courseRepository.findOne({
+        where: { id: savedCourse.id },
+        relations: ['academic_year', 'subject', 'class', 'teacher', 'schedules'],
+      });
+
+      return new CourseResponseDto(reloadedCourse!);
     } catch (error) {
       if (
         error instanceof NotFoundException ||
@@ -282,7 +292,7 @@ export class CourseService {
   ): Promise<CourseWithStudentsResponseDto> {
     const course = await this.courseRepository.findOne({
       where: { id },
-      relations: ['academic_year', 'subject', 'class', 'teacher'],
+      relations: ['academic_year', 'subject', 'class', 'teacher', 'schedules'],
     });
 
     if (!course) {
@@ -406,8 +416,16 @@ export class CourseService {
       await this.courseRepository.update(id, updateCourseDto);
       const updatedCourse = await this.courseRepository.findOne({
         where: { id },
+        relations: ['academic_year', 'subject', 'class', 'teacher', 'schedules'],
       });
-      return new CourseResponseDto(updatedCourse!);
+      if (updatedCourse) {
+        await this.syncCourseScheduleRecord(updatedCourse, updateCourseDto);
+      }
+      const finalCourse = await this.courseRepository.findOne({
+        where: { id },
+        relations: ['academic_year', 'subject', 'class', 'teacher', 'schedules'],
+      });
+      return new CourseResponseDto(finalCourse!);
     } catch {
       throw new BadRequestException('Failed to update course');
     }
@@ -581,6 +599,83 @@ export class CourseService {
       relations: ['session'],
       order: { dueDate: 'ASC' },
     });
+  }
+
+  private async syncCourseScheduleRecord(
+    course: Course,
+    dto: Partial<CreateCourseDto | UpdateCourseDto>,
+  ): Promise<void> {
+    const scheduleStr = dto.schedule ?? course.schedule;
+    if (!scheduleStr) return;
+
+    try {
+      const match = scheduleStr
+        .trim()
+        .match(/^([A-Za-z]+)(?:\s*•\s*|\s+)?(\d{1,2}[:.]\d{2})?\s*[-–—]?\s*(\d{1,2}[:.]\d{2})?/);
+      if (!match) return;
+
+      const rawDay = match[1].toLowerCase();
+      const dayMap: Record<string, DayOfWeek> = {
+        senin: DayOfWeek.MONDAY,
+        selasa: DayOfWeek.TUESDAY,
+        rabu: DayOfWeek.WEDNESDAY,
+        kamis: DayOfWeek.THURSDAY,
+        jumat: DayOfWeek.FRIDAY,
+        sabtu: DayOfWeek.SATURDAY,
+        minggu: DayOfWeek.SUNDAY,
+        monday: DayOfWeek.MONDAY,
+        tuesday: DayOfWeek.TUESDAY,
+        wednesday: DayOfWeek.WEDNESDAY,
+        thursday: DayOfWeek.THURSDAY,
+        friday: DayOfWeek.FRIDAY,
+        saturday: DayOfWeek.SATURDAY,
+        sunday: DayOfWeek.SUNDAY,
+      };
+
+      const dayOfWeek = dayMap[rawDay];
+      if (!dayOfWeek) return;
+
+      const formatTime = (t?: string) => {
+        if (!t) return null;
+        const clean = t.replace('.', ':');
+        return clean.length === 5 ? `${clean}:00` : clean;
+      };
+
+      const startTime =
+        formatTime(dto.time_start) ||
+        (match[2] ? formatTime(match[2]) : null) ||
+        formatTime(course.time_start) ||
+        '07:30:00';
+      const endTime =
+        formatTime(dto.time_end) ||
+        (match[3] ? formatTime(match[3]) : null) ||
+        formatTime(course.time_end) ||
+        '09:00:00';
+
+      const existing = await this.scheduleRepository.findOne({
+        where: { courseId: course.id },
+      });
+
+      if (existing) {
+        existing.dayOfWeek = dayOfWeek;
+        existing.startTime = startTime!;
+        existing.endTime = endTime!;
+        if (dto.room || course.room) existing.room = dto.room || course.room;
+        await this.scheduleRepository.save(existing);
+      } else {
+        const newSched = this.scheduleRepository.create({
+          courseId: course.id,
+          dayOfWeek,
+          startTime: startTime!,
+          endTime: endTime!,
+          room: dto.room || course.room || 'Ruang Kelas',
+          isActive: true,
+        });
+        await this.scheduleRepository.save(newSched);
+      }
+    } catch {
+      // Non-blocking sync
+    }
   }
 }
 

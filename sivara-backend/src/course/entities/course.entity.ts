@@ -36,11 +36,8 @@ export class Course {
   @Column({ type: 'text', nullable: true })
   description: string;
 
-  @Column({ type: 'varchar', length: 10, nullable: true })
-  room: string; // Ruang kelas
-
   @Column({ type: 'varchar', length: 50, nullable: true })
-  schedule: string; // Senin 08:00-09:30, etc.
+  room: string; // Ruang kelas default jika tidak dispesifikasikan per jadwal
 
   @Column({
     type: 'enum',
@@ -51,17 +48,6 @@ export class Course {
 
   @Column({ type: 'boolean', default: true })
   is_active: boolean;
-
-  // Live course fields
-  // Recurring time when course starts (e.g., "08:00:00")
-  // Used with schedule field to determine when course is live
-  @Column({ type: 'time', nullable: true })
-  time_start: string;
-
-  // Recurring time when course ends (e.g., "10:00:00")
-  // Used with schedule field to determine when course is live
-  @Column({ type: 'time', nullable: true })
-  time_end: string;
 
   @Column({ type: 'boolean', default: false })
   is_live: boolean;
