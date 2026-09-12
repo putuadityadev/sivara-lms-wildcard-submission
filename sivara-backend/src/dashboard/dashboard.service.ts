@@ -349,24 +349,58 @@ export class DashboardService {
       ...supervisionAgendas,
     ];
 
-    // Recent courses with progress
+    const dayMap: Record<string, string> = {
+      MONDAY: 'Senin',
+      TUESDAY: 'Selasa',
+      WEDNESDAY: 'Rabu',
+      THURSDAY: 'Kamis',
+      FRIDAY: 'Jumat',
+      SATURDAY: 'Sabtu',
+      SUNDAY: 'Minggu',
+    };
+    const dayOrder: Record<string, number> = {
+      MONDAY: 1,
+      TUESDAY: 2,
+      WEDNESDAY: 3,
+      THURSDAY: 4,
+      FRIDAY: 5,
+      SATURDAY: 6,
+      SUNDAY: 7,
+    };
+
+    // Recent / Weekly courses with schedules and progress
     const recentCourses: any[] = [];
-    for (const course of courses.slice(0, 5)) {
+    for (const course of courses) {
       const cSessionsTotal = await this.sessionRepository.count({ where: { courseId: course.id } });
       const cSessionsDone = await this.sessionRepository.count({
         where: { courseId: course.id, status: SessionStatus.COMPLETED },
       });
 
+      const primarySchedule = course.schedules?.[0];
+      const dayName = primarySchedule ? (dayMap[primarySchedule.dayOfWeek] || primarySchedule.dayOfWeek) : '-';
+      const timeStr = primarySchedule
+        ? `${primarySchedule.startTime?.slice(0, 5)} - ${primarySchedule.endTime?.slice(0, 5)} WITA`
+        : (course.schedule || '08:00 - 09:30 WITA');
+      const roomStr = primarySchedule?.room || course.room || 'Lapangan';
+
       recentCourses.push({
         id: course.id,
         name: course.name,
-        subject: course.subject?.name || 'Unknown Subject',
+        subject: course.subject?.name || 'PJOK',
         class: course.class?.name || 'Unknown Class',
+        day: dayName,
+        time: timeStr,
+        room: roomStr,
+        dayOfWeek: primarySchedule?.dayOfWeek || null,
+        dayOrder: primarySchedule ? (dayOrder[primarySchedule.dayOfWeek] || 99) : 99,
         sessionsCompleted: cSessionsDone,
         totalSessions: cSessionsTotal > 0 ? cSessionsTotal : 14,
         attendanceRate: averageAttendanceRate,
       });
     }
+
+    // Sort weekly courses chronologically by day (Senin -> Jumat) then time
+    recentCourses.sort((a, b) => a.dayOrder - b.dayOrder || a.time.localeCompare(b.time));
 
     // Fetch active academic year label dynamically
     const activeAcademicYear = await this.academicYearRepository.findOne({

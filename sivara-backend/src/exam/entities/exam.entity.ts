@@ -64,6 +64,12 @@ export class Exam {
   @Column({ type: 'boolean', default: false })
   score_published: boolean;
 
+  @Column({ type: 'int', default: 75 })
+  kkm: number;
+
+  @Column({ type: 'varchar', length: 50, default: 'multiple_choice', nullable: true })
+  exam_type: string;
+
   @CreateDateColumn()
   created_at: Date;
 

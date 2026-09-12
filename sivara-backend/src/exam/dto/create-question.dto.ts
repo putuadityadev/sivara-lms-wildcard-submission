@@ -20,25 +20,23 @@ export class OptionDto {
 }
 
 export class CreateQuestionDto {
-  @IsEnum(QuestionType)
-  type: QuestionType;
+  @IsString()
+  @IsOptional()
+  type?: string;
 
   @IsString()
   @IsNotEmpty()
   text: string;
 
   @IsArray()
-  @ValidateIf((o) => o.type === QuestionType.MULTIPLE_CHOICE)
-  options?: OptionDto[];
+  @IsOptional()
+  options?: any[];
 
-  @IsString()
-  @ValidateIf((o) => o.type === QuestionType.MULTIPLE_CHOICE)
-  correct_answer?: string;
+  @IsOptional()
+  correct_answer?: any;
 
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  weight: number;
+  @IsOptional()
+  weight?: number;
 
   @IsOptional()
   @IsInt()

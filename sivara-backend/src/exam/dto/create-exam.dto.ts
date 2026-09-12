@@ -7,6 +7,7 @@ import {
   IsInt,
   IsUUID,
   Min,
+  IsArray,
 } from 'class-validator';
 import { ClassLevel } from '../../class/entities/class.entity';
 
@@ -34,8 +35,8 @@ export class CreateExamDto {
   session_id?: string;
 
   @IsString()
-  @IsNotEmpty()
-  academic_year_id: string;
+  @IsOptional()
+  academic_year_id?: string;
 
   @IsString()
   @IsOptional()
@@ -52,5 +53,33 @@ export class CreateExamDto {
 
   @IsInt()
   @Min(1)
-  duration_minutes: number;
+  @IsOptional()
+  duration_minutes?: number;
+
+  @IsArray()
+  @IsOptional()
+  questions?: any[];
+
+  @IsInt()
+  @IsOptional()
+  kkm?: number;
+
+  @IsString()
+  @IsOptional()
+  exam_type?: string;
+
+  @IsString()
+  @IsOptional()
+  status?: string;
+
+  @IsOptional()
+  is_published?: boolean;
+
+  @IsString()
+  @IsOptional()
+  id?: string;
+
+  @IsString()
+  @IsOptional()
+  token?: string;
 }

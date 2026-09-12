@@ -9,7 +9,7 @@ import {
 import { InjectTenantRepository } from '../multi-tenant/decorators';
 import { Repository, Not } from 'typeorm';
 import { Exam, ExamStatus } from './entities/exam.entity';
-import { ExamQuestion } from './entities/exam-question.entity';
+import { ExamQuestion, QuestionType } from './entities/exam-question.entity';
 import { ExamSession, SessionStatus } from './entities/exam-session.entity';
 import { ExamResponse } from './entities/exam-response.entity';
 import { Course } from '../course/entities/course.entity';
@@ -36,8 +36,9 @@ export class ExamService {
   // ─── Helpers ────────────────────────────────────────────────────────────────
 
   private timeToMinutes(time: string): number {
+    if (!time) return 0;
     const [hours, minutes] = time.split(':').map(Number);
-    return hours * 60 + minutes;
+    return (hours || 0) * 60 + (minutes || 0);
   }
 
   private calcDuration(start_time: string, end_time: string): number {
@@ -46,6 +47,106 @@ export class ExamService {
     const diff = endMin - startMin;
     if (diff <= 0) throw new BadRequestException('Waktu selesai harus lebih besar dari waktu mulai');
     return diff;
+  }
+
+  /**
+   * Normalizes arbitrary questions input from frontend into standard ExamQuestion entities
+   */
+  private normalizeQuestions(rawQuestions: any[], examId: string): ExamQuestion[] {
+    if (!rawQuestions || !Array.isArray(rawQuestions) || rawQuestions.length === 0) {
+      return [];
+    }
+
+    const count = rawQuestions.length;
+    const baseWeight = Math.floor(100 / count);
+    const remainder = 100 - baseWeight * count;
+
+    return rawQuestions.map((q, idx) => {
+      // Normalize type: 'multiple_choice', 'MULTIPLE_CHOICE', 'essay', etc.
+      const rawType = String(q.type || '').toLowerCase();
+      const type = rawType.includes('essay') ? QuestionType.ESSAY : QuestionType.MULTIPLE_CHOICE;
+
+      // Normalize options: array of strings or array of { id, text } objects
+      let options = q.options;
+      if (Array.isArray(options)) {
+        options = options.map((opt, oIdx) => {
+          if (typeof opt === 'object' && opt !== null && opt.text !== undefined) {
+            return { id: opt.id || String.fromCharCode(97 + oIdx), text: String(opt.text) };
+          }
+          return { id: String.fromCharCode(97 + oIdx), text: String(opt ?? '') };
+        });
+      } else {
+        options = [];
+      }
+
+      // Normalize correct_answer: index number or string letter ('a', 'b', 'c', 'd')
+      let correctAnswer = q.correct_answer ?? q.correctAnswer;
+      if (typeof correctAnswer === 'number') {
+        correctAnswer = String.fromCharCode(97 + correctAnswer);
+      } else if (typeof correctAnswer === 'string') {
+        correctAnswer = correctAnswer.trim().toLowerCase();
+      } else {
+        correctAnswer = 'a';
+      }
+
+      const weight = Number(q.weight ?? q.points) || (baseWeight + (idx === count - 1 ? remainder : 0));
+      const order = Number(q.order ?? q.number) || (idx + 1);
+
+      return this.questionRepository.create({
+        exam_id: examId,
+        type,
+        text: String(q.text || ''),
+        options,
+        correct_answer: type === QuestionType.ESSAY ? null : correctAnswer,
+        weight,
+        order,
+      });
+    });
+  }
+
+  /**
+   * Enriches exam entity with real aggregated stats (student count, submission count, average score, pass/remedial)
+   */
+  private enrichExamMetrics(exam: Exam): any {
+    const totalQuestions = exam.questions?.length || 0;
+    const totalStudents = (exam.course as any)?.class?.current_students || 0;
+    const sessions = exam.sessions || [];
+
+    const submittedSessions = sessions.filter(
+      (s) => s.status === SessionStatus.COMPLETED || Boolean(s.submitted_at),
+    );
+    const submittedCount = submittedSessions.length;
+    const needsGradingCount = sessions.filter(
+      (s) => s.status === SessionStatus.NEEDS_GRADING,
+    ).length;
+
+    const scores = submittedSessions
+      .map((s) => Number(s.final_score))
+      .filter((sc) => !isNaN(sc));
+
+    const avgScore = scores.length > 0
+      ? Number((scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1))
+      : 0;
+    const highestScore = scores.length > 0 ? Math.max(...scores) : 0;
+    const lowestScore = scores.length > 0 ? Math.min(...scores) : 0;
+
+    const kkm = exam.kkm || 75;
+    const passedCount = scores.filter((sc) => sc >= kkm).length;
+    const remedialCount = scores.filter((sc) => sc < kkm).length;
+
+    return {
+      ...exam,
+      kkm,
+      total_questions: totalQuestions,
+      total_students: totalStudents,
+      submitted_count: submittedCount,
+      needs_grading_count: needsGradingCount,
+      avg_score: avgScore,
+      highest_score: highestScore,
+      lowest_score: lowestScore,
+      passed_count: passedCount,
+      remedial_count: remedialCount,
+    };
   }
 
   // ─── Conflict Check ─────────────────────────────────────────────────────────
@@ -59,10 +160,11 @@ export class ExamService {
     course_id: string | null,
     excludeExamId?: string,
   ): Promise<void> {
-    // Only check conflict when course_id or (subject_id + class_level) is provided
+    // Only check conflict against PUBLISHED exams. DRAFT exams never conflict.
     const existingExams = await this.examRepository.find({
       where: {
         date: date as any,
+        status: ExamStatus.PUBLISHED,
         ...(course_id
           ? { course_id }
           : class_level
@@ -95,10 +197,11 @@ export class ExamService {
     const { course_id, start_time, end_time } = createExamDto;
 
     // Auto-calculate duration from start/end
-    const duration_minutes = this.calcDuration(start_time, end_time);
+    const duration_minutes = createExamDto.duration_minutes || this.calcDuration(start_time, end_time);
 
     let subject_id = createExamDto.subject_id;
     let class_level = createExamDto.class_level ?? null;
+    let academic_year_id = createExamDto.academic_year_id;
 
     // If course_id is provided, derive subject & class_level from the Course
     if (course_id) {
@@ -109,32 +212,71 @@ export class ExamService {
       if (!course) throw new NotFoundException('Course tidak ditemukan');
       subject_id = course.subject_id;
       class_level = course.class?.level ?? null;
+      if (!academic_year_id) {
+        academic_year_id = course.academic_year_id;
+      }
+    }
+
+    if (!academic_year_id) {
+      try {
+        academic_year_id = AcademicYearContextService.getAcademicYearId();
+      } catch (err) {}
     }
 
     if (!subject_id) {
       throw new BadRequestException('Mata pelajaran wajib ditentukan');
     }
 
-    // Validate no scheduling conflict
-    await this.checkScheduleConflict(
-      createExamDto.date,
-      start_time,
-      end_time,
-      subject_id,
-      class_level as string | null,
-      course_id ?? null,
-    );
+    // Determine publish status
+    const shouldPublish =
+      String(createExamDto.status || '').toUpperCase() === 'PUBLISHED' ||
+      Boolean(createExamDto.is_published);
+
+    if (shouldPublish) {
+      if (!createExamDto.questions || createExamDto.questions.length === 0) {
+        throw new BadRequestException('Ujian harus memiliki minimal 1 butir soal sebelum diterbitkan');
+      }
+      await this.checkScheduleConflict(
+        createExamDto.date,
+        start_time,
+        end_time,
+        subject_id,
+        class_level as string | null,
+        course_id ?? null,
+      );
+    }
+
+    const token = shouldPublish ? Math.floor(100000 + Math.random() * 900000).toString() : null;
+    const kkm = Number(createExamDto.kkm) || 75;
 
     const exam = this.examRepository.create({
-      ...createExamDto,
+      title: createExamDto.title,
+      description: createExamDto.description,
+      date: createExamDto.date as any,
+      start_time,
+      end_time,
+      duration_minutes,
+      status: shouldPublish ? ExamStatus.PUBLISHED : ExamStatus.DRAFT,
+      is_active: shouldPublish,
+      token,
+      kkm,
+      exam_type: createExamDto.exam_type || 'multiple_choice',
+      academic_year_id,
       subject_id,
       class_level: class_level as any,
       course_id: course_id ?? null,
       session_id: createExamDto.session_id ?? null,
-      duration_minutes,
       created_by_id: userId,
     });
-    return this.examRepository.save(exam);
+    const savedExam = await this.examRepository.save(exam);
+
+    // Save normalized questions
+    if (createExamDto.questions && Array.isArray(createExamDto.questions) && createExamDto.questions.length > 0) {
+      const questionEntities = this.normalizeQuestions(createExamDto.questions, savedExam.id);
+      await this.questionRepository.save(questionEntities);
+    }
+
+    return this.findOne(savedExam.id);
   }
 
   async findAll() {
@@ -148,26 +290,37 @@ export class ExamService {
       // Not tracked
     }
 
-    return this.examRepository.find({
+    const exams = await this.examRepository.find({
       where: whereCondition,
-      relations: ['subject', 'created_by', 'course', 'course.class', 'session'],
+      relations: ['questions', 'subject', 'created_by', 'course', 'course.class', 'session', 'sessions'],
+      order: { created_at: 'DESC' },
     });
+
+    return exams.map((exam) => this.enrichExamMetrics(exam));
   }
 
   async findOne(id: string) {
     const exam = await this.examRepository.findOne({
       where: { id },
-      relations: ['questions', 'subject', 'created_by', 'course', 'course.class', 'session'],
+      relations: ['questions', 'subject', 'created_by', 'course', 'course.class', 'session', 'sessions'],
     });
     if (!exam) throw new NotFoundException('Ujian tidak ditemukan');
-    return exam;
+    return this.enrichExamMetrics(exam);
   }
 
   async updateExam(id: string, updateDto: UpdateExamDto) {
-    const exam = await this.findOne(id);
-    if (exam.status !== ExamStatus.DRAFT) {
-      throw new BadRequestException('Hanya ujian berstatus Draft yang dapat diubah');
-    }
+    const exam = await this.examRepository.findOne({
+      where: { id },
+      relations: ['questions', 'sessions'],
+    });
+    if (!exam) throw new NotFoundException('Ujian tidak ditemukan');
+
+    // Check if students have already submitted or started
+    const activeSessionCount = await this.sessionRepository.count({
+      where: { exam_id: id, status: Not(SessionStatus.NOT_STARTED) },
+    });
+
+    const isLocked = activeSessionCount > 0;
 
     const start_time = updateDto.start_time ?? exam.start_time;
     const end_time = updateDto.end_time ?? exam.end_time;
@@ -177,7 +330,8 @@ export class ExamService {
     let class_level: any = updateDto.class_level ?? exam.class_level;
     let course_id: string | null = updateDto.course_id ?? exam.course_id;
 
-    if (updateDto.course_id) {
+    if (updateDto.course_id && updateDto.course_id !== exam.course_id) {
+      if (isLocked) throw new BadRequestException('Tidak dapat memindahkan kelas untuk ujian yang sedang/sudah dikerjakan');
       const course = await this.courseRepository.findOne({
         where: { id: updateDto.course_id },
         relations: ['class', 'subject'],
@@ -187,23 +341,71 @@ export class ExamService {
       class_level = course.class?.level ?? null;
     }
 
-    if (!subject_id) {
-      throw new BadRequestException('Mata pelajaran tidak boleh kosong');
+    const shouldPublish =
+      String(updateDto.status || '').toUpperCase() === 'PUBLISHED' ||
+      Boolean(updateDto.is_published);
+
+    if (shouldPublish && exam.status !== ExamStatus.PUBLISHED) {
+      const qCount = updateDto.questions ? updateDto.questions.length : (exam.questions?.length || 0);
+      if (qCount === 0) {
+        throw new BadRequestException('Ujian harus memiliki minimal 1 soal sebelum diterbitkan');
+      }
+      const date = updateDto.date ?? String(exam.date);
+      await this.checkScheduleConflict(date, start_time, end_time, subject_id, class_level, course_id, id);
+      exam.status = ExamStatus.PUBLISHED;
+      exam.is_active = true;
+      if (!exam.token) {
+        exam.token = Math.floor(100000 + Math.random() * 900000).toString();
+      }
+    } else if (updateDto.status === ExamStatus.DRAFT) {
+      if (isLocked) throw new BadRequestException('Ujian yang sudah dikerjakan siswa tidak dapat diubah kembali menjadi Draf');
+      exam.status = ExamStatus.DRAFT;
+      exam.is_active = false;
     }
 
-    const date = updateDto.date ?? String(exam.date);
-    await this.checkScheduleConflict(date, start_time, end_time, subject_id, class_level, course_id, id);
+    if (updateDto.title) exam.title = updateDto.title;
+    if (updateDto.description !== undefined) exam.description = updateDto.description;
+    if (updateDto.date) exam.date = updateDto.date as any;
+    if (updateDto.kkm !== undefined) exam.kkm = Number(updateDto.kkm);
+    if (updateDto.exam_type) exam.exam_type = updateDto.exam_type;
+    exam.start_time = start_time;
+    exam.end_time = end_time;
+    exam.duration_minutes = duration_minutes;
+    exam.subject_id = subject_id;
+    exam.class_level = class_level;
+    exam.course_id = course_id;
 
-    Object.assign(exam, { ...updateDto, subject_id, class_level, course_id, duration_minutes });
-    return this.examRepository.save(exam);
+    await this.examRepository.save(exam);
+
+    // Sync questions if provided and no active sessions exist
+    if (updateDto.questions && Array.isArray(updateDto.questions)) {
+      if (isLocked) {
+        throw new BadRequestException('Butir soal tidak dapat diubah karena siswa sudah mulai mengerjakan ujian');
+      }
+      await this.questionRepository.delete({ exam_id: id });
+      const questionEntities = this.normalizeQuestions(updateDto.questions, id);
+      if (questionEntities.length > 0) {
+        await this.questionRepository.save(questionEntities);
+      }
+    }
+
+    return this.findOne(id);
   }
 
   async deleteExam(id: string) {
-    const exam = await this.findOne(id);
-    if (exam.status === ExamStatus.PUBLISHED) {
-      throw new BadRequestException('Ujian yang sudah dipublikasi tidak dapat dihapus');
+    const exam = await this.examRepository.findOne({ where: { id } });
+    if (!exam) throw new NotFoundException('Ujian tidak ditemukan');
+
+    // Check if any student sessions exist
+    const sessionCount = await this.sessionRepository.count({ where: { exam_id: id } });
+    if (sessionCount > 0) {
+      throw new BadRequestException('Ujian yang sudah dikerjakan siswa tidak dapat dihapus');
     }
+
+    // Delete questions first
+    await this.questionRepository.delete({ exam_id: id });
     await this.examRepository.remove(exam);
+    return { success: true, message: 'Ujian berhasil dihapus' };
   }
 
   // ─── Questions ──────────────────────────────────────────────────────────────
@@ -217,19 +419,19 @@ export class ExamService {
   }
 
   async addQuestion(examId: string, validateDto: CreateQuestionDto) {
-    const exam = await this.findOne(examId);
-    if (exam.status !== ExamStatus.DRAFT) {
-      throw new BadRequestException('Soal hanya bisa ditambahkan pada ujian berstatus Draft');
+    const exam = await this.examRepository.findOne({ where: { id: examId } });
+    if (!exam) throw new NotFoundException('Ujian tidak ditemukan');
+
+    const activeSessions = await this.sessionRepository.count({
+      where: { exam_id: examId, status: Not(SessionStatus.NOT_STARTED) },
+    });
+    if (activeSessions > 0) {
+      throw new BadRequestException('Tidak dapat menambah butir soal karena ujian sudah mulai dikerjakan');
     }
 
-    // Set auto order if not provided
     const count = await this.questionRepository.count({ where: { exam_id: examId } });
-    const question = this.questionRepository.create({
-      ...validateDto,
-      exam_id: examId,
-      order: validateDto.order ?? count + 1,
-    });
-    return this.questionRepository.save(question);
+    const normalized = this.normalizeQuestions([{ ...validateDto, order: validateDto.order ?? count + 1 }], examId);
+    return this.questionRepository.save(normalized[0]);
   }
 
   async updateQuestion(examId: string, questionId: string, data: Partial<CreateQuestionDto>) {
@@ -237,7 +439,16 @@ export class ExamService {
       where: { id: questionId, exam_id: examId },
     });
     if (!question) throw new NotFoundException('Soal tidak ditemukan');
-    Object.assign(question, data);
+
+    const activeSessions = await this.sessionRepository.count({
+      where: { exam_id: examId, status: Not(SessionStatus.NOT_STARTED) },
+    });
+    if (activeSessions > 0) {
+      throw new BadRequestException('Tidak dapat mengubah butir soal karena ujian sudah mulai dikerjakan');
+    }
+
+    const normalized = this.normalizeQuestions([{ ...question, ...data }], examId);
+    Object.assign(question, normalized[0]);
     return this.questionRepository.save(question);
   }
 
@@ -246,40 +457,68 @@ export class ExamService {
       where: { id: questionId, exam_id: examId },
     });
     if (!question) throw new NotFoundException('Soal tidak ditemukan');
+
+    const activeSessions = await this.sessionRepository.count({
+      where: { exam_id: examId, status: Not(SessionStatus.NOT_STARTED) },
+    });
+    if (activeSessions > 0) {
+      throw new BadRequestException('Tidak dapat menghapus butir soal karena ujian sudah mulai dikerjakan');
+    }
+
     await this.questionRepository.remove(question);
   }
 
   // ─── Publish ─────────────────────────────────────────────────────────────────
 
   async publishExam(id: string) {
-    const exam = await this.findOne(id);
+    const exam = await this.examRepository.findOne({
+      where: { id },
+      relations: ['questions'],
+    });
+    if (!exam) throw new NotFoundException('Ujian tidak ditemukan');
 
-    if (exam.questions.length === 0) {
-      throw new BadRequestException('Ujian harus memiliki minimal 1 soal sebelum dipublikasi');
+    if (!exam.questions || exam.questions.length === 0) {
+      throw new BadRequestException('Ujian harus memiliki minimal 1 butir soal sebelum diterbitkan');
     }
 
-    const totalWeight = exam.questions.reduce((sum, q) => sum + q.weight, 0);
-    if (totalWeight !== 100) {
-      throw new BadRequestException(
-        `Total bobot soal harus 100. Saat ini: ${totalWeight}`,
-      );
+    // Auto-normalize question weights so total is exactly 100
+    const count = exam.questions.length;
+    const baseWeight = Math.floor(100 / count);
+    const remainder = 100 - baseWeight * count;
+    for (let i = 0; i < count; i++) {
+      exam.questions[i].weight = baseWeight + (i === count - 1 ? remainder : 0);
+      await this.questionRepository.save(exam.questions[i]);
     }
 
-    const token = Math.floor(100000 + Math.random() * 900000).toString();
+    // Check conflict against published exams
+    await this.checkScheduleConflict(
+      String(exam.date),
+      exam.start_time,
+      exam.end_time,
+      exam.subject_id,
+      exam.class_level,
+      exam.course_id,
+      id,
+    );
 
+    const token = exam.token || Math.floor(100000 + Math.random() * 900000).toString();
     exam.status = ExamStatus.PUBLISHED;
+    exam.is_active = true;
     exam.token = token;
-    return this.examRepository.save(exam);
+    await this.examRepository.save(exam);
+
+    return this.findOne(id);
   }
 
   async toggleScorePublished(id: string, score_published: boolean) {
-    const exam = await this.findOne(id);
+    const exam = await this.examRepository.findOne({ where: { id } });
+    if (!exam) throw new NotFoundException('Ujian tidak ditemukan');
     exam.score_published = score_published;
     await this.examRepository.save(exam);
     return { message: 'Berhasil mengubah status publikasi nilai', score_published };
   }
 
-  // ─── Grading ─────────────────────────────────────────────────────────────────
+  // ─── Grading & Results ───────────────────────────────────────────────────────
 
   async getGradingList(examId: string) {
     return this.sessionRepository.find({
@@ -329,10 +568,32 @@ export class ExamService {
   }
 
   async getResults(examId: string) {
-    return this.sessionRepository.find({
+    const exam = await this.examRepository.findOne({ where: { id: examId } });
+    const kkm = exam?.kkm || 75;
+
+    const sessions = await this.sessionRepository.find({
       where: { exam_id: examId },
-      relations: ['student'],
+      relations: ['student', 'responses', 'responses.question'],
       order: { final_score: 'DESC' },
+    });
+
+    return sessions.map((s) => {
+      const score = Number(s.final_score || 0);
+      const isPassed = score >= kkm;
+      return {
+        id: s.id,
+        sessionId: s.id,
+        studentId: s.student_id,
+        name: s.student?.fullName || (s.student as any)?.full_name || 'Siswa',
+        nis: s.student?.IDNumber || (s.student as any)?.id_number || '-',
+        score,
+        submittedAt: s.submitted_at,
+        status: isPassed ? 'passed' : 'remedial',
+        statusLabel: isPassed ? 'Tuntas' : 'Remedial',
+        isLate: s.is_late_submission,
+        sessionStatus: s.status,
+        responses: s.responses,
+      };
     });
   }
 }
