@@ -73,9 +73,9 @@ export default function ExamsPage() {
             academicYearId: c.academic_year_id,
             subjectId: c.subject_id,
             classId: c.class_id,
-            schedule: formatCourseScheduleTime(c.schedules),
-            time: formatCourseScheduleTime(c.schedules),
-            hasScheduleToday: isCourseScheduledToday(c.schedules),
+            schedule: formatCourseScheduleTime(c.schedules, c.schedule),
+            time: formatCourseScheduleTime(c.schedules, c.schedule),
+            hasScheduleToday: isCourseScheduledToday(c.schedules, c.schedule),
             room: c.room || c.schedules?.[0]?.room || 'Ruang Kelas',
             totalPlannedSessions: c.total_planned_sessions || c.totalPlannedSessions || 14
           }));

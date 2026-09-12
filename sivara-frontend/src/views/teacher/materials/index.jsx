@@ -101,8 +101,8 @@ export default function MaterialsPage() {
             name: c.name,
             subject: c.subject?.name || 'PJOK',
             subject_id: c.subject_id || c.subject?.id,
-            time: formatCourseScheduleTime(c.schedules),
-            hasScheduleToday: isCourseScheduledToday(c.schedules),
+            time: formatCourseScheduleTime(c.schedules, c.schedule),
+            hasScheduleToday: isCourseScheduledToday(c.schedules, c.schedule),
             class_id: c.class_id,
             academic_year_id: c.academic_year_id
           }));

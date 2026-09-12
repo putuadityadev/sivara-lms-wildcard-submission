@@ -223,8 +223,8 @@ export default function ClassesPage() {
             name: c.name,
             subject: c.subject?.name || 'Mata Pelajaran',
             subject_id: c.subject_id || c.subject?.id,
-            time: formatCourseScheduleTime(c.schedules),
-            hasScheduleToday: isCourseScheduledToday(c.schedules),
+            time: formatCourseScheduleTime(c.schedules, c.schedule),
+            hasScheduleToday: isCourseScheduledToday(c.schedules, c.schedule),
             totalStudents: c.class?.current_students || 0,
             attendanceRate: '0%',
             materiProgress: { current: 0, total: c.total_planned_sessions || 14 },
@@ -687,11 +687,21 @@ export default function ClassesPage() {
           ? attendanceSummaryRes.value.totalPlannedSessions
           : (formattedSessions.length > 0 ? formattedSessions.length : (cls.materiProgress?.total || 14));
 
+      const latestCourseData = studentsRes.status === 'fulfilled' ? studentsRes.value : null;
+      const latestTime = latestCourseData
+        ? formatCourseScheduleTime(latestCourseData.schedules, latestCourseData.schedule)
+        : cls.time;
+      const latestHasScheduleToday = latestCourseData
+        ? isCourseScheduledToday(latestCourseData.schedules, latestCourseData.schedule)
+        : cls.hasScheduleToday;
+
       // Update Selected Class with Guaranteed Synchronized Data
       setSelectedClass((prev) => {
         if (!prev || prev.id !== cls.id) return prev;
         return {
           ...prev,
+          time: latestTime,
+          hasScheduleToday: latestHasScheduleToday,
           sessions: formattedSessions,
           students: mappedStudents,
           totalStudents: mappedStudents.length,
@@ -712,6 +722,8 @@ export default function ClassesPage() {
           c.id === cls.id
             ? {
                 ...c,
+                time: latestTime,
+                hasScheduleToday: latestHasScheduleToday,
                 sessions: formattedSessions,
                 students: mappedStudents,
                 totalStudents: mappedStudents.length,
