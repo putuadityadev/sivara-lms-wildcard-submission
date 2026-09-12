@@ -547,7 +547,7 @@ export default function ClassesPage() {
 
       if (assignmentsRes.status === 'fulfilled' && Array.isArray(assignmentsRes.value)) {
         mappedAssignments = assignmentsRes.value.map((a) => {
-          const totalSub = a.totalSubmissions || (a.submissions ? a.submissions.length : (rawStudents.length || 32));
+          const totalSub = a.totalSubmissions || (a.submissions ? a.submissions.length : (rawStudents.length || 0));
           const subCount =
             a.submittedCount !== undefined
               ? a.submittedCount
@@ -758,7 +758,7 @@ export default function ClassesPage() {
       const refreshed = await getAssignmentsByCourseApi(selectedClass.id);
       const mapped = Array.isArray(refreshed)
         ? refreshed.map((a) => {
-            const totalSub = a.totalSubmissions || (a.submissions ? a.submissions.length : (selectedClass.totalStudents || 32));
+            const totalSub = a.totalSubmissions || (a.submissions ? a.submissions.length : (selectedClass.totalStudents || 0));
             const subCount =
               a.submittedCount !== undefined
                 ? a.submittedCount

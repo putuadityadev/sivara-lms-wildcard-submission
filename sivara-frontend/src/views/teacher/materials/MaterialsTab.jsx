@@ -151,41 +151,44 @@ export default function MaterialsTab({
         mat.title.toLowerCase().includes(q) ||
         (mat.description && mat.description.toLowerCase().includes(q));
 
-      const matSessionId = mat.sessionId || 1;
-      const matchSession = selectedSessionFilter === 'all' || String(matSessionId) === String(selectedSessionFilter);
+      const matSessionId = mat.sessionId || null;
+      const matchSession =
+        selectedSessionFilter === 'all' ||
+        (selectedSessionFilter === 'general' && !matSessionId) ||
+        (matSessionId && String(matSessionId) === String(selectedSessionFilter));
 
       return matchSearch && matchSession;
     });
   }, [classData.materials, searchQuery, selectedSessionFilter]);
 
   // Modal Handlers
-  const handleOpenAddModal = (sessionId = 1) => {
+  const handleOpenAddModal = (sessionId = null) => {
     if (externalOnAddMaterial) {
       externalOnAddMaterial(sessionId);
       return;
     }
-    const foundSession = (classData.sessions || []).find((s) => String(s.id) === String(sessionId)) || classData.sessions?.[0];
+    const foundSession = (classData.sessions || []).find((s) => sessionId && String(s.id) === String(sessionId)) || classData.sessions?.[0] || null;
     setMaterialToEdit(null);
     setTargetSessionForForm(foundSession);
     setIsFormModalOpen(true);
   };
 
   const handleOpenEditModal = (material) => {
-    const foundSession = sessionMap[material.sessionId || 1] || classData.sessions?.[0];
+    const foundSession = (material.sessionId && sessionMap[material.sessionId]) || classData.sessions?.[0] || null;
     setMaterialToEdit(material);
     setTargetSessionForForm(foundSession);
     setIsFormModalOpen(true);
   };
 
   const handleOpenPreview = (material) => {
-    const foundSession = sessionMap[material.sessionId || 1] || classData.sessions?.[0];
+    const foundSession = (material.sessionId && sessionMap[material.sessionId]) || classData.sessions?.[0] || null;
     setMaterialToPreview(material);
     setSessionForPreview(foundSession);
     setIsPreviewModalOpen(true);
   };
 
   const handleOpenDelete = (material) => {
-    const foundSession = sessionMap[material.sessionId || 1] || classData.sessions?.[0];
+    const foundSession = (material.sessionId && sessionMap[material.sessionId]) || classData.sessions?.[0] || null;
     setMaterialToDelete(material);
     setSessionForDelete(foundSession);
     setIsDeleteDialogOpen(true);
@@ -329,7 +332,7 @@ export default function MaterialsTab({
             {filteredMaterials.length > 0 ? (
               filteredMaterials.map((mat) => {
                 const typeConfig = getMaterialTypeConfig(mat.type, theme);
-                const sessionInfo = sessionMap[mat.sessionId || 1];
+                const sessionInfo = mat.sessionId ? sessionMap[mat.sessionId] : null;
 
                 return (
                   <TableRow
@@ -410,7 +413,7 @@ export default function MaterialsTab({
                     {/* File Size & Upload Date */}
                     <TableCell sx={{ py: 2 }}>
                       <Typography variant="body2" sx={{ color: 'grey.800', fontWeight: 500 }}>
-                        {mat.size || '1.2 MB'}
+                        {mat.size || (mat.file_url ? 'Dokumen' : '-')}
                       </Typography>
                       <Typography variant="caption" sx={{ color: 'grey.400', display: 'block', mt: 0.25 }}>
                         {mat.date || mat.uploadedAt || 'Tersedia'}
@@ -529,7 +532,7 @@ export default function MaterialsTab({
                     }
                     actionLabel="Unggah Materi Sekarang"
                     actionIcon={<IconPlus size={18} />}
-                    onAction={() => handleOpenAddModal(selectedSessionFilter === 'all' ? (classData.sessions?.[0]?.id || 1) : selectedSessionFilter)}
+                    onAction={() => handleOpenAddModal(selectedSessionFilter === 'all' ? (classData.sessions?.[0]?.id || null) : selectedSessionFilter)}
                   />
                 </TableCell>
               </TableRow>

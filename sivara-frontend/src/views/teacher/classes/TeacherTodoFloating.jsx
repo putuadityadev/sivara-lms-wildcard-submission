@@ -1,10 +1,9 @@
 // ==============================|| TEACHER TO-DO FLOATING ACTION & POPUP ||============================== //
 
-import React, { useState, useRef } from 'react';
+import { useState, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { useTheme } from '@mui/material/styles';
 import Box from '@mui/material/Box';
-import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
 import Chip from '@mui/material/Chip';
@@ -17,7 +16,6 @@ import Paper from '@mui/material/Paper';
 import ClickAwayListener from '@mui/material/ClickAwayListener';
 import Fade from '@mui/material/Fade';
 import Avatar from '@mui/material/Avatar';
-import Divider from '@mui/material/Divider';
 
 // assets
 import {
@@ -28,7 +26,6 @@ import {
   IconClipboardCheck,
   IconBookUpload,
   IconCalendarEvent,
-  IconSparkles,
   IconAlertCircle
 } from '@tabler/icons-react';
 

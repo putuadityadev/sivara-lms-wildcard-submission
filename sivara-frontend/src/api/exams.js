@@ -47,12 +47,77 @@ export async function createTeacherExamApi(payload) {
 }
 
 /**
+ * Update an existing exam
+ * @param {string} id - Exam UUID
+ * @param {object} payload
+ * @returns {Promise<object>}
+ */
+export async function updateTeacherExamApi(id, payload) {
+  const response = await httpClient.patch(`/teacher/exams/${id}`, payload);
+  return response;
+}
+
+/**
+ * Delete an exam
+ * @param {string} id - Exam UUID
+ * @returns {Promise<object>}
+ */
+export async function deleteTeacherExamApi(id) {
+  const response = await httpClient.delete(`/teacher/exams/${id}`);
+  return response;
+}
+
+/**
  * Publish an exam
  * @param {string} id - Exam UUID
  * @returns {Promise<object>}
  */
 export async function publishExamApi(id) {
   const response = await httpClient.post(`/teacher/exams/${id}/publish`);
+  return response;
+}
+
+/**
+ * Get teacher exam questions
+ * @param {string} id - Exam UUID
+ * @returns {Promise<Array>}
+ */
+export async function getTeacherExamQuestionsApi(id) {
+  const response = await httpClient.get(`/teacher/exams/${id}/questions`);
+  return response;
+}
+
+/**
+ * Add a question to an exam
+ * @param {string} id - Exam UUID
+ * @param {object} payload
+ * @returns {Promise<object>}
+ */
+export async function addExamQuestionApi(id, payload) {
+  const response = await httpClient.post(`/teacher/exams/${id}/questions`, payload);
+  return response;
+}
+
+/**
+ * Update an exam question
+ * @param {string} examId
+ * @param {string} questionId
+ * @param {object} payload
+ * @returns {Promise<object>}
+ */
+export async function updateExamQuestionApi(examId, questionId, payload) {
+  const response = await httpClient.patch(`/teacher/exams/${examId}/questions/${questionId}`, payload);
+  return response;
+}
+
+/**
+ * Delete an exam question
+ * @param {string} examId
+ * @param {string} questionId
+ * @returns {Promise<object>}
+ */
+export async function deleteExamQuestionApi(examId, questionId) {
+  const response = await httpClient.delete(`/teacher/exams/${examId}/questions/${questionId}`);
   return response;
 }
 
@@ -103,5 +168,15 @@ export async function syncExamDraftApi(examId, answers) {
  */
 export async function submitStudentExamApi(examId) {
   const response = await httpClient.post(`/student-exams/${examId}/submit`);
+  return response;
+}
+
+/**
+ * Get student exam results for an exam (teacher view)
+ * @param {string} id - Exam UUID
+ * @returns {Promise<Array>}
+ */
+export async function getTeacherExamResultsApi(id) {
+  const response = await httpClient.get(`/teacher/exams/${id}/results`);
   return response;
 }

@@ -9,7 +9,6 @@ import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
-import CircularProgress from '@mui/material/CircularProgress';
 
 // project imports
 import ActiveClassBanner from 'ui-component/cards/ActiveClassBanner';
@@ -18,7 +17,6 @@ import ClassGrid from 'ui-component/cards/ClassGrid';
 import useConfig from 'hooks/useConfig';
 
 // shared tab component
-import NoScheduleIllustration from 'ui-component/illustrations/NoScheduleIllustration';
 import { formatCourseScheduleTime, isCourseScheduledToday } from 'utils/courseScheduleUtils';
 import MaterialsTab from './MaterialsTab';
 import EmptyState from 'ui-component/cards/EmptyState';
@@ -71,7 +69,6 @@ export default function MaterialsPage() {
   // Sessions and Materials for active course
   const [sessions, setSessions] = useState([]);
   const [materials, setMaterials] = useState([]);
-  const [loadingMaterials, setLoadingMaterials] = useState(false);
 
   // Toast State
   const [toast, setToast] = useState({

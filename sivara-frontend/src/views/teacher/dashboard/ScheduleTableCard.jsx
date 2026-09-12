@@ -35,6 +35,9 @@ export default function ScheduleTableCard({ schedules = [] }) {
     state: { borderRadius }
   } = useConfig();
 
+  const todaySchedules = schedules.filter((s) => s.isToday);
+  const hasTodaySchedule = todaySchedules.length > 0;
+
   return (
     <Card
       elevation={0}
@@ -58,18 +61,33 @@ export default function ScheduleTableCard({ schedules = [] }) {
             </Typography>
           </Box>
 
-          <Chip
-            icon={<IconClockPlay size="14px" color={theme.palette.orange?.dark || '#d84315'} />}
-            label="1 Sesi Aktif Hari Ini"
-            size="small"
-            sx={{
-              fontWeight: 600,
-              fontSize: '0.75rem',
-              bgcolor: 'orange.light',
-              color: 'orange.dark',
-              height: '24px'
-            }}
-          />
+          {hasTodaySchedule ? (
+            <Chip
+              icon={<IconClockPlay size="14px" color={theme.palette.orange?.dark || '#d84315'} />}
+              label={`${todaySchedules.length} Sesi Aktif Hari Ini`}
+              size="small"
+              sx={{
+                fontWeight: 600,
+                fontSize: '0.75rem',
+                bgcolor: 'orange.light',
+                color: 'orange.dark',
+                height: '24px'
+              }}
+            />
+          ) : (
+            <Chip
+              icon={<IconCalendarCheck size="14px" color={theme.palette.grey[600]} />}
+              label="Tidak Ada Sesi Hari Ini"
+              size="small"
+              sx={{
+                fontWeight: 500,
+                fontSize: '0.75rem',
+                bgcolor: 'grey.100',
+                color: 'grey.700',
+                height: '24px'
+              }}
+            />
+          )}
         </Stack>
       </Box>
 
@@ -127,8 +145,11 @@ export default function ScheduleTableCard({ schedules = [] }) {
                     {/* 1. Hari & Tanggal (Real time on left) */}
                     <TableCell>
                       <Stack direction="row" spacing={1} alignItems="center">
-                        <Typography variant="body2" sx={{ fontWeight: isActive ? 700 : 500, color: isActive ? 'grey.900' : 'grey.800' }}>
-                          {item.date}
+                        <Typography
+                          variant="body2"
+                          sx={{ fontWeight: isActive ? 700 : 600, color: isActive ? 'grey.900' : 'grey.800' }}
+                        >
+                          {item.day || item.date}
                         </Typography>
                         {item.isToday && (
                           <Chip
@@ -144,6 +165,11 @@ export default function ScheduleTableCard({ schedules = [] }) {
                           />
                         )}
                       </Stack>
+                      {item.sessionProgress && (
+                        <Typography variant="caption" sx={{ color: 'grey.500', display: 'block', mt: 0.25 }}>
+                          {item.sessionProgress}
+                        </Typography>
+                      )}
                     </TableCell>
 
                     {/* 2. Waktu & Ruang */}

@@ -52,7 +52,7 @@ export default function DashboardPage() {
         };
 
 
-        // Format schedules: combining todaySchedule and recent courses
+        // Format schedules: combining todaySchedule and weekly routine courses
         let transformedSchedules = [];
 
         if (Array.isArray(res.todaySchedule) && res.todaySchedule.length > 0) {
@@ -61,30 +61,33 @@ export default function DashboardPage() {
             classId: s.courseId,
             className: s.className || 'Kelas 7A',
             subject: s.subjectName || 'PJOK',
+            day: 'Hari Ini',
             date: currentDateStr,
             isToday: true,
             time: `${s.schedule?.startTime || '07:30'} - ${s.schedule?.endTime || '09:00'} WITA`,
             room: s.schedule?.room || 'Lapangan',
-            totalStudents: res.stats?.totalStudents || 32,
+            totalStudents: res.stats?.totalStudents || 0,
+            sessionProgress: s.currentSession ? `Pertemuan ${s.currentSession.sessionNumber}` : '',
             status: s.isLive ? 'active' : 'upcoming'
           }));
         }
 
-        // Add additional routine courses if today's schedule is sparse
+        // Add weekly courses with real day, time, and room from backend
         if (Array.isArray(res.recentCourses) && res.recentCourses.length > 0) {
           const extraCourses = res.recentCourses
             .filter((c) => !transformedSchedules.some((ts) => ts.classId === c.id))
-            .slice(0, 4)
             .map((c, idx) => ({
               id: c.id || `rec-${idx}`,
               classId: c.id,
               className: c.class || 'Kelas',
               subject: c.subject || 'PJOK',
-              date: `Sesi ${c.sessionsCompleted}/${c.totalSessions} Terlaksana`,
+              day: c.day || 'Senin',
+              date: c.day || 'Senin',
+              sessionProgress: `Sesi ${c.sessionsCompleted}/${c.totalSessions} Terlaksana`,
               isToday: false,
-              time: '08:00 - 09:30 WITA',
-              room: 'Lapangan',
-              totalStudents: res.stats?.totalStudents || 32,
+              time: c.time || '07:30 - 09:00 WITA',
+              room: c.room || 'Lapangan',
+              totalStudents: res.stats?.totalStudents || 0,
               status: c.sessionsCompleted > 0 ? 'completed' : 'upcoming'
             }));
           transformedSchedules = [...transformedSchedules, ...extraCourses];

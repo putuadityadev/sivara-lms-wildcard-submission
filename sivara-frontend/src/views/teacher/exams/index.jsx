@@ -18,7 +18,13 @@ import Modal from 'ui-component/extended/Modal';
 import ClassGrid from 'ui-component/cards/ClassGrid';
 import useConfig from 'hooks/useConfig';
 import { getMyCoursesApi } from 'api/courses';
-import { getTeacherExamsApi } from 'api/exams';
+import {
+  getTeacherExamsApi,
+  createTeacherExamApi,
+  updateTeacherExamApi,
+  deleteTeacherExamApi,
+  publishExamApi
+} from 'api/exams';
 import { adaptTeacherExam } from './examAdapter';
 import { formatCourseScheduleTime, isCourseScheduledToday } from 'utils/courseScheduleUtils';
 
@@ -63,7 +69,10 @@ export default function ExamsPage() {
             name: c.name || 'Kelas',
             subject: c.subject?.name || c.name || 'Mata Pelajaran',
             grade: c.class?.name || 'Kelas 7',
-            studentsCount: c.class?.current_students || 32,
+            studentsCount: c.class?.current_students || 0,
+            academicYearId: c.academic_year_id,
+            subjectId: c.subject_id,
+            classId: c.class_id,
             schedule: formatCourseScheduleTime(c.schedules),
             time: formatCourseScheduleTime(c.schedules),
             hasScheduleToday: isCourseScheduledToday(c.schedules),
@@ -178,26 +187,48 @@ export default function ExamsPage() {
     setIsFormModalOpen(true);
   };
 
-  const handleSaveExam = (savedExam, isEdit) => {
-    const existingList = currentExams;
-    let updatedList;
+  const [isSavingExam, setIsSavingExam] = useState(false);
+  const [isDeletingExam, setIsDeletingExam] = useState(false);
 
-    if (isEdit) {
-      updatedList = existingList.map((e) => (e.id === savedExam.id ? savedExam : e));
-    } else {
-      updatedList = [savedExam, ...existingList];
+  // Save / Update Handler
+  const handleSaveExam = async (payload, isEdit, shouldPublish) => {
+    setIsSavingExam(true);
+    try {
+      const examPayload = {
+        ...payload,
+        course_id: selectedClassId,
+        status: shouldPublish ? 'PUBLISHED' : 'DRAFT',
+        is_published: shouldPublish,
+        ...(currentClass?.academicYearId ? { academic_year_id: currentClass.academicYearId } : {})
+      };
+
+      let saved;
+      if (isEdit) {
+        saved = await updateTeacherExamApi(payload.id, examPayload);
+        showToast(
+          shouldPublish
+            ? `Ujian "${payload.title}" berhasil diperbarui dan diterbitkan! Token: ${saved.token || ''}`
+            : `Pengaturan ujian "${payload.title}" berhasil diperbarui!`,
+          'success'
+        );
+      } else {
+        saved = await createTeacherExamApi(examPayload);
+        showToast(
+          shouldPublish
+            ? `Ujian "${payload.title}" berhasil diterbitkan! Token: ${saved.token || ''}`
+            : `Draf ujian "${payload.title}" berhasil disimpan!`,
+          'success'
+        );
+      }
+      setIsFormModalOpen(false);
+      await loadExams();
+    } catch (err) {
+      console.error('Failed to save exam:', err);
+      const msg = err.response?.data?.message || err.message || 'Gagal menyimpan ujian.';
+      showToast(msg, 'error');
+    } finally {
+      setIsSavingExam(false);
     }
-
-    setExamsMap((prev) => ({ ...prev, [selectedClassId]: updatedList }));
-
-    if (selectedExamForReview && selectedExamForReview.id === savedExam.id) {
-      setSelectedExamForReview(savedExam);
-    }
-
-    showToast(
-      isEdit ? `Pengaturan ujian "${savedExam.title}" berhasil diperbarui!` : `Ujian "${savedExam.title}" berhasil diterbitkan!`,
-      'success'
-    );
   };
 
   // Delete Handlers
@@ -206,16 +237,37 @@ export default function ExamsPage() {
     setIsDeleteDialogOpen(true);
   };
 
-  const handleConfirmDelete = (exam) => {
-    const updatedList = currentExams.filter((e) => e.id !== exam.id);
-    setExamsMap((prev) => ({ ...prev, [selectedClassId]: updatedList }));
-    setIsDeleteDialogOpen(false);
+  const handleConfirmDelete = async (exam) => {
+    setIsDeletingExam(true);
+    try {
+      await deleteTeacherExamApi(exam.id);
+      showToast(`Ujian "${exam.title}" telah dihapus.`, 'info');
+      setIsDeleteDialogOpen(false);
 
-    if (selectedExamForReview && selectedExamForReview.id === exam.id) {
-      setSelectedExamForReview(null);
+      if (selectedExamForReview && selectedExamForReview.id === exam.id) {
+        setSelectedExamForReview(null);
+      }
+      await loadExams();
+    } catch (err) {
+      console.error('Failed to delete exam:', err);
+      const msg = err.response?.data?.message || err.message || 'Gagal menghapus ujian.';
+      showToast(msg, 'error');
+    } finally {
+      setIsDeletingExam(false);
     }
+  };
 
-    showToast(`Ujian "${exam.title}" telah dihapus.`, 'info');
+  // Publish Handler directly from table
+  const handlePublishExam = async (exam) => {
+    try {
+      const res = await publishExamApi(exam.id);
+      showToast(`Ujian "${exam.title}" berhasil diterbitkan! Token: ${res.token || ''}`, 'success');
+      await loadExams();
+    } catch (err) {
+      console.error('Failed to publish exam:', err);
+      const msg = err.response?.data?.message || err.message || 'Gagal menerbitkan ujian.';
+      showToast(msg, 'error');
+    }
   };
 
   if (isLoadingCourses && !currentClass) {
@@ -282,6 +334,7 @@ export default function ExamsPage() {
                 onOpenCreateExam={handleOpenCreate}
                 onOpenEditExam={handleOpenEdit}
                 onOpenDeleteExam={handleOpenDelete}
+                onPublishExam={handlePublishExam}
                 onSelectReviewExam={(ex) => setSelectedExamForReview(ex)}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
@@ -320,6 +373,7 @@ export default function ExamsPage() {
         onSave={handleSaveExam}
         examToEdit={examToEdit}
         currentClassName={currentClass?.name || ''}
+        isSaving={isSavingExam}
       />
 
       {/* 6. Delete Exam Confirmation Dialog */}
@@ -328,6 +382,7 @@ export default function ExamsPage() {
         onClose={() => setIsDeleteDialogOpen(false)}
         onConfirm={handleConfirmDelete}
         exam={examToDelete}
+        isDeleting={isDeletingExam}
       />
 
       {/* 7. Toast Feedback Notifications */}

@@ -1,6 +1,6 @@
 // ==============================|| EXAM REVIEW & GRADING VIEW ||============================== //
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import PropTypes from 'prop-types';
 
 // material-ui
@@ -41,10 +41,12 @@ import {
 } from 'ui-component/illustrations/MetricIllustrations';
 import AnimateButton from 'ui-component/extended/AnimateButton';
 import useConfig from 'hooks/useConfig';
+import { getTeacherExamResultsApi } from 'api/exams';
 import AnswerSheetModal from './AnswerSheetModal';
 
 export default function ExamReviewView({
   exam,
+  classInfo,
   onBack,
   showToast
 }) {
@@ -63,7 +65,27 @@ export default function ExamReviewView({
   const [selectedResult, setSelectedResult] = useState(null);
   const [isAnswerSheetOpen, setIsAnswerSheetOpen] = useState(false);
 
-  const results = exam.results || [];
+  const [liveResults, setLiveResults] = useState(exam.results || []);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadResults() {
+      if (!exam?.id) return;
+      try {
+        const res = await getTeacherExamResultsApi(exam.id);
+        const data = Array.isArray(res) ? res : (res?.data || []);
+        if (isMounted && data.length > 0) {
+          setLiveResults(data);
+        }
+      } catch (err) {
+        console.warn('Could not fetch exam results from backend:', err);
+      }
+    }
+    loadResults();
+    return () => { isMounted = false; };
+  }, [exam?.id]);
+
+  const results = liveResults;
   const totalSubmissions = results.length;
 
   const passedCount = results.filter((r) => r.score >= (exam.kkm || 75)).length;
@@ -77,7 +99,7 @@ export default function ExamReviewView({
   const reviewMetrics = [
     {
       title: 'Peserta Ujian',
-      val: `${totalSubmissions} / ${exam.totalStudents || 32} Siswa`,
+      val: `${totalSubmissions} / ${exam.totalStudents || classInfo?.studentsCount || 0} Siswa`,
       illustration: <StudentIllustration color={primaryColor} orangeColor={orangeColor} />
     },
     {

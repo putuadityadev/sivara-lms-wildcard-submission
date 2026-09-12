@@ -3,8 +3,6 @@
 import { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
 
-// material-ui
-import { useTheme } from '@mui/material/styles';
 import Box from '@mui/material/Box';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
@@ -12,7 +10,6 @@ import Tab from '@mui/material/Tab';
 // assets & icons
 import {
   IconFileText,
-  IconPresentation,
   IconMovie,
   IconLink
 } from '@tabler/icons-react';
@@ -31,7 +28,6 @@ export default function MaterialFormModal({
   allSessions = [],
   currentClassName = ''
 }) {
-  const theme = useTheme();
   const {
     state: { borderRadius }
   } = useConfig();

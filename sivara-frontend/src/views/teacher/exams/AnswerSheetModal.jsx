@@ -11,14 +11,11 @@ import Stack from '@mui/material/Stack';
 import Card from '@mui/material/Card';
 import Chip from '@mui/material/Chip';
 import Avatar from '@mui/material/Avatar';
-import Divider from '@mui/material/Divider';
 
 // assets & icons
 import {
   IconCheck,
-  IconX,
-  IconClock,
-  IconAward
+  IconX
 } from '@tabler/icons-react';
 
 // project imports

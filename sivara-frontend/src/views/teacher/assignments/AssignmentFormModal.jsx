@@ -40,13 +40,14 @@ export default function AssignmentFormModal({
   const [errors, setErrors] = useState({});
 
   useEffect(() => {
+    const todayStr = new Date().toISOString().split('T')[0];
     if (assignmentToEdit) {
       setFormData({
         title: assignmentToEdit.title || '',
-        classId: assignmentToEdit.classId || (courses[0]?.id || '7a-ipa'),
-        sessionId: assignmentToEdit.sessionId || 1,
-        deadlineDate: assignmentToEdit.deadline ? assignmentToEdit.deadline.split('T')[0] : '2026-09-10',
-        deadlineTime: assignmentToEdit.deadline ? assignmentToEdit.deadline.split('T')[1].substring(0, 5) : '23:59',
+        classId: assignmentToEdit.classId || (courses[0]?.id || ''),
+        sessionId: assignmentToEdit.sessionId || '',
+        deadlineDate: assignmentToEdit.deadline ? assignmentToEdit.deadline.split('T')[0] : todayStr,
+        deadlineTime: assignmentToEdit.deadline ? assignmentToEdit.deadline.split('T')[1]?.substring(0, 5) || '23:59' : '23:59',
         maxScore: assignmentToEdit.maxScore || 100,
         format: assignmentToEdit.format || 'Dokumen (PDF / Foto)',
         instructions: assignmentToEdit.instructions || '',
@@ -55,9 +56,9 @@ export default function AssignmentFormModal({
     } else {
       setFormData({
         title: '',
-        classId: courses[0]?.id || '7a-ipa',
-        sessionId: 1,
-        deadlineDate: '2026-09-10',
+        classId: courses[0]?.id || '',
+        sessionId: '',
+        deadlineDate: todayStr,
         deadlineTime: '23:59',
         maxScore: 100,
         format: 'Dokumen (PDF / Foto)',
@@ -162,10 +163,13 @@ export default function AssignmentFormModal({
   const classList = courses || [];
   const availableClassOptions = classList
     .filter((c) => c.id !== 'all')
-    .map((c) => ({
-      value: c.id,
-      label: `${c.name} (${c.totalStudents || 32} Siswa)`
-    }));
+    .map((c) => {
+      const count = c.totalStudents || c.studentsCount;
+      return {
+        value: c.id,
+        label: count ? `${c.name} (${count} Siswa)` : c.name
+      };
+    });
 
   const currentClassInfo = classList.find((c) => c.id === formData.classId)?.name || 'Kelas';
 

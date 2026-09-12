@@ -29,8 +29,7 @@ import {
   IconPlus,
   IconClock,
   IconFileText,
-  IconCheck,
-  IconAlertCircle
+  IconCheck
 } from '@tabler/icons-react';
 
 import AnimateButton from 'ui-component/extended/AnimateButton';
@@ -185,7 +184,7 @@ export default function AssignmentsTab({
           <TableBody>
             {filteredAssignments.length > 0 ? (
               filteredAssignments.map((tugas) => {
-                const total = tugas.totalCount || totalStudents || 32;
+                const total = tugas.totalCount || totalStudents || 0;
                 const submitted = tugas.submittedCount || 0;
                 const graded = tugas.gradedCount || 0;
                 const percent = total > 0 ? Math.min(100, Math.round((submitted / total) * 100)) : 0;

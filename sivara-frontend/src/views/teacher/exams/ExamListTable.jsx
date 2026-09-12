@@ -43,6 +43,7 @@ export default function ExamListTable({
   onOpenCreateExam,
   onOpenEditExam,
   onOpenDeleteExam,
+  onPublishExam,
   onSelectReviewExam,
   searchQuery,
   onSearchChange
@@ -291,13 +292,28 @@ export default function ExamListTable({
                     {/* 6. Partisipasi Peserta */}
                     <TableCell align="center" sx={{ py: 1.75 }}>
                       <Typography variant="body2" sx={{ fontWeight: 600, color: 'grey.800' }}>
-                        {exam.submittedCount} / {exam.totalStudents || 32}
+                        {exam.submittedCount} / {exam.totalStudents || 0}
                       </Typography>
                     </TableCell>
 
                     {/* 7. Aksi */}
                     <TableCell align="center" sx={{ py: 1.75 }}>
                       <Stack direction="row" spacing={0.5} justifyContent="center" alignItems="center">
+                        {exam.status === 'upcoming' && onPublishExam && (
+                          <Tooltip title="Terbitkan Ujian (Dapatkan Token)">
+                            <Button
+                              variant="contained"
+                              size="small"
+                              color="success"
+                              startIcon={<IconClockPlay size="14px" />}
+                              onClick={() => onPublishExam(exam)}
+                              sx={{ fontWeight: 600, fontSize: '0.75rem', px: 1, py: 0.3 }}
+                            >
+                              Terbitkan
+                            </Button>
+                          </Tooltip>
+                        )}
+
                         <Tooltip title="Review Hasil & Nilai Siswa">
                           <Button
                             variant="outlined"

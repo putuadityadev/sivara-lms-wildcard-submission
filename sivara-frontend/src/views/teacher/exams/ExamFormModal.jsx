@@ -18,6 +18,7 @@ import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
 
 // assets & icons
 import {
@@ -40,7 +41,8 @@ export default function ExamFormModal({
   onClose,
   onSave,
   examToEdit,
-  currentClassName = ''
+  currentClassName = '',
+  isSaving = false
 }) {
   const theme = useTheme();
   const {
@@ -53,8 +55,9 @@ export default function ExamFormModal({
   // Form Fields
   const [title, setTitle] = useState('');
   const [date, setDate] = useState('');
-  const [timeRange, setTimeRange] = useState('');
-  const [durationMinutes, setDurationMinutes] = useState(60);
+  const [startTime, setStartTime] = useState('08:00');
+  const [endTime, setEndTime] = useState('09:30');
+  const [durationMinutes, setDurationMinutes] = useState(90);
   const [kkm, setKkm] = useState(75);
   const [instructions, setInstructions] = useState('');
   const [questions, setQuestions] = useState([]);
@@ -68,25 +71,34 @@ export default function ExamFormModal({
   useEffect(() => {
     if (examToEdit) {
       setTitle(examToEdit.title || '');
-      setDate(examToEdit.date || '');
-      setTimeRange(examToEdit.timeRange || '08:00 - 09:30 WIB');
-      setDurationMinutes(examToEdit.durationMinutes || 60);
+      const rawDate = examToEdit.raw?.date || examToEdit.date;
+      if (rawDate && typeof rawDate === 'string' && rawDate.includes('-')) {
+        setDate(rawDate.slice(0, 10));
+      } else {
+        setDate(new Date().toISOString().split('T')[0]);
+      }
+      const rawStart = examToEdit.raw?.start_time ? examToEdit.raw.start_time.slice(0, 5) : '08:00';
+      const rawEnd = examToEdit.raw?.end_time ? examToEdit.raw.end_time.slice(0, 5) : '09:30';
+      setStartTime(rawStart);
+      setEndTime(rawEnd);
+      setDurationMinutes(examToEdit.durationMinutes || examToEdit.raw?.duration_minutes || 60);
       setKkm(examToEdit.kkm || 75);
-      setInstructions(examToEdit.instructions || '');
+      setInstructions(examToEdit.instructions || examToEdit.raw?.description || '');
       setQuestions(examToEdit.questions || []);
     } else {
       setTitle('');
-      setDate('Senin, 31 Agustus 2026');
-      setTimeRange('08:00 - 09:30 WIB');
-      setDurationMinutes(60);
+      setDate(new Date().toISOString().split('T')[0]);
+      setStartTime('08:00');
+      setEndTime('09:30');
+      setDurationMinutes(90);
       setKkm(75);
       setInstructions('Pilihlah salah satu jawaban yang paling tepat. Kerjakan secara mandiri dan jujur.');
       setQuestions([
         {
           id: 'q_' + Date.now(),
           number: 1,
-          text: 'Tuliskan butir pertanyaan pertama di sini...',
-          options: ['Pilihan A', 'Pilihan B', 'Pilihan C', 'Pilihan D'],
+          text: '',
+          options: ['', '', '', ''],
           correctAnswer: 0,
           points: 10
         }
@@ -96,6 +108,26 @@ export default function ExamFormModal({
     setErrors({});
   }, [examToEdit, open]);
 
+  const handleStartTimeChange = (val) => {
+    setStartTime(val);
+    if (val && endTime) {
+      const [sh, sm] = val.split(':').map(Number);
+      const [eh, em] = endTime.split(':').map(Number);
+      const diff = (eh * 60 + em) - (sh * 60 + sm);
+      if (diff > 0) setDurationMinutes(diff);
+    }
+  };
+
+  const handleEndTimeChange = (val) => {
+    setEndTime(val);
+    if (startTime && val) {
+      const [sh, sm] = startTime.split(':').map(Number);
+      const [eh, em] = val.split(':').map(Number);
+      const diff = (eh * 60 + em) - (sh * 60 + sm);
+      if (diff > 0) setDurationMinutes(diff);
+    }
+  };
+
   // Question manipulation
   const handleAddQuestion = () => {
     const newQ = {
@@ -104,7 +136,7 @@ export default function ExamFormModal({
       text: '',
       options: ['', '', '', ''],
       correctAnswer: 0,
-      points: 5
+      points: 10
     };
     setQuestions([...questions, newQ]);
   };
@@ -136,42 +168,56 @@ export default function ExamFormModal({
   };
 
   // Submit
-  const handleSave = () => {
+  const handleSave = (shouldPublish = false) => {
     const newErrors = {};
     if (!title.trim()) newErrors.title = 'Judul ujian wajib diisi.';
-    if (!date.trim()) newErrors.date = 'Tanggal pelaksanaan wajib diisi.';
+    if (!date) newErrors.date = 'Tanggal pelaksanaan wajib diisi.';
+    if (!startTime) newErrors.startTime = 'Jam mulai wajib diisi.';
+    if (!endTime) newErrors.endTime = 'Jam selesai wajib diisi.';
+
+    if (startTime && endTime) {
+      const [sh, sm] = startTime.split(':').map(Number);
+      const [eh, em] = endTime.split(':').map(Number);
+      if ((eh * 60 + em) <= (sh * 60 + sm)) {
+        newErrors.endTime = 'Waktu selesai harus lebih besar dari waktu mulai.';
+      }
+    }
+
+    if (shouldPublish && questions.length === 0) {
+      newErrors.questions = 'Ujian harus memiliki minimal 1 soal sebelum diterbitkan.';
+      setActiveTab(1);
+    }
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
-      setActiveTab(0);
+      if (newErrors.title || newErrors.date || newErrors.startTime || newErrors.endTime) {
+        setActiveTab(0);
+      }
       return;
     }
 
     const payload = {
-      id: examToEdit ? examToEdit.id : 'ex_' + Date.now(),
+      id: examToEdit?.id,
       title: title.trim(),
-      type: 'Pilihan Ganda',
+      description: instructions.trim(),
       date,
-      timeRange,
-      durationMinutes: Number(durationMinutes),
-      totalQuestions: questions.length,
-      kkm: Number(kkm),
-      instructions: instructions.trim(),
-      questions,
-      status: examToEdit ? examToEdit.status : 'upcoming',
-      statusLabel: examToEdit ? examToEdit.statusLabel : 'Mendatang',
-      submittedCount: examToEdit ? examToEdit.submittedCount : 0,
-      totalStudents: examToEdit ? examToEdit.totalStudents : 32,
-      avgScore: examToEdit ? examToEdit.avgScore : 0,
-      highestScore: examToEdit ? examToEdit.highestScore : 0,
-      lowestScore: examToEdit ? examToEdit.lowestScore : 0,
-      passedCount: examToEdit ? examToEdit.passedCount : 0,
-      remedialCount: examToEdit ? examToEdit.remedialCount : 0,
-      results: examToEdit ? examToEdit.results : []
+      start_time: startTime.length === 5 ? `${startTime}:00` : startTime,
+      end_time: endTime.length === 5 ? `${endTime}:00` : endTime,
+      duration_minutes: Number(durationMinutes) || 60,
+      kkm: Number(kkm) || 75,
+      status: shouldPublish ? 'PUBLISHED' : 'DRAFT',
+      is_published: shouldPublish,
+      questions: questions.map((q, idx) => ({
+        type: 'multiple_choice',
+        text: q.text,
+        options: (q.options || []).map((opt, oIdx) => ({ id: String.fromCharCode(97 + oIdx), text: opt })),
+        correct_answer: String.fromCharCode(97 + (q.correctAnswer || 0)),
+        weight: Number(q.points) || Math.round(100 / (questions.length || 1)),
+        order: idx + 1
+      }))
     };
 
-    onSave(payload, Boolean(examToEdit));
-    onClose();
+    onSave(payload, Boolean(examToEdit), shouldPublish);
   };
 
   return (
@@ -229,22 +275,38 @@ export default function ExamFormModal({
               <FormRow spacing={2}>
                 <FormField
                   label="Tanggal Pelaksanaan"
-                  placeholder="Contoh: Senin, 31 Agustus 2026"
+                  type="date"
                   required
                   value={date}
                   onChange={(e) => {
                     setDate(e.target.value);
                     if (errors.date) setErrors({ ...errors, date: '' });
                   }}
+                  InputLabelProps={{ shrink: true }}
                   error={Boolean(errors.date)}
                   helperText={errors.date}
                 />
 
                 <FormField
-                  label="Rentang Waktu Pengerjaan"
-                  placeholder="Contoh: 08:00 - 09:30 WIB"
-                  value={timeRange}
-                  onChange={(e) => setTimeRange(e.target.value)}
+                  label="Jam Mulai"
+                  type="time"
+                  required
+                  value={startTime}
+                  onChange={(e) => handleStartTimeChange(e.target.value)}
+                  InputLabelProps={{ shrink: true }}
+                  error={Boolean(errors.startTime)}
+                  helperText={errors.startTime}
+                />
+
+                <FormField
+                  label="Jam Selesai"
+                  type="time"
+                  required
+                  value={endTime}
+                  onChange={(e) => handleEndTimeChange(e.target.value)}
+                  InputLabelProps={{ shrink: true }}
+                  error={Boolean(errors.endTime)}
+                  helperText={errors.endTime}
                 />
               </FormRow>
 
@@ -278,15 +340,25 @@ export default function ExamFormModal({
             </Form>
           )}
 
-          {/* TAB 1: PENYUSUNAN SOAL */}
+          {/* TAB 1: BUTIR SOAL */}
           {activeTab === 1 && (
             <Box>
-              {/* Method Actions Bar */}
-              <Stack direction="row" spacing={1.5} justifyContent="space-between" alignItems="center" sx={{ mb: 2.5 }}>
-                <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'grey.900' }}>
-                  Daftar Pertanyaan ({questions.length} Butir Soal)
+              {errors.questions && (
+                <Typography variant="body2" color="error" sx={{ mb: 2, fontWeight: 600 }}>
+                  {errors.questions}
                 </Typography>
+              )}
 
+              {/* Action Toolbar */}
+              <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+                <Box>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'grey.900' }}>
+                    Daftar Butir Pertanyaan ({questions.length} Soal)
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: 'grey.500' }}>
+                    Tipe: Pilihan Ganda (A - D) • Tentukan opsi jawaban benar dengan memilih radio button.
+                  </Typography>
+                </Box>
                 <Stack direction="row" spacing={1}>
                   <Button
                     variant="outlined"
@@ -296,9 +368,8 @@ export default function ExamFormModal({
                     onClick={() => setIsCopyModalOpen(true)}
                     sx={{ fontWeight: 600 }}
                   >
-                    Ambil Dari Ujian Lama
+                    Ambil dari Bank Soal
                   </Button>
-
                   <Button
                     variant="contained"
                     color="primary"
@@ -307,73 +378,78 @@ export default function ExamFormModal({
                     onClick={handleAddQuestion}
                     sx={{ fontWeight: 600 }}
                   >
-                    Tulis Soal Baru
+                    Tambah Soal
                   </Button>
                 </Stack>
               </Stack>
 
-              {/* Questions List */}
-              <Stack spacing={2} sx={{ maxHeight: 380, overflowY: 'auto', pr: 1 }}>
+              {/* Question Cards List */}
+              <Stack spacing={2} sx={{ maxHeight: 420, overflowY: 'auto', pr: 1 }}>
                 {questions.length > 0 ? (
                   questions.map((q, qIndex) => (
                     <Card
                       key={q.id || qIndex}
                       elevation={0}
                       sx={{
-                        p: 2,
+                        p: 2.5,
                         borderRadius: `${borderRadius}px`,
                         border: `1px solid ${theme.palette.grey[200]}`,
                         bgcolor: 'background.paper'
                       }}
                     >
                       <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
-                        <Chip
-                          label={`Soal Nomor ${qIndex + 1}`}
-                          size="small"
-                          sx={{ fontWeight: 700, bgcolor: 'primary.light', color: 'primary.main' }}
-                        />
-
                         <Stack direction="row" spacing={1} alignItems="center">
-                          <TextField
-                            label="Bobot Poin"
+                          <Chip
+                            label={`Soal #${qIndex + 1}`}
                             size="small"
-                            type="number"
-                            value={q.points || 5}
-                            onChange={(e) => handleUpdateQuestion(qIndex, 'points', Number(e.target.value))}
-                            sx={{ width: '100px' }}
+                            sx={{
+                              bgcolor: 'primary.light',
+                              color: 'primary.main',
+                              fontWeight: 700,
+                              fontSize: '0.75rem'
+                            }}
                           />
-                          <IconButton
+                          <TextField
+                            label="Bobot Nilai"
+                            type="number"
                             size="small"
-                            color="error"
-                            onClick={() => handleDeleteQuestion(qIndex)}
-                            sx={{ color: 'error.main' }}
-                          >
-                            <IconTrash size="18px" />
-                          </IconButton>
+                            value={q.points || 10}
+                            onChange={(e) => handleUpdateQuestion(qIndex, 'points', Number(e.target.value))}
+                            sx={{ width: 110 }}
+                          />
                         </Stack>
+                        <IconButton
+                          size="small"
+                          color="error"
+                          onClick={() => handleDeleteQuestion(qIndex)}
+                          title="Hapus Soal"
+                        >
+                          <IconTrash size="18px" />
+                        </IconButton>
                       </Stack>
 
                       {/* Question Text */}
                       <TextField
-                        placeholder="Tuliskan teks pertanyaan soal..."
+                        placeholder="Tuliskan isi pertanyaan butir soal di sini..."
+                        multiline
+                        rows={2}
                         fullWidth
                         size="small"
-                        value={q.text}
+                        value={q.text || ''}
                         onChange={(e) => handleUpdateQuestion(qIndex, 'text', e.target.value)}
-                        sx={{ mb: 1.5 }}
+                        sx={{ mb: 2 }}
                       />
 
-                      {/* Options Radio List */}
-                      <Typography variant="caption" sx={{ color: 'grey.600', fontWeight: 600, display: 'block', mb: 1 }}>
-                        Pilihan Jawaban (Pilih radio button untuk menentukan KUNCI JAWABAN BENAR):
+                      {/* Options */}
+                      <Typography variant="caption" sx={{ fontWeight: 700, color: 'grey.700', display: 'block', mb: 1 }}>
+                        Pilihan Jawaban (Pilih salah satu sebagai kunci jawaban):
                       </Typography>
-
                       <RadioGroup
-                        value={q.correctAnswer}
+                        value={q.correctAnswer ?? 0}
                         onChange={(e) => handleUpdateQuestion(qIndex, 'correctAnswer', Number(e.target.value))}
                       >
                         {['A', 'B', 'C', 'D'].map((letter, optIdx) => (
-                          <Stack key={optIdx} direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+                          <Stack key={letter} direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
                             <FormControlLabel
                               value={optIdx}
                               control={<Radio size="small" color="primary" />}
@@ -415,26 +491,51 @@ export default function ExamFormModal({
           {/* Modal Footer Actions */}
           <FormActions>
             {activeTab === 0 ? (
-              <Button variant="text" color="inherit" onClick={onClose}>
+              <Button variant="text" color="inherit" onClick={onClose} disabled={isSaving}>
                 Batal
               </Button>
             ) : (
-              <Button variant="outlined" color="inherit" onClick={() => setActiveTab(0)}>
+              <Button variant="outlined" color="inherit" onClick={() => setActiveTab(0)} disabled={isSaving}>
                 Kembali ke Info
               </Button>
             )}
 
-            <Stack direction="row" spacing={1.5}>
+            <Stack direction="row" spacing={1.5} alignItems="center">
               {activeTab === 0 ? (
                 <Button variant="contained" color="primary" onClick={() => setActiveTab(1)} sx={{ fontWeight: 600 }}>
                   Lanjut ke Butir Soal →
                 </Button>
               ) : (
-                <AnimateButton>
-                  <Button variant="contained" color="primary" onClick={handleSave} sx={{ fontWeight: 600 }}>
-                    {examToEdit ? 'Simpan Perubahan' : 'Terbitkan Ujian'}
-                  </Button>
-                </AnimateButton>
+                <>
+                  {!examToEdit && (
+                    <Button
+                      variant="outlined"
+                      color="primary"
+                      onClick={() => handleSave(false)}
+                      disabled={isSaving}
+                      sx={{ fontWeight: 600 }}
+                    >
+                      {isSaving ? <CircularProgress size={20} /> : 'Simpan Draf'}
+                    </Button>
+                  )}
+                  <AnimateButton>
+                    <Button
+                      variant="contained"
+                      color="primary"
+                      onClick={() => handleSave(true)}
+                      disabled={isSaving}
+                      sx={{ fontWeight: 600 }}
+                    >
+                      {isSaving ? (
+                        <CircularProgress size={20} color="inherit" />
+                      ) : examToEdit ? (
+                        'Simpan Perubahan'
+                      ) : (
+                        'Terbitkan Sekarang'
+                      )}
+                    </Button>
+                  </AnimateButton>
+                </>
               )}
             </Stack>
           </FormActions>
@@ -456,5 +557,6 @@ ExamFormModal.propTypes = {
   onClose: PropTypes.func.isRequired,
   onSave: PropTypes.func.isRequired,
   examToEdit: PropTypes.object,
-  currentClassName: PropTypes.string
+  currentClassName: PropTypes.string,
+  isSaving: PropTypes.bool
 };

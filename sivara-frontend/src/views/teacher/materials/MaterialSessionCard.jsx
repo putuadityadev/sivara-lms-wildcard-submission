@@ -12,7 +12,6 @@ import Stack from '@mui/material/Stack';
 import Chip from '@mui/material/Chip';
 import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
-import Divider from '@mui/material/Divider';
 
 // assets & icons
 import {
@@ -26,10 +25,8 @@ import {
   IconEdit,
   IconTrash,
   IconCalendarEvent,
-  IconDownload,
   IconAlertCircle,
-  IconCheck,
-  IconClock
+  IconCheck
 } from '@tabler/icons-react';
 
 import useConfig from 'hooks/useConfig';

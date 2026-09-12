@@ -6,9 +6,10 @@
  * @returns {string}
  */
 function formatIndonesianDate(dateStr) {
-  if (!dateStr) return 'Senin, 07 September 2026';
+  if (!dateStr) return '-';
   try {
     const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return String(dateStr);
     return d.toLocaleDateString('id-ID', {
       weekday: 'long',
       day: 'numeric',
@@ -16,7 +17,7 @@ function formatIndonesianDate(dateStr) {
       year: 'numeric'
     });
   } catch {
-    return dateStr;
+    return String(dateStr);
   }
 }
 
@@ -40,8 +41,11 @@ export function adaptTeacherExam(raw) {
     statusLabel = 'Selesai';
   }
 
-  const startTimeStr = raw.start_time ? raw.start_time.slice(0, 5) : '08:30';
-  const endTimeStr = raw.end_time ? raw.end_time.slice(0, 5) : '09:00';
+  const startTimeStr = raw.start_time ? raw.start_time.slice(0, 5) : '';
+  const endTimeStr = raw.end_time ? raw.end_time.slice(0, 5) : '';
+  const timeRange = startTimeStr && endTimeStr 
+    ? `${startTimeStr} - ${endTimeStr} WITA`
+    : (startTimeStr ? `${startTimeStr} WITA` : '-');
 
   const mappedQuestions = (raw.questions || []).map((q, idx) => {
     // Determine options array
@@ -76,23 +80,23 @@ export function adaptTeacherExam(raw) {
     subject: raw.subject?.name || raw.course?.name || 'Mata Pelajaran',
     type: 'Pilihan Ganda',
     date: formatIndonesianDate(raw.date),
-    timeRange: `${startTimeStr} - ${endTimeStr} WITA`,
+    timeRange,
     durationMinutes: raw.duration_minutes || 30,
-    totalQuestions: mappedQuestions.length,
-    kkm: 75,
+    totalQuestions: raw.total_questions !== undefined ? raw.total_questions : mappedQuestions.length,
+    kkm: raw.kkm || 75,
     status,
     statusLabel,
-    token: raw.token || 'SPX01',
+    token: raw.token || '-',
     instructions: raw.description || 'Pilihlah salah satu jawaban yang paling tepat.',
-    submittedCount: 0,
-    totalStudents: raw.course?.class?.current_students || 32,
-    avgScore: 0,
-    highestScore: 0,
-    lowestScore: 0,
-    passedCount: 0,
-    remedialCount: 0,
+    submittedCount: raw.submitted_count || 0,
+    totalStudents: raw.total_students || raw.course?.class?.current_students || 0,
+    avgScore: raw.avg_score || 0,
+    highestScore: raw.highest_score || 0,
+    lowestScore: raw.lowest_score || 0,
+    passedCount: raw.passed_count || 0,
+    remedialCount: raw.remedial_count || 0,
     questions: mappedQuestions,
-    results: [],
+    results: raw.results || [],
     raw
   };
 }

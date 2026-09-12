@@ -21,7 +21,8 @@ export default function DeleteExamDialog({
   open,
   onClose,
   onConfirm,
-  exam
+  exam,
+  isDeleting = false
 }) {
   const theme = useTheme();
   const {
@@ -68,16 +69,17 @@ export default function DeleteExamDialog({
         </Box>
 
         <Stack direction="row" spacing={1.5} justifyContent="center">
-          <Button variant="outlined" color="inherit" onClick={onClose} sx={{ fontWeight: 600 }}>
+          <Button variant="outlined" color="inherit" onClick={onClose} disabled={isDeleting} sx={{ fontWeight: 600 }}>
             Batal
           </Button>
           <Button
             variant="contained"
             color="error"
+            disabled={isDeleting}
             onClick={() => onConfirm(exam)}
             sx={{ fontWeight: 600, bgcolor: 'error.main', '&:hover': { bgcolor: 'error.dark' } }}
           >
-            Ya, Hapus Ujian
+            {isDeleting ? 'Menghapus...' : 'Ya, Hapus Ujian'}
           </Button>
         </Stack>
       </Box>
@@ -89,5 +91,6 @@ DeleteExamDialog.propTypes = {
   open: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
   onConfirm: PropTypes.func.isRequired,
-  exam: PropTypes.object
+  exam: PropTypes.object,
+  isDeleting: PropTypes.bool
 };
