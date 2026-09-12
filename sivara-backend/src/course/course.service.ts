@@ -6,7 +6,7 @@ import {
   Scope,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, DeepPartial } from 'typeorm';
 import { Course } from './entities/course.entity';
 import { CourseSchedule, DayOfWeek } from './entities/course-schedule.entity';
 import { CreateCourseDto } from './dto/create-course.dto';
@@ -140,9 +140,8 @@ export class CourseService {
           where: {
             academic_year_id: createCourseDto.academic_year_id,
             class_id: createCourseDto.class_id,
-            schedule: createCourseDto.schedule,
           },
-          relations: ['subject'],
+          relations: ['subject', 'schedules'],
         });
 
         // Parse time strings to minutes for comparison
@@ -154,24 +153,27 @@ export class CourseService {
         const newStart = parseTimeToMinutes(createCourseDto.time_start);
         const newEnd = parseTimeToMinutes(createCourseDto.time_end);
 
-        for (const course of conflictingCourses) {
-          const existingStart = parseTimeToMinutes(course.time_start);
-          const existingEnd = parseTimeToMinutes(course.time_end);
+        for (const conflictingCourse of conflictingCourses) {
+          for (const sched of conflictingCourse.schedules || []) {
+            if (!sched.isActive || !sched.startTime || !sched.endTime) continue;
+            const existingStart = parseTimeToMinutes(sched.startTime);
+            const existingEnd = parseTimeToMinutes(sched.endTime);
 
-          // Check for time overlap
-          // Overlap occurs if: (newStart < existingEnd) AND (newEnd > existingStart)
-          if (newStart < existingEnd && newEnd > existingStart) {
-            throw new ConflictException(
-              `Schedule conflict detected: Class ${classEntity.name} already has ${course.subject?.name || 'a course'} on ${createCourseDto.schedule} from ${course.time_start.substring(0, 5)} to ${course.time_end.substring(0, 5)}`,
-            );
+            // Check for time overlap
+            if (newStart < existingEnd && newEnd > existingStart) {
+              throw new ConflictException(
+                `Schedule conflict detected: Class ${classEntity.name} already has ${conflictingCourse.subject?.name || 'a course'} on ${sched.dayOfWeek} from ${sched.startTime.substring(0, 5)} to ${sched.endTime.substring(0, 5)}`,
+              );
+            }
           }
         }
       }
 
+      const { schedule, time_start, time_end, ...courseData } = createCourseDto as any;
       const course = this.courseRepository.create({
-        ...createCourseDto,
+        ...courseData,
         is_active: createCourseDto.is_active ?? true,
-      });
+      } as DeepPartial<Course>);
 
       const savedCourse = await this.courseRepository.save(course);
       await this.syncCourseScheduleRecord(savedCourse, createCourseDto);
@@ -413,7 +415,10 @@ export class CourseService {
     }
 
     try {
-      await this.courseRepository.update(id, updateCourseDto);
+      const { schedule, time_start, time_end, ...courseData } = updateCourseDto as any;
+      if (Object.keys(courseData).length > 0) {
+        await this.courseRepository.update(id, courseData);
+      }
       const updatedCourse = await this.courseRepository.findOne({
         where: { id },
         relations: ['academic_year', 'subject', 'class', 'teacher', 'schedules'],
@@ -605,7 +610,7 @@ export class CourseService {
     course: Course,
     dto: Partial<CreateCourseDto | UpdateCourseDto>,
   ): Promise<void> {
-    const scheduleStr = dto.schedule ?? course.schedule;
+    const scheduleStr = dto.schedule;
     if (!scheduleStr) return;
 
     try {
@@ -641,15 +646,17 @@ export class CourseService {
         return clean.length === 5 ? `${clean}:00` : clean;
       };
 
+      const primarySched = course.schedules?.[0];
+
       const startTime =
         formatTime(dto.time_start) ||
         (match[2] ? formatTime(match[2]) : null) ||
-        formatTime(course.time_start) ||
+        (primarySched ? formatTime(primarySched.startTime) : null) ||
         '07:30:00';
       const endTime =
         formatTime(dto.time_end) ||
         (match[3] ? formatTime(match[3]) : null) ||
-        formatTime(course.time_end) ||
+        (primarySched ? formatTime(primarySched.endTime) : null) ||
         '09:00:00';
 
       const existing = await this.scheduleRepository.findOne({
