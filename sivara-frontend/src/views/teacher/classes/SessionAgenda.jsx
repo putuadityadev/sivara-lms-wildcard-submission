@@ -9,10 +9,30 @@ import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Chip from '@mui/material/Chip';
 import { IconCheck, IconCalendarEvent, IconPlayerPlay } from '@tabler/icons-react';
+import EmptyState from 'ui-component/cards/EmptyState';
 
-export default function SessionAgenda({ sessions, classId, onShowSummary, navigate }) {
+export default function SessionAgenda({ sessions = [], classId, onShowSummary, navigate }) {
   const theme = useTheme();
   const borderRadius = theme.shape?.borderRadius || 12;
+
+  if (!sessions || sessions.length === 0) {
+    return (
+      <Box
+        sx={{
+          border: `1px solid ${theme.palette.grey[200]}`,
+          borderRadius: `${borderRadius}px`,
+          bgcolor: 'background.paper',
+          p: 2
+        }}
+      >
+        <EmptyState
+          type="sessions"
+          title="Belum Ada Sesi Pertemuan"
+          description="Jadwal atau sesi KBM untuk kelas ini belum disusun pada semester ini."
+        />
+      </Box>
+    );
+  }
 
   return (
     <Box>

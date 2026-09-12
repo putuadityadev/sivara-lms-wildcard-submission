@@ -88,6 +88,18 @@ const MainRoutes = {
       element: <TeacherAssignmentsPage />
     },
     {
+      path: 'teacher/assignments/:assignmentId',
+      element: <TeacherAssignmentsPage />
+    },
+    {
+      path: 'teacher/assessment',
+      element: <TeacherAssignmentsPage />
+    },
+    {
+      path: 'teacher/assessment/:assignmentId',
+      element: <TeacherAssignmentsPage />
+    },
+    {
       path: 'teacher/materials',
       element: <TeacherMaterialsPage />
     },
@@ -107,6 +119,10 @@ const MainRoutes = {
     },
     {
       path: 'assignments',
+      element: <TeacherAssignmentsPage />
+    },
+    {
+      path: 'assignments/:assignmentId',
       element: <TeacherAssignmentsPage />
     },
     {

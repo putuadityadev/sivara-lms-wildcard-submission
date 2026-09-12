@@ -175,7 +175,7 @@ export default function MaterialSessionCard({
         {/* Left: Pertemuan # & Title */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap' }}>
           <Chip
-            label={`Pertemuan ${session.sessionNumber}`}
+            label={`Pertemuan ${session.sessionNumber || session.number || 1}`}
             size="small"
             sx={{
               bgcolor: 'primary.main',
@@ -471,7 +471,7 @@ export default function MaterialSessionCard({
                   fontSize: '0.85rem'
                 }}
               >
-                Setup Materi Pertemuan {session.sessionNumber}
+                Setup Materi Pertemuan {session.sessionNumber || session.number || 1}
               </Button>
             </AnimateButton>
           </Box>

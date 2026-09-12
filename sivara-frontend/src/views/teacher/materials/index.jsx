@@ -21,6 +21,7 @@ import useConfig from 'hooks/useConfig';
 import NoScheduleIllustration from 'ui-component/illustrations/NoScheduleIllustration';
 import { formatCourseScheduleTime, isCourseScheduledToday } from 'utils/courseScheduleUtils';
 import MaterialsTab from './MaterialsTab';
+import EmptyState from 'ui-component/cards/EmptyState';
 
 // API Services
 import { getMyCoursesApi, getCourseSessionsApi } from 'api/courses';
@@ -29,7 +30,9 @@ import {
   createMaterialApi,
   updateMaterialApi,
   deleteMaterialApi,
-  linkMaterialToSessionApi
+  linkMaterialToSessionApi,
+  uploadMaterialPdfApi,
+  createMaterialDetailApi
 } from 'api/materials';
 
 // Helper: Format Date
@@ -138,24 +141,35 @@ export default function MaterialsPage() {
     try {
       // 1. Fetch sessions
       const sessionsRes = await getCourseSessionsApi(courseId);
-      const transformedSessions = Array.isArray(sessionsRes) && sessionsRes.length > 0
-        ? sessionsRes.map((s) => {
-            const num = s.sessionNumber || s.session_number || 1;
-            return {
-              id: s.id,
-              number: num,
-              sessionNumber: num,
-              title: s.topic || s.title || `Pertemuan Ke-${num}`,
-              date: s.date
-            };
-          })
-        : [];
+      const rawSessions = Array.isArray(sessionsRes) ? sessionsRes : (sessionsRes?.data || []);
+      const transformedSessions = rawSessions.map((s) => {
+        const num = s.sessionNumber || s.session_number || 1;
+        return {
+          id: s.id,
+          number: num,
+          sessionNumber: num,
+          title: s.topic || s.title || `Pertemuan Ke-${num}`,
+          date: s.date,
+          materials: s.materials || []
+        };
+      });
       setSessions(transformedSessions);
+
+      // Build session-to-material lookup map from real session materials
+      const matSessionMap = {};
+      transformedSessions.forEach((s) => {
+        (s.materials || []).forEach((sm) => {
+          if (sm.materialId) {
+            matSessionMap[sm.materialId] = s.id;
+          }
+        });
+      });
 
       // 2. Fetch materials
       const materialsRes = await getMaterialsByCourseApi(courseId);
-      if (Array.isArray(materialsRes) && materialsRes.length > 0) {
-        const transformedMats = materialsRes.map((mat, index) => {
+      const rawMaterials = Array.isArray(materialsRes) ? materialsRes : (materialsRes?.data || []);
+      if (rawMaterials.length > 0) {
+        const transformedMats = rawMaterials.map((mat) => {
           const detail = mat.materialDetails?.[0];
           const contentType = detail?.content_type || 'pdf';
           const typeMap = {
@@ -164,30 +178,34 @@ export default function MaterialsPage() {
             external_link: 'link'
           };
           const uiType = typeMap[contentType] || 'pdf';
-          const url = detail?.youtube_url || detail?.external_url || detail?.file_path || '#';
-
-          // Assign session id (distribute across sessions or use first)
-          const targetSession = transformedSessions[index % transformedSessions.length];
+          const fileUrl = detail?.file_url || (detail?.id ? `/api/material-details/${detail.id}/download` : '') || detail?.file_path || detail?.external_url || detail?.youtube_url || '';
+          const url = detail?.youtube_url || detail?.external_url || fileUrl || '#';
+          const formattedSize = detail?.file_size
+            ? `${(detail.file_size / (1024 * 1024)).toFixed(1)} MB`
+            : contentType === 'youtube'
+            ? 'Video YouTube'
+            : contentType === 'external_link'
+            ? 'Tautan Eksternal'
+            : 'Dokumen';
 
           return {
             id: mat.id,
+            detailId: detail?.id,
             title: mat.title,
-            description: mat.description || '',
+            description: mat.description || detail?.description || '',
             type: uiType,
-            size:
-              contentType === 'youtube'
-                ? 'Video YouTube'
-                : contentType === 'external_link'
-                ? 'Tautan Eksternal'
-                : '2.4 MB',
+            size: formattedSize,
             uploadedAt: formatIndoDate(mat.created_at),
             url: url,
+            fileUrl: fileUrl,
+            externalUrl: detail?.external_url || null,
             youtubeUrl: detail?.youtube_url || null,
-            sessionId: targetSession?.id || 1,
-            viewsCount: 32,
-            downloadsCount: 18,
+            sessionId: matSessionMap[mat.id] || null,
+            viewsCount: mat.viewsCount || 0,
+            downloadsCount: mat.downloadsCount || 0,
             subject_id: mat.subject_id,
-            course_id: mat.course_id
+            course_id: mat.course_id,
+            materialDetails: mat.materialDetails || []
           };
         });
         setMaterials(transformedMats);
@@ -227,19 +245,57 @@ export default function MaterialsPage() {
         });
         showToast(`Materi "${savedData.title}" berhasil diperbarui!`, 'success');
       } else {
+        const subjectId = currentClass?.subject_id || currentClass?.subject?.id;
+        if (!subjectId) {
+          throw new Error('Mata pelajaran kelas tidak valid atau belum diatur.');
+        }
+
         const newMat = await createMaterialApi({
           title: savedData.title,
           description: savedData.description,
-          subject_id: currentClass.subject_id || '578401f0-f9db-45ca-92c6-a4a4c3098b33',
+          subject_id: subjectId,
           course_id: currentClass.id,
           status: 'INCOMPLETE'
         });
 
-        if (targetSessionId && newMat?.id) {
-          try {
-            await linkMaterialToSessionApi(targetSessionId, newMat.id, selectedClassId);
-          } catch (linkErr) {
-            console.warn('Note: Could not link material to session:', linkErr);
+        if (newMat?.id) {
+          // If file was uploaded (PDF)
+          if (savedData.rawFile) {
+            try {
+              const formData = new FormData();
+              formData.append('file', savedData.rawFile);
+              formData.append('material_id', newMat.id);
+              formData.append('title', savedData.title);
+              formData.append('description', savedData.description || '');
+              formData.append('order_index', '0');
+              await uploadMaterialPdfApi(formData);
+            } catch (upErr) {
+              console.warn('PDF upload warning:', upErr);
+            }
+          } else if (savedData.externalUrl) {
+            // If URL or YouTube link was provided
+            try {
+              const isYoutube = savedData.type === 'video' || savedData.externalUrl.includes('youtube.com') || savedData.externalUrl.includes('youtu.be');
+              await createMaterialDetailApi({
+                material_id: newMat.id,
+                content_type: isYoutube ? 'youtube' : 'external_link',
+                title: savedData.title,
+                description: savedData.description || '',
+                external_url: savedData.externalUrl,
+                youtube_url: isYoutube ? savedData.externalUrl : undefined,
+                order_index: 0
+              });
+            } catch (detErr) {
+              console.warn('Material detail creation warning:', detErr);
+            }
+          }
+
+          if (targetSessionId) {
+            try {
+              await linkMaterialToSessionApi(targetSessionId, newMat.id, selectedClassId);
+            } catch (linkErr) {
+              console.warn('Link material to session warning:', linkErr);
+            }
           }
         }
         showToast(`Materi "${savedData.title}" berhasil diunggah!`, 'success');
@@ -273,6 +329,28 @@ export default function MaterialsPage() {
       materials: materials
     };
   }, [currentClass, sessions, materials]);
+
+  if (!loadingCourses && courses.length === 0) {
+    return (
+      <Box sx={{ minHeight: '100%' }}>
+        <Card
+          elevation={0}
+          sx={{
+            p: 4,
+            bgcolor: 'background.paper',
+            borderRadius: `${borderRadius}px`,
+            border: `1px solid ${theme.palette.grey[200]}`
+          }}
+        >
+          <EmptyState
+            type="materials"
+            title="Tidak Ada Kelas yang Diampu"
+            description="Akun guru Anda belum memiliki rombel atau kelas mata pelajaran aktif pada semester ini."
+          />
+        </Card>
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ minHeight: '100%' }}>

@@ -8,26 +8,24 @@
  * - POST /auth/logout
  */
 
-import httpClient, { AUTH_TOKEN_KEY } from './httpClient';
+import httpClient from './httpClient';
 
 /**
- * Perform login using email/IDNumber & password
- * @param {string} identifier - Email or IDNumber
+ * Perform login using email & password.
+ * 
+ * The backend LoginDto expects exactly: { email: string, password: string }
+ * For NIP/NIS login, the identifier is passed as-is in the email field —
+ * the backend's findByEmail handles the lookup.
+ * 
+ * @param {string} identifier - Email, NIP, or NIS
  * @param {string} password - User password
  * @returns {Promise<{ access_token: string, refresh_token: string, user: object, expires_in: number }>}
  */
 export async function loginApi(identifier, password) {
-  const payload = {
+  const response = await httpClient.post('/auth/login', {
+    email: identifier,
     password: password
-  };
-
-  if (identifier.includes('@')) {
-    payload.email = identifier;
-  } else {
-    payload.IDNumber = identifier;
-  }
-
-  const response = await httpClient.post('/auth/login', payload);
+  });
   return response;
 }
 
@@ -53,14 +51,11 @@ export async function refreshTokenApi(refreshToken) {
 }
 
 /**
- * Logout authenticated user
+ * Logout authenticated user.
+ * Token cleanup is handled by AuthContext — this just calls the server endpoint.
  * @returns {Promise<{ email: string }>}
  */
 export async function logoutApi() {
-  try {
-    const response = await httpClient.post('/auth/logout');
-    return response;
-  } finally {
-    localStorage.removeItem(AUTH_TOKEN_KEY);
-  }
+  const response = await httpClient.post('/auth/logout');
+  return response;
 }

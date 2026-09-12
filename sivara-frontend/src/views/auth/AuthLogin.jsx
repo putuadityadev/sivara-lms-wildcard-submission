@@ -33,7 +33,7 @@ import {
 export default function AuthLogin() {
   const theme = useTheme();
   const navigate = useNavigate();
-  const { login, isAuthenticated, user, isLoading } = useAuth();
+  const { login, isAuthenticated, user, isLoading, sessionExpiredMessage, clearSessionExpiredMessage } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -42,6 +42,14 @@ export default function AuthLogin() {
   const [errors, setErrors] = useState({});
   const [alertMsg, setAlertMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  // Show session expired message if redirected from expired session
+  useEffect(() => {
+    if (sessionExpiredMessage) {
+      setAlertMsg(sessionExpiredMessage);
+      clearSessionExpiredMessage();
+    }
+  }, [sessionExpiredMessage, clearSessionExpiredMessage]);
 
   // Guest Guard: If already authenticated, redirect to role home
   useEffect(() => {

@@ -40,8 +40,20 @@ import MaterialsTab from './MaterialsTab';
 import AssignmentsTab from './AssignmentsTab';
 import useConfig from 'hooks/useConfig';
 import ClassGrid from 'ui-component/cards/ClassGrid';
-import { getMyCoursesApi, getCourseWithStudentsApi } from 'api/courses';
-import { formatCourseScheduleTime, isCourseScheduledToday } from 'utils/courseScheduleUtils';
+import EmptyState from 'ui-component/cards/EmptyState';
+import { getMyCoursesApi, getCourseWithStudentsApi, getCourseSessionsApi } from 'api/courses';
+import { getCourseAttendanceSummaryApi } from 'api/attendance';
+import {
+  getMaterialsByCourseApi,
+  createMaterialApi,
+  updateMaterialApi,
+  deleteMaterialApi,
+  linkMaterialToSessionApi,
+  uploadMaterialPdfApi,
+  createMaterialDetailApi
+} from 'api/materials';
+import { getAssignmentsByCourseApi, createAssignmentApi, getAssignmentSubmissionsApi } from 'api/assignments';
+import { formatCourseScheduleTime, isCourseScheduledToday, isDateToday } from 'utils/courseScheduleUtils';
 import {
   ScienceIllustration,
   MathIllustration,
@@ -209,19 +221,74 @@ export default function ClassesPage() {
           const transformed = courses.map((c) => ({
             id: c.id,
             name: c.name,
-            subject: c.subject?.name || 'PJOK',
+            subject: c.subject?.name || 'Mata Pelajaran',
+            subject_id: c.subject_id || c.subject?.id,
             time: formatCourseScheduleTime(c.schedules),
             hasScheduleToday: isCourseScheduledToday(c.schedules),
-            totalStudents: c.class?.current_students || c.totalStudents || 32,
-            attendanceRate: '96%',
-            materiProgress: { current: c.completedSessions || 0, total: c.total_planned_sessions || c.totalSessions || 14 },
-            assignmentsCount: c.assignmentsCount || 0,
-            students: c.students || [],
-            sessions: c.sessions || [],
-            materials: c.materials || [],
-            assignments: c.assignments || []
+            totalStudents: c.class?.current_students || 0,
+            attendanceRate: '0%',
+            materiProgress: { current: 0, total: c.total_planned_sessions || 14 },
+            assignmentsCount: 0,
+            students: [],
+            sessions: [],
+            materials: [],
+            assignments: []
           }));
           setClassesList(transformed);
+
+          // Background enrichment with real metrics from backend API
+          Promise.allSettled(
+            transformed.map(async (c) => {
+              const [attRes, asgRes, sesRes] = await Promise.allSettled([
+                getCourseAttendanceSummaryApi(c.id),
+                getAssignmentsByCourseApi(c.id),
+                getCourseSessionsApi(c.id)
+              ]);
+
+              let attRate = '0%';
+              let completedSessions = 0;
+              let totalSessions = c.materiProgress.total || 14;
+              let assignmentsCount = 0;
+
+              if (attRes.status === 'fulfilled' && attRes.value?.students?.length > 0) {
+                const sum = attRes.value.students.reduce((acc, curr) => acc + (Number(curr.attendancePercentage) || 0), 0);
+                attRate = `${Math.round(sum / attRes.value.students.length)}%`;
+                if (attRes.value.completedSessionsCount !== undefined) {
+                  completedSessions = attRes.value.completedSessionsCount;
+                }
+                if (attRes.value.totalPlannedSessions) {
+                  totalSessions = attRes.value.totalPlannedSessions;
+                }
+              }
+
+              if (asgRes.status === 'fulfilled' && Array.isArray(asgRes.value)) {
+                assignmentsCount = asgRes.value.length;
+              }
+
+              if (sesRes.status === 'fulfilled' && Array.isArray(sesRes.value) && completedSessions === 0) {
+                completedSessions = sesRes.value.filter((s) => s.status?.toLowerCase() === 'completed').length;
+                if (sesRes.value.length > 0) totalSessions = sesRes.value.length;
+              }
+
+              return {
+                id: c.id,
+                attendanceRate: attRate,
+                materiProgress: { current: completedSessions, total: totalSessions },
+                assignmentsCount
+              };
+            })
+          ).then((results) => {
+            if (!isMounted) return;
+            const updates = {};
+            results.forEach((r) => {
+              if (r.status === 'fulfilled' && r.value?.id) {
+                updates[r.value.id] = r.value;
+              }
+            });
+            setClassesList((prev) =>
+              prev.map((c) => (updates[c.id] ? { ...c, ...updates[c.id] } : c))
+            );
+          });
         } else {
           setClassesList([]);
         }
@@ -286,19 +353,21 @@ export default function ClassesPage() {
       const todos = [];
 
       // 1. Ungraded assignments check
-      const activeAssignments = selectedClass.assignments?.filter((a) => a.status === 'Active') || [];
-      activeAssignments.forEach((assignment) => {
-        if (assignment.submittedCount > 0) {
-          todos.push({
-            id: `grade-${assignment.id}`,
-            classId: selectedClass.id,
-            type: 'grade',
-            title: 'Penilaian Tugas Siswa',
-            desc: `${assignment.submittedCount} tugas siswa pada "${assignment.title}" belum dinilai.`,
-            actionLabel: 'Mulai Menilai',
-            targetTab: 3 // Switch to Siswa & Nilai tab
-          });
-        }
+      const assignmentsNeedingGrading = (selectedClass.assignments || []).filter(
+        (a) => (a.submittedCount || 0) > (a.gradedCount || 0)
+      );
+      assignmentsNeedingGrading.forEach((assignment) => {
+        const unGraded = (assignment.submittedCount || 0) - (assignment.gradedCount || 0);
+        todos.push({
+          id: `grade-${assignment.id}`,
+          classId: selectedClass.id,
+          type: 'grade',
+          title: 'Penilaian Tugas Siswa',
+          desc: `${unGraded} tugas siswa pada "${assignment.title}" belum dinilai.`,
+          actionLabel: 'Mulai Menilai',
+          isExternal: true,
+          path: `/teacher/assignments/${assignment.id}`
+        });
       });
 
       // 2. Missing materials check
@@ -339,19 +408,21 @@ export default function ClassesPage() {
     // Global / overview todos across all classes
     const todos = [];
     classesList.forEach((cls) => {
-      const activeAssignments = cls.assignments?.filter((a) => a.status === 'Active') || [];
-      activeAssignments.forEach((assignment) => {
-        if (assignment.submittedCount > 0) {
-          todos.push({
-            id: `grade-${cls.id}-${assignment.id}`,
-            classId: cls.id,
-            type: 'grade',
-            title: `Nilai Tugas: ${cls.name}`,
-            desc: `${assignment.submittedCount} tugas siswa pada "${assignment.title}" belum dinilai.`,
-            actionLabel: 'Buka & Nilai',
-            targetTab: 3
-          });
-        }
+      const assignmentsNeedingGrading = (cls.assignments || []).filter(
+        (a) => (a.submittedCount || 0) > (a.gradedCount || 0)
+      );
+      assignmentsNeedingGrading.forEach((assignment) => {
+        const unGraded = (assignment.submittedCount || 0) - (assignment.gradedCount || 0);
+        todos.push({
+          id: `grade-${cls.id}-${assignment.id}`,
+          classId: cls.id,
+          type: 'grade',
+          title: `Nilai Tugas: ${cls.name}`,
+          desc: `${unGraded} tugas siswa pada "${assignment.title}" belum dinilai.`,
+          actionLabel: 'Buka & Nilai',
+          isExternal: true,
+          path: `/teacher/assignments/${assignment.id}`
+        });
       });
 
       if (cls.materiProgress && cls.materiProgress.current < cls.materiProgress.total) {
@@ -413,99 +484,251 @@ export default function ClassesPage() {
     setSiswaSearchQuery('');
 
     try {
-      const realSessions = await getCourseSessionsApi(cls.id);
-      if (Array.isArray(realSessions) && realSessions.length > 0) {
-        const formattedSessions = realSessions.map((s) => ({
-          id: s.id,
-          number: s.sessionNumber,
-          title: s.topic || s.title || `Pertemuan ${s.sessionNumber}`,
-          rawDate: s.date,
-          date: s.date
-            ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'full' }).format(new Date(s.date))
-            : `Sesi ${s.sessionNumber}`,
-          status:
-            s.status?.toLowerCase() === 'completed'
-              ? 'completed'
-              : s.status?.toLowerCase() === 'in_progress'
-                ? 'active'
-                : 'pending',
-          isToday: isDateToday(s.date),
-          summary:
-            s.status?.toLowerCase() === 'completed'
-              ? { Hadir: 30, Izin: 1, Sakit: 1, Alpa: 0 }
-              : null,
-          learningObjectives: s.learningObjectives,
-          materials: s.materials || []
-        }));
+      const [sessionsRes, studentsRes, attendanceSummaryRes, materialsRes, assignmentsRes] = await Promise.allSettled([
+        getCourseSessionsApi(cls.id),
+        getCourseWithStudentsApi(cls.id),
+        getCourseAttendanceSummaryApi(cls.id),
+        getMaterialsByCourseApi(cls.id),
+        getAssignmentsByCourseApi(cls.id)
+      ]);
 
-        setSelectedClass((prev) => {
-          if (!prev || prev.id !== cls.id) return prev;
-          const completedCount = formattedSessions.filter((fs) => fs.status === 'completed').length;
+      // 1. Process Course Sessions Timeline
+      let formattedSessions = [];
+      if (sessionsRes.status === 'fulfilled' && Array.isArray(sessionsRes.value)) {
+        formattedSessions = sessionsRes.value.map((s, idx) => {
+          const sNum = s.sessionNumber ?? s.session_number ?? s.number ?? (idx + 1);
           return {
-            ...prev,
-            sessions: formattedSessions,
-            materiProgress: {
-              current: completedCount,
-              total: formattedSessions.length
-            }
+            id: s.id,
+            number: sNum,
+            sessionNumber: sNum,
+            title: s.topic || s.title || `Pertemuan ${sNum}`,
+            rawDate: s.date,
+            date: s.date
+              ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'full' }).format(new Date(s.date))
+              : `Sesi ${sNum}`,
+            status:
+              s.status?.toLowerCase() === 'completed'
+                ? 'completed'
+                : s.status?.toLowerCase() === 'in_progress'
+                  ? 'active'
+                  : 'pending',
+            isToday: isDateToday(s.date),
+            summary: s.attendanceSummary || null,
+            learningObjectives: s.learningObjectives,
+            materials: s.materials || []
           };
         });
       }
-    } catch (err) {
-      console.warn('Failed to load course sessions dynamically:', err);
-    }
 
-    try {
-      const [studentsRes, attendanceSummaryRes] = await Promise.allSettled([
-        getCourseWithStudentsApi(cls.id),
-        getCourseAttendanceSummaryApi(cls.id)
-      ]);
-
+      // 2. Process Attendance Map
       const attMap = {};
-      if (attendanceSummaryRes.status === 'fulfilled' && attendanceSummaryRes.value?.students) {
+      let overallAttRate = '0%';
+      if (attendanceSummaryRes.status === 'fulfilled' && attendanceSummaryRes.value?.students?.length > 0) {
         attendanceSummaryRes.value.students.forEach((s) => {
           attMap[s.studentId] = s;
         });
+        const sumAtt = attendanceSummaryRes.value.students.reduce((acc, curr) => acc + (Number(curr.attendancePercentage) || 0), 0);
+        const avg = Math.round(sumAtt / attendanceSummaryRes.value.students.length);
+        overallAttRate = `${avg}%`;
       }
 
-      let mappedStudents = [];
-      if (studentsRes.status === 'fulfilled' && studentsRes.value?.enrolled_students?.length > 0) {
-        mappedStudents = studentsRes.value.enrolled_students.map((s, idx) => {
-          const att = attMap[s.id];
+      // 3. Process Enrolled Students & Real Assignment Grades
+      let rawStudents = [];
+      if (studentsRes.status === 'fulfilled' && Array.isArray(studentsRes.value?.enrolled_students)) {
+        rawStudents = studentsRes.value.enrolled_students;
+      } else if (attendanceSummaryRes.status === 'fulfilled' && Array.isArray(attendanceSummaryRes.value?.students)) {
+        rawStudents = attendanceSummaryRes.value.students;
+      }
+
+      // 4. Process Course Assignments & Student Submissions
+      let mappedAssignments = [];
+      const studentAssignmentScores = {};
+      const studentSubmissionsMap = {};
+
+      if (assignmentsRes.status === 'fulfilled' && Array.isArray(assignmentsRes.value)) {
+        mappedAssignments = assignmentsRes.value.map((a) => {
+          const totalSub = a.totalSubmissions || (a.submissions ? a.submissions.length : (rawStudents.length || 32));
+          const subCount =
+            a.submittedCount !== undefined
+              ? a.submittedCount
+              : (a.submissions ? a.submissions.filter((s) => s.status !== 'not_submitted').length : (a.submissionCount || 0));
+          const grCount =
+            a.gradedCount !== undefined
+              ? a.gradedCount
+              : (a.submissions ? a.submissions.filter((s) => s.status === 'graded' || s.score !== null).length : 0);
+          const isGradedAll = (subCount > 0 && grCount >= subCount) || a.status === 'Graded';
+
           return {
-            id: s.id,
-            nis: s.studentNumber || (4073 + idx).toString(),
-            name: s.fullName || s.name || `Siswa ${idx + 1}`,
-            attendanceRate: att ? `${att.attendancePercentage}%` : '100%',
-            avgGrade: 85,
-            gradeExam: 88,
-            status: 'Aktif'
+            id: a.id,
+            title: a.title,
+            deadline: a.dueDate
+              ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(a.dueDate))
+              : (a.deadline || '-'),
+            submittedCount: subCount,
+            gradedCount: grCount,
+            totalCount: totalSub,
+            status: isGradedAll ? 'Graded' : (subCount > 0 ? 'Need Grading' : (a.status || 'Active')),
+            maxScore: a.maxScore || 100,
+            instructions: a.instructions || a.description || ''
           };
         });
-      } else if (attendanceSummaryRes.status === 'fulfilled' && attendanceSummaryRes.value?.students?.length > 0) {
-        mappedStudents = attendanceSummaryRes.value.students.map((s, idx) => ({
-          id: s.studentId,
-          nis: s.idNumber || (4073 + idx).toString(),
-          name: s.studentName,
-          attendanceRate: `${s.attendancePercentage}%`,
-          avgGrade: 85,
-          gradeExam: 88,
+
+        // Parallel fetch individual student submissions for each assignment to enrich student grades & histories
+        try {
+          const subResults = await Promise.allSettled(
+            assignmentsRes.value.map((a) => getAssignmentSubmissionsApi(a.id))
+          );
+          subResults.forEach((res, asgIdx) => {
+            if (res.status === 'fulfilled' && Array.isArray(res.value)) {
+              const asgTitle = assignmentsRes.value[asgIdx]?.title || 'Tugas';
+              res.value.forEach((sub) => {
+                const sId = sub.studentId || sub.student?.id;
+                if (sId && sub.status !== 'not_submitted') {
+                  if (!studentSubmissionsMap[sId]) {
+                    studentSubmissionsMap[sId] = [];
+                  }
+                  studentSubmissionsMap[sId].push({
+                    title: asgTitle,
+                    statusText: sub.status === 'graded' ? 'Dinilai' : 'Diserahkan',
+                    grade: sub.grade !== null && sub.grade !== undefined
+                      ? Number(sub.grade)
+                      : (sub.score !== null && sub.score !== undefined ? Number(sub.score) : undefined)
+                  });
+
+                  const finalScore = sub.grade !== null && sub.grade !== undefined
+                    ? Number(sub.grade)
+                    : (sub.score !== null && sub.score !== undefined ? Number(sub.score) : null);
+
+                  if (finalScore !== null) {
+                    if (!studentAssignmentScores[sId]) {
+                      studentAssignmentScores[sId] = [];
+                    }
+                    studentAssignmentScores[sId].push(finalScore);
+                  }
+                }
+              });
+            }
+          });
+        } catch (subErr) {
+          console.warn('Failed to load assignment submissions for students:', subErr);
+        }
+      }
+
+      const mappedStudents = rawStudents.map((s, idx) => {
+        const studentId = s.id || s.studentId;
+        const att = attMap[studentId];
+        const scores = studentAssignmentScores[studentId] || [];
+        const avgGrade = scores.length > 0
+          ? Math.round(scores.reduce((sum, val) => sum + val, 0) / scores.length)
+          : '-';
+
+        return {
+          id: studentId,
+          nis: s.studentNumber || s.idNumber || '-',
+          name: s.fullName || s.studentName || `Siswa ${idx + 1}`,
+          attendanceRate: att?.attendancePercentage !== undefined ? `${att.attendancePercentage}%` : '0%',
+          avgGrade: avgGrade,
+          gradeExam: '-',
+          submissions: studentSubmissionsMap[studentId] || [],
           status: 'Aktif'
-        }));
-      }
+        };
+      });
 
-      if (mappedStudents.length > 0) {
-        setSelectedClass((prev) => {
-          if (!prev || prev.id !== cls.id) return prev;
+      // 5. Process Course Materials
+      let mappedMaterials = [];
+      if (materialsRes.status === 'fulfilled' && Array.isArray(materialsRes.value)) {
+        mappedMaterials = materialsRes.value.map((m) => {
+          const detail = m.materialDetails?.[0];
+          const rawType = detail?.content_type || m.type || 'pdf';
+          const isYt = rawType === 'youtube' || Boolean(detail?.youtube_url);
+          const isLink = rawType === 'external_link';
+          const displayType = isYt ? 'YOUTUBE' : isLink ? 'EXTERNAL_LINK' : 'PDF';
+
+          let sizeDisplay = '-';
+          if (detail?.file_size) {
+            sizeDisplay = `${(detail.file_size / (1024 * 1024)).toFixed(1)} MB`;
+          } else if (isYt) {
+            sizeDisplay = 'Video YouTube';
+          } else if (isLink) {
+            sizeDisplay = 'Tautan Web';
+          } else if (detail?.file_path) {
+            sizeDisplay = 'Dokumen';
+          }
+
+          const fileUrl = detail?.file_url || (detail?.id ? `/api/material-details/${detail.id}/download` : '') || detail?.file_path || detail?.external_url || detail?.youtube_url || '';
+
           return {
-            ...prev,
-            students: mappedStudents,
-            totalStudents: mappedStudents.length
+            id: m.id,
+            detailId: detail?.id,
+            title: m.title,
+            description: m.description || detail?.description || '',
+            type: displayType,
+            rawType: rawType,
+            size: sizeDisplay,
+            fileUrl: fileUrl,
+            externalUrl: detail?.external_url || '',
+            youtubeUrl: detail?.youtube_url || '',
+            sessionId: m.sessionId || m.session_id || (m.sessionMaterials?.[0]?.session_id),
+            sessionNumber: m.sessionNumber || m.session?.sessionNumber || (m.sessionMaterials?.[0]?.session?.sessionNumber) || null,
+            downloads: m.downloads_count || 0,
+            views: m.views_count || 0,
+            materialDetails: m.materialDetails || []
           };
         });
       }
+
+      const completedCount =
+        attendanceSummaryRes.status === 'fulfilled' && attendanceSummaryRes.value?.completedSessionsCount !== undefined
+          ? attendanceSummaryRes.value.completedSessionsCount
+          : formattedSessions.filter((fs) => fs.status === 'completed').length;
+
+      const totalPlanned =
+        attendanceSummaryRes.status === 'fulfilled' && attendanceSummaryRes.value?.totalPlannedSessions
+          ? attendanceSummaryRes.value.totalPlannedSessions
+          : (formattedSessions.length > 0 ? formattedSessions.length : (cls.materiProgress?.total || 14));
+
+      // Update Selected Class with Guaranteed Synchronized Data
+      setSelectedClass((prev) => {
+        if (!prev || prev.id !== cls.id) return prev;
+        return {
+          ...prev,
+          sessions: formattedSessions,
+          students: mappedStudents,
+          totalStudents: mappedStudents.length,
+          materials: mappedMaterials,
+          assignments: mappedAssignments,
+          attendanceRate: overallAttRate,
+          materiProgress: {
+            current: completedCount,
+            total: totalPlanned
+          },
+          assignmentsCount: mappedAssignments.length
+        };
+      });
+
+      // Update Classes List State
+      setClassesList((prev) =>
+        prev.map((c) =>
+          c.id === cls.id
+            ? {
+                ...c,
+                sessions: formattedSessions,
+                students: mappedStudents,
+                totalStudents: mappedStudents.length,
+                materials: mappedMaterials,
+                assignments: mappedAssignments,
+                attendanceRate: overallAttRate,
+                materiProgress: {
+                  current: completedCount,
+                  total: totalPlanned
+                },
+                assignmentsCount: mappedAssignments.length
+              }
+            : c
+        )
+      );
     } catch (err) {
-      console.warn('Failed to load students dynamically:', err);
+      console.warn('Failed to dynamically load course details:', err);
     }
   };
 
@@ -513,54 +736,190 @@ export default function ClassesPage() {
     setSelectedClass(null);
   };
 
-  // Add Assignment Logic
-  const handleSaveTugas = () => {
+  // Add Assignment Logic (Integrated with Backend)
+  const handleSaveTugas = async () => {
     if (!newTugas.title.trim()) {
       showToast('Judul tugas tidak boleh kosong!', 'error');
       return;
     }
 
-    let formattedDeadline = newTugas.deadline || 'Senin depan, 23:59';
-    if (newTugas.deadline) {
-      try {
-        const d = new Date(newTugas.deadline);
-        if (!isNaN(d.getTime())) {
-          formattedDeadline = `${d.toLocaleDateString('id-ID', {
-            day: 'numeric',
-            month: 'short',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit'
-          })} WIB`;
-        }
-      } catch {
-        formattedDeadline = newTugas.deadline;
-      }
-    }
-
-    const updatedAssignments = [
-      ...selectedClass.assignments,
-      {
-        id: `a-${Date.now()}`,
+    try {
+      const payload = {
         title: newTugas.title,
-        deadline: formattedDeadline,
-        submittedCount: 0,
-        totalCount: selectedClass.totalStudents,
-        status: 'Active'
+        dueDate: newTugas.deadline || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+        maxScore: Number(newTugas.points) || 100,
+        instructions: newTugas.instructions || '',
+        courseId: selectedClass.id
+      };
+
+      await createAssignmentApi(payload);
+
+      // Refresh assignments
+      const refreshed = await getAssignmentsByCourseApi(selectedClass.id);
+      const mapped = Array.isArray(refreshed)
+        ? refreshed.map((a) => {
+            const totalSub = a.totalSubmissions || (a.submissions ? a.submissions.length : (selectedClass.totalStudents || 32));
+            const subCount =
+              a.submittedCount !== undefined
+                ? a.submittedCount
+                : (a.submissions ? a.submissions.filter((s) => s.status !== 'not_submitted').length : (a.submissionCount || 0));
+            const grCount =
+              a.gradedCount !== undefined
+                ? a.gradedCount
+                : (a.submissions ? a.submissions.filter((s) => s.status === 'graded' || s.score !== null).length : 0);
+            const isGradedAll = (subCount > 0 && grCount >= subCount) || a.status === 'Graded';
+
+            return {
+              id: a.id,
+              title: a.title,
+              deadline: a.dueDate
+                ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(a.dueDate))
+                : '-',
+              submittedCount: subCount,
+              gradedCount: grCount,
+              totalCount: totalSub,
+              status: isGradedAll ? 'Graded' : (subCount > 0 ? 'Need Grading' : (a.status || 'Active')),
+              maxScore: a.maxScore || 100,
+              instructions: a.instructions || ''
+            };
+          })
+        : [];
+
+      const updatedClass = {
+        ...selectedClass,
+        assignments: mapped,
+        assignmentsCount: mapped.length
+      };
+
+      setSelectedClass(updatedClass);
+      setClassesList((prev) => prev.map((c) => (c.id === selectedClass.id ? updatedClass : c)));
+      setIsAddTugasOpen(false);
+      setNewTugas({ title: '', deadline: '', points: '100', instructions: '' });
+      showToast('Tugas baru berhasil diterbitkan!', 'success');
+    } catch (err) {
+      console.error('Failed to create assignment:', err);
+      showToast('Gagal menerbitkan tugas: ' + (err.message || 'Terjadi kesalahan'), 'error');
+    }
+  };
+
+  // Save Material Logic (Integrated with Backend)
+  const handleSaveMaterialForClass = async (savedData, targetSessionId, isEdit) => {
+    try {
+      if (isEdit) {
+        await updateMaterialApi(savedData.id, {
+          title: savedData.title,
+          description: savedData.description
+        });
+        if (targetSessionId) {
+          await linkMaterialToSessionApi(targetSessionId, savedData.id, selectedClass.id);
+        }
+      } else {
+        const subjectId = selectedClass.subject_id || selectedClass.subject?.id;
+        if (!subjectId) {
+          throw new Error('Mata pelajaran kelas tidak valid.');
+        }
+
+        const created = await createMaterialApi({
+          title: savedData.title,
+          description: savedData.description,
+          subject_id: subjectId,
+          course_id: selectedClass.id,
+          status: 'INCOMPLETE'
+        });
+
+        if (created?.id) {
+          if (savedData.rawFile) {
+            const formData = new FormData();
+            formData.append('file', savedData.rawFile);
+            formData.append('material_id', created.id);
+            formData.append('title', savedData.title);
+            formData.append('description', savedData.description || '');
+            formData.append('order_index', '0');
+            await uploadMaterialPdfApi(formData);
+          } else if (savedData.externalUrl || savedData.youtubeUrl) {
+            const targetUrl = savedData.youtubeUrl || savedData.externalUrl;
+            const isYoutube = savedData.type === 'youtube' || targetUrl?.includes('youtube.com') || targetUrl?.includes('youtu.be');
+            await createMaterialDetailApi({
+              material_id: created.id,
+              content_type: isYoutube ? 'youtube' : 'external_link',
+              title: savedData.title,
+              description: savedData.description || '',
+              external_url: targetUrl,
+              youtube_url: isYoutube ? targetUrl : undefined,
+              order_index: 0
+            });
+          }
+
+          if (targetSessionId) {
+            await linkMaterialToSessionApi(targetSessionId, created.id, selectedClass.id);
+          }
+        }
       }
-    ];
 
-    const updatedClass = {
-      ...selectedClass,
-      assignments: updatedAssignments,
-      assignmentsCount: selectedClass.assignmentsCount + 1
-    };
+      // Refresh materials for class
+      const refreshed = await getMaterialsByCourseApi(selectedClass.id);
+      const mapped = Array.isArray(refreshed)
+        ? refreshed.map((m) => {
+            const detail = m.materialDetails?.[0];
+            const rawType = detail?.content_type || m.type || 'pdf';
+            const isYt = rawType === 'youtube' || Boolean(detail?.youtube_url);
+            const isLink = rawType === 'external_link';
+            const displayType = isYt ? 'YOUTUBE' : isLink ? 'EXTERNAL_LINK' : 'PDF';
 
-    setSelectedClass(updatedClass);
-    setClassesList(classesList.map((c) => (c.id === selectedClass.id ? updatedClass : c)));
-    setIsAddTugasOpen(false);
-    setNewTugas({ title: '', deadline: '', points: '100', instructions: '' });
-    showToast('Tugas baru berhasil diterbitkan!', 'success');
+            let sizeDisplay = '-';
+            if (detail?.file_size) {
+              sizeDisplay = `${(detail.file_size / (1024 * 1024)).toFixed(1)} MB`;
+            } else if (isYt) {
+              sizeDisplay = 'Video YouTube';
+            } else if (isLink) {
+              sizeDisplay = 'Tautan Web';
+            } else if (detail?.file_path) {
+              sizeDisplay = 'Dokumen';
+            }
+
+            const fileUrl = detail?.file_url || (detail?.id ? `/api/material-details/${detail.id}/download` : '') || detail?.file_path || detail?.external_url || detail?.youtube_url || '';
+
+            return {
+              id: m.id,
+              detailId: detail?.id,
+              title: m.title,
+              description: m.description || detail?.description || '',
+              type: displayType,
+              rawType: rawType,
+              size: sizeDisplay,
+              fileUrl: fileUrl,
+              externalUrl: detail?.external_url || '',
+              youtubeUrl: detail?.youtube_url || '',
+              sessionId: m.sessionId || m.session_id || (m.sessionMaterials?.[0]?.session_id) || targetSessionId,
+              sessionNumber: m.sessionNumber || m.session?.sessionNumber || (m.sessionMaterials?.[0]?.session?.sessionNumber) || null,
+              downloads: m.downloads_count || 0,
+              views: m.views_count || 0,
+              materialDetails: m.materialDetails || []
+            };
+          })
+        : [];
+
+      setSelectedClass((prev) => ({ ...prev, materials: mapped }));
+      setClassesList((prev) => prev.map((c) => (c.id === selectedClass.id ? { ...c, materials: mapped } : c)));
+      showToast(isEdit ? 'Materi berhasil diperbarui!' : 'Materi berhasil diunggah!', 'success');
+    } catch (err) {
+      console.error('Failed to save material for class:', err);
+      showToast('Gagal menyimpan materi: ' + (err.message || 'Terjadi kesalahan'), 'error');
+    }
+  };
+
+  // Delete Material Logic (Integrated with Backend)
+  const handleDeleteMaterialForClass = async (material) => {
+    try {
+      await deleteMaterialApi(material.id);
+      const updated = (selectedClass.materials || []).filter((m) => m.id !== material.id);
+      setSelectedClass((prev) => ({ ...prev, materials: updated }));
+      setClassesList((prev) => prev.map((c) => (c.id === selectedClass.id ? { ...c, materials: updated } : c)));
+      showToast(`Materi "${material.title}" berhasil dihapus.`, 'info');
+    } catch (err) {
+      console.error('Failed to delete material:', err);
+      showToast('Gagal menghapus materi: ' + (err.message || 'Terjadi kesalahan'), 'error');
+    }
   };
 
   const handleOpenStudentDetail = (student) => {
@@ -776,9 +1135,11 @@ export default function ClassesPage() {
               searchQuery={materiSearchQuery}
               onSearchChange={setMateriSearchQuery}
               showToast={showToast}
+              onSaveMaterial={handleSaveMaterialForClass}
+              onDeleteMaterial={handleDeleteMaterialForClass}
               onMaterialsUpdate={(classId, updatedMaterials) => {
                 setSelectedClass((prev) => ({ ...prev, materials: updatedMaterials }));
-                setClasses((prev) =>
+                setClassesList((prev) =>
                   prev.map((c) => (c.id === classId ? { ...c, materials: updatedMaterials } : c))
                 );
               }}
@@ -792,8 +1153,7 @@ export default function ClassesPage() {
               totalStudents={selectedClass.totalStudents}
               onAddAssignment={() => setIsAddTugasOpen(true)}
               onGradeAssignment={(tugas) => {
-                setActiveTab(3);
-                showToast(`Membuka penilaian tugas: ${tugas.title}. Silakan input nilai pada tabel siswa.`, 'info');
+                navigate(`/teacher/assignments/${tugas.id}`);
               }}
               showToast={showToast}
             />
@@ -846,12 +1206,12 @@ export default function ClassesPage() {
                               size="small"
                               sx={{
                                 fontWeight: 700,
-                                bgcolor: siswa.avgGrade >= 85 ? 'primary.light' : siswa.avgGrade >= 75 ? 'orange.light' : '#ffebee',
-                                color: siswa.avgGrade >= 85 ? 'primary.main' : siswa.avgGrade >= 75 ? 'orange.dark' : '#c62828'
+                                bgcolor: typeof siswa.avgGrade === 'number' && siswa.avgGrade >= 85 ? 'primary.light' : typeof siswa.avgGrade === 'number' && siswa.avgGrade >= 75 ? 'orange.light' : 'grey.100',
+                                color: typeof siswa.avgGrade === 'number' && siswa.avgGrade >= 85 ? 'primary.main' : typeof siswa.avgGrade === 'number' && siswa.avgGrade >= 75 ? 'orange.dark' : 'grey.600'
                               }}
                             />
                           </TableCell>
-                          <TableCell align="center" sx={{ fontWeight: 700 }}>
+                          <TableCell align="center" sx={{ fontWeight: 700, color: 'grey.600' }}>
                             {siswa.gradeExam}
                           </TableCell>
                           <TableCell align="center">
@@ -869,10 +1229,16 @@ export default function ClassesPage() {
                       ))
                     ) : (
                       <TableRow>
-                        <TableCell colSpan={7} align="center" sx={{ py: 6 }}>
-                          <Typography variant="body1" sx={{ color: 'grey.400' }}>
-                            {siswaSearchQuery ? `Tidak ada siswa bernama "${siswaSearchQuery}"` : 'Belum ada data siswa terdaftar di kelas ini.'}
-                          </Typography>
+                        <TableCell colSpan={7} sx={{ py: 6, border: 'none' }}>
+                          <EmptyState
+                            type="students"
+                            title={siswaSearchQuery ? 'Siswa Tidak Ditemukan' : 'Belum Ada Siswa Terdaftar'}
+                            description={
+                              siswaSearchQuery
+                                ? `Tidak ditemukan siswa yang sesuai dengan pencarian "${siswaSearchQuery}".`
+                                : 'Belum ada siswa yang terdaftar atau aktif pada kelas ini.'
+                            }
+                          />
                         </TableCell>
                       </TableRow>
                     )}
@@ -923,10 +1289,10 @@ export default function ClassesPage() {
               }}
             >
               {[
-                { title: 'Jumlah Siswa', val: `${selectedClass.totalStudents} Siswa`, illustration: <StudentIllustration color={{ main: theme.palette.primary.main, light: theme.palette.primary.light }} orangeColor={theme.palette.orange?.main || '#ff6b35'} /> },
-                { title: 'Tingkat Kehadiran', val: selectedClass.attendanceRate, illustration: <AttendanceIllustration color={{ main: theme.palette.primary.main, light: theme.palette.primary.light }} orangeColor={theme.palette.orange?.main || '#ff6b35'} /> },
-                { title: 'Materi Selesai', val: `${selectedClass.materiProgress.current} / ${selectedClass.materiProgress.total} Bab`, illustration: <BookIllustration color={{ main: theme.palette.primary.main, light: theme.palette.primary.light }} orangeColor={theme.palette.orange?.main || '#ff6b35'} /> },
-                { title: 'Tugas Aktif', val: `${selectedClass.assignmentsCount} Berjalan`, illustration: <TaskIllustration color={{ main: theme.palette.primary.main, light: theme.palette.primary.light }} orangeColor={theme.palette.orange?.main || '#ff6b35'} /> }
+                { title: 'Jumlah Siswa', val: `${selectedClass.totalStudents || 0} Siswa`, illustration: <StudentIllustration color={{ main: theme.palette.primary.main, light: theme.palette.primary.light }} orangeColor={theme.palette.orange?.main || '#ff6b35'} /> },
+                { title: 'Tingkat Kehadiran', val: selectedClass.attendanceRate || '0%', illustration: <AttendanceIllustration color={{ main: theme.palette.primary.main, light: theme.palette.primary.light }} orangeColor={theme.palette.orange?.main || '#ff6b35'} /> },
+                { title: 'Materi Selesai', val: `${selectedClass.materiProgress?.current || 0} / ${selectedClass.materiProgress?.total || 0} Sesi`, illustration: <BookIllustration color={{ main: theme.palette.primary.main, light: theme.palette.primary.light }} orangeColor={theme.palette.orange?.main || '#ff6b35'} /> },
+                { title: 'Tugas Aktif', val: `${selectedClass.assignmentsCount || 0} Berjalan`, illustration: <TaskIllustration color={{ main: theme.palette.primary.main, light: theme.palette.primary.light }} orangeColor={theme.palette.orange?.main || '#ff6b35'} /> }
               ].map((metric, i) => (
                 <Grid
                   item
@@ -1055,8 +1421,8 @@ export default function ClassesPage() {
               <Grid container spacing={2} sx={{ mb: 3 }}>
                 {[
                   { label: 'Kehadiran', val: selectedStudent.attendanceRate, color: 'success' },
-                  { label: 'Rerata Tugas', val: `${selectedStudent.avgGrade}/100`, color: selectedStudent.avgGrade >= 75 ? 'primary' : 'warning' },
-                  { label: 'Nilai Ujian', val: `${selectedStudent.gradeExam}/100`, color: selectedStudent.gradeExam >= 75 ? 'success' : 'warning' }
+                  { label: 'Rerata Tugas', val: typeof selectedStudent.avgGrade === 'number' ? `${selectedStudent.avgGrade}/100` : '-', color: typeof selectedStudent.avgGrade === 'number' && selectedStudent.avgGrade >= 75 ? 'primary' : 'warning' },
+                  { label: 'Nilai Ujian', val: typeof selectedStudent.gradeExam === 'number' ? `${selectedStudent.gradeExam}/100` : '-', color: typeof selectedStudent.gradeExam === 'number' && selectedStudent.gradeExam >= 75 ? 'success' : 'warning' }
                 ].map((s, i) => (
                   <Grid item xs={4} key={i}>
                     <Box sx={{ p: 2, bgcolor: `${s.color}.light`, borderRadius: '12px', border: `1px solid ${theme.palette.grey[100]}`, textAlign: 'center' }}>
@@ -1068,26 +1434,34 @@ export default function ClassesPage() {
               </Grid>
 
               <Typography variant="h4" sx={{ fontWeight: 700, mb: 1.5, color: 'grey.900' }}>Riwayat Pengumpulan Tugas Terbaru</Typography>
-              <Stack spacing={1.5}>
-                <Card sx={{ p: 1.75, border: `1px solid ${theme.palette.grey[200]}`, boxShadow: 'none', borderRadius: '12px' }}>
-                  <Stack direction="row" justifyContent="space-between" alignItems="center">
-                    <Box>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'grey.900' }}>Tugas 1: Laporan Praktikum Pengukuran Suhu</Typography>
-                      <Typography variant="caption" sx={{ color: 'grey.400' }}>Diserahkan tepat waktu</Typography>
-                    </Box>
-                    <Chip label="Nilai: 90" color="success" size="small" sx={{ fontWeight: 700 }} />
-                  </Stack>
-                </Card>
-                <Card sx={{ p: 1.75, border: `1px solid ${theme.palette.grey[200]}`, boxShadow: 'none', borderRadius: '12px' }}>
-                  <Stack direction="row" justifyContent="space-between" alignItems="center">
-                    <Box>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'grey.900' }}>Tugas 2: Kunci Determinasi Makhluk Hidup</Typography>
-                      <Typography variant="caption" sx={{ color: 'grey.400' }}>Diserahkan • Menunggu dinilai</Typography>
-                    </Box>
-                    <Chip label="Perlu Dinilai" sx={{ bgcolor: 'orange.light', color: 'orange.dark', fontWeight: 700 }} size="small" />
-                  </Stack>
-                </Card>
-              </Stack>
+              {selectedStudent.submissions && selectedStudent.submissions.length > 0 ? (
+                <Stack spacing={1.5}>
+                  {selectedStudent.submissions.map((sub, idx) => (
+                    <Card key={idx} sx={{ p: 1.75, border: `1px solid ${theme.palette.grey[200]}`, boxShadow: 'none', borderRadius: '12px' }}>
+                      <Stack direction="row" justifyContent="space-between" alignItems="center">
+                        <Box>
+                          <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'grey.900' }}>{sub.title}</Typography>
+                          <Typography variant="caption" sx={{ color: 'grey.500' }}>{sub.statusText || 'Diserahkan'}</Typography>
+                        </Box>
+                        <Chip
+                          label={sub.grade !== undefined ? `Nilai: ${sub.grade}` : 'Perlu Dinilai'}
+                          color={sub.grade !== undefined ? 'success' : 'warning'}
+                          size="small"
+                          sx={{ fontWeight: 700 }}
+                        />
+                      </Stack>
+                    </Card>
+                  ))}
+                </Stack>
+              ) : (
+                <Box sx={{ py: 2 }}>
+                  <EmptyState
+                    type="assignments"
+                    title="Belum Ada Riwayat Tugas"
+                    description="Siswa ini belum mengumpulkan penugasan atau belum ada tugas yang dinilai pada kelas ini."
+                  />
+                </Box>
+              )}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2.5 }}>
               <Button onClick={() => setIsStudentDetailOpen(false)} variant="contained" color="primary">
@@ -1113,40 +1487,50 @@ export default function ClassesPage() {
               <Typography variant="body2" sx={{ color: 'grey.500', mt: 0.5 }}>{activeSessionSummary.title}</Typography>
             </DialogTitle>
             <DialogContent>
-              <Stack spacing={2} sx={{ pt: 2 }}>
-                {[
-                  { label: 'Hadir', count: activeSessionSummary.summary.Hadir, color: 'success.main', bg: 'success.light' },
-                  { label: 'Izin', count: activeSessionSummary.summary.Izin, color: 'primary.main', bg: 'primary.light' },
-                  { label: 'Sakit', count: activeSessionSummary.summary.Sakit, color: 'warning.main', bg: 'warning.light' },
-                  { label: 'Alpa (Tanpa Keterangan)', count: activeSessionSummary.summary.Alpa, color: 'error.main', bg: 'error.light' }
-                ].map((s, idx) => {
-                  const total = activeSessionSummary.summary.Hadir + activeSessionSummary.summary.Izin + activeSessionSummary.summary.Sakit + activeSessionSummary.summary.Alpa;
-                  const percent = total > 0 ? Math.round((s.count / total) * 100) : 0;
-                  return (
-                    <Box key={idx}>
-                      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.5 }}>
-                        <Stack direction="row" spacing={1} alignItems="center">
-                          <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: s.color }} />
-                          <Typography variant="body2" sx={{ fontWeight: 600, color: 'grey.700' }}>{s.label}</Typography>
+              {activeSessionSummary.summary ? (
+                <Stack spacing={2} sx={{ pt: 2 }}>
+                  {[
+                    { label: 'Hadir', count: activeSessionSummary.summary.Hadir || 0, color: 'success.main', bg: 'success.light' },
+                    { label: 'Izin', count: activeSessionSummary.summary.Izin || 0, color: 'primary.main', bg: 'primary.light' },
+                    { label: 'Sakit', count: activeSessionSummary.summary.Sakit || 0, color: 'warning.main', bg: 'warning.light' },
+                    { label: 'Alpa (Tanpa Keterangan)', count: activeSessionSummary.summary.Alpa || 0, color: 'error.main', bg: 'error.light' }
+                  ].map((s, idx) => {
+                    const total = (activeSessionSummary.summary.Hadir || 0) + (activeSessionSummary.summary.Izin || 0) + (activeSessionSummary.summary.Sakit || 0) + (activeSessionSummary.summary.Alpa || 0);
+                    const percent = total > 0 ? Math.round((s.count / total) * 100) : 0;
+                    return (
+                      <Box key={idx}>
+                        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.5 }}>
+                          <Stack direction="row" spacing={1} alignItems="center">
+                            <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: s.color }} />
+                            <Typography variant="body2" sx={{ fontWeight: 600, color: 'grey.700' }}>{s.label}</Typography>
+                          </Stack>
+                          <Typography variant="body2" sx={{ fontWeight: 700, color: 'grey.900' }}>{s.count} Siswa ({percent}%)</Typography>
                         </Stack>
-                        <Typography variant="body2" sx={{ fontWeight: 700, color: 'grey.900' }}>{s.count} Siswa ({percent}%)</Typography>
-                      </Stack>
-                      <LinearProgress
-                        variant="determinate"
-                        value={percent}
-                        sx={{
-                          height: '6px',
-                          borderRadius: '3px',
-                          bgcolor: 'grey.100',
-                          '& .MuiLinearProgress-bar': {
-                            bgcolor: s.color
-                          }
-                        }}
-                      />
-                    </Box>
-                  );
-                })}
-              </Stack>
+                        <LinearProgress
+                          variant="determinate"
+                          value={percent}
+                          sx={{
+                            height: '6px',
+                            borderRadius: '3px',
+                            bgcolor: 'grey.100',
+                            '& .MuiLinearProgress-bar': {
+                              bgcolor: s.color
+                            }
+                          }}
+                        />
+                      </Box>
+                    );
+                  })}
+                </Stack>
+              ) : (
+                <Box sx={{ py: 2 }}>
+                  <EmptyState
+                    type="sessions"
+                    title="Belum Ada Rekap Presensi"
+                    description="Belum ada data absensi yang dicatat untuk pertemuan ini."
+                  />
+                </Box>
+              )}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2.5 }}>
               <Button onClick={() => setIsRangkumanOpen(false)} variant="contained" color="primary">

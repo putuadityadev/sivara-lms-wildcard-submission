@@ -1,5 +1,6 @@
 // ==============================|| MATERIAL PREVIEW MODAL ||============================== //
 
+import { useState } from 'react';
 import PropTypes from 'prop-types';
 
 // material-ui
@@ -26,6 +27,7 @@ import Modal from 'ui-component/extended/Modal';
 import { FormActions } from 'ui-component/extended/Form';
 import useConfig from 'hooks/useConfig';
 import { getMaterialTypeConfig } from './MaterialSessionCard';
+import { downloadMaterialFile } from 'api/materials';
 
 export default function MaterialPreviewModal({
   open,
@@ -38,10 +40,36 @@ export default function MaterialPreviewModal({
   const {
     state: { borderRadius }
   } = useConfig();
+  const [downloading, setDownloading] = useState(false);
 
   if (!material) return null;
 
+  const rawType = (material.type || material.rawType || '').toLowerCase();
+  const isVideo = rawType === 'youtube' || rawType === 'video' || Boolean(material.youtubeUrl);
+  const isLink = rawType === 'external_link' || rawType === 'link';
+  const targetUrl = material.youtubeUrl || material.externalUrl || material.fileUrl || material.url || '';
+
+  const getYoutubeVideoId = (url) => {
+    if (!url) return null;
+    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
+    const match = url.match(regExp);
+    return match && match[2].length === 11 ? match[2] : null;
+  };
+
+  const ytId = isVideo ? getYoutubeVideoId(targetUrl) : null;
   const typeConfig = getMaterialTypeConfig(material.type, theme);
+
+  const handleDownload = async () => {
+    try {
+      setDownloading(true);
+      await downloadMaterialFile(material);
+    } catch (err) {
+      console.error('Download error:', err);
+      alert('Gagal mengunduh berkas: ' + (err.message || 'File tidak tersedia'));
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   return (
     <Modal
@@ -64,43 +92,58 @@ export default function MaterialPreviewModal({
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              p: 3,
+              p: isVideo && ytId ? 0 : 3,
               color: '#ffffff',
               textAlign: 'center',
               position: 'relative',
               overflow: 'hidden'
             }}
           >
-            {material.type === 'video' ? (
-              <Box>
-                <Box
-                  sx={{
-                    width: 64,
-                    height: 64,
-                    borderRadius: '50%',
-                    bgcolor: 'primary.main',
-                    color: '#ffffff',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    mx: 'auto',
-                    mb: 2,
-                    cursor: 'pointer',
-                    boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
-                    '&:hover': { transform: 'scale(1.08)' },
-                    transition: 'all 0.2s ease'
-                  }}
-                >
-                  <IconMovie size="32px" />
+            {isVideo ? (
+              ytId ? (
+                <Box sx={{ width: '100%', height: '320px', overflow: 'hidden', borderRadius: '8px' }}>
+                  <iframe
+                    src={`https://www.youtube-nocookie.com/embed/${ytId}`}
+                    title={material.title}
+                    width="100%"
+                    height="100%"
+                    style={{ border: 0 }}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
                 </Box>
-                <Typography variant="h4" sx={{ color: '#ffffff', fontWeight: 600, mb: 0.5 }}>
-                  Video Pembelajaran Interaktif
-                </Typography>
-                <Typography variant="caption" sx={{ color: 'grey.400' }}>
-                  {material.url && material.url.startsWith('http') ? material.url : 'Video ajar terintegrasi Sivara Player'}
-                </Typography>
-              </Box>
-            ) : material.type === 'link' ? (
+              ) : (
+                <Box>
+                  <Box
+                    sx={{
+                      width: 64,
+                      height: 64,
+                      borderRadius: '50%',
+                      bgcolor: 'primary.main',
+                      color: '#ffffff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      mx: 'auto',
+                      mb: 2,
+                      cursor: 'pointer',
+                      boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
+                      '&:hover': { transform: 'scale(1.08)' },
+                      transition: 'all 0.2s ease'
+                    }}
+                    onClick={() => targetUrl && window.open(targetUrl, '_blank', 'noopener,noreferrer')}
+                  >
+                    <IconMovie size="32px" />
+                  </Box>
+                  <Typography variant="h4" sx={{ color: '#ffffff', fontWeight: 600, mb: 0.5 }}>
+                    Video Pembelajaran YouTube
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: 'grey.400' }}>
+                    {targetUrl || 'Video ajar terintegrasi Sivara'}
+                  </Typography>
+                </Box>
+              )
+            ) : isLink ? (
               <Box>
                 <Box
                   sx={{
@@ -122,7 +165,7 @@ export default function MaterialPreviewModal({
                   Tautan Sumber Belajar Eksternal
                 </Typography>
                 <Typography variant="caption" sx={{ color: 'grey.400', display: 'block', mb: 2 }}>
-                  {material.url}
+                  {targetUrl}
                 </Typography>
                 <Button
                   variant="contained"
@@ -130,7 +173,7 @@ export default function MaterialPreviewModal({
                   size="small"
                   endIcon={<IconExternalLink size="16px" />}
                   component="a"
-                  href={material.url}
+                  href={targetUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -144,7 +187,7 @@ export default function MaterialPreviewModal({
                     width: 64,
                     height: 64,
                     borderRadius: '50%',
-                    bgcolor: typeConfig.color,
+                    bgcolor: typeConfig.color || '#d32f2f',
                     color: '#ffffff',
                     display: 'flex',
                     alignItems: 'center',
@@ -153,13 +196,17 @@ export default function MaterialPreviewModal({
                     mb: 2
                   }}
                 >
-                  {material.type === 'slide' ? <IconPresentation size="32px" /> : <IconFileText size="32px" />}
+                  {rawType.includes('ppt') || rawType.includes('slide') ? (
+                    <IconPresentation size="32px" />
+                  ) : (
+                    <IconFileText size="32px" />
+                  )}
                 </Box>
                 <Typography variant="h4" sx={{ color: '#ffffff', fontWeight: 600, mb: 0.5 }}>
-                  Pratinjau Berkas {typeConfig.label}
+                  Berkas Modul Pembelajaran ({material.size || 'Tersedia'})
                 </Typography>
                 <Typography variant="caption" sx={{ color: 'grey.400' }}>
-                  Halaman 1 dari 12 • Siap dibaca langsung oleh siswa di portal belajar
+                  Tersimpan dengan aman • Siap diunduh dan dipelajari siswa
                 </Typography>
               </Box>
             )}
@@ -188,7 +235,7 @@ export default function MaterialPreviewModal({
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ pt: 1, color: 'text.secondary', fontSize: '0.84rem' }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <IconCalendarEvent size="16px" color={theme.palette.grey[500]} />
-              <span>Diunggah: <strong>{material.uploadedAt}</strong></span>
+              <span>Diunggah: <strong>{material.uploadedAt || material.date || 'Tersedia'}</strong></span>
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <IconBook2 size="16px" color={theme.palette.grey[500]} />
@@ -196,7 +243,7 @@ export default function MaterialPreviewModal({
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <IconEye size="16px" color={theme.palette.grey[500]} />
-              <span>Akses Siswa: <strong>{material.viewsCount || 0} kali dilihat</strong></span>
+              <span>Akses Siswa: <strong>{material.viewsCount || material.views || 0} kali dilihat</strong></span>
             </Box>
           </Stack>
         </Stack>
@@ -207,17 +254,36 @@ export default function MaterialPreviewModal({
             Tutup
           </Button>
 
-          {material.type !== 'link' && (
+          {isVideo ? (
             <Button
               variant="contained"
               color="primary"
-              startIcon={<IconDownload size="16px" />}
-              onClick={() => {
-                alert(`Mengunduh berkas: ${material.title}`);
-              }}
+              startIcon={<IconMovie size="16px" />}
+              onClick={() => targetUrl && window.open(targetUrl, '_blank', 'noopener,noreferrer')}
               sx={{ fontWeight: 600, px: 2.5 }}
             >
-              Unduh Berkas ({material.size})
+              Tonton di YouTube
+            </Button>
+          ) : isLink ? (
+            <Button
+              variant="contained"
+              color="primary"
+              startIcon={<IconExternalLink size="16px" />}
+              onClick={() => targetUrl && window.open(targetUrl, '_blank', 'noopener,noreferrer')}
+              sx={{ fontWeight: 600, px: 2.5 }}
+            >
+              Kunjungi Tautan
+            </Button>
+          ) : (
+            <Button
+              variant="contained"
+              color="primary"
+              disabled={downloading}
+              startIcon={<IconDownload size="16px" />}
+              onClick={handleDownload}
+              sx={{ fontWeight: 600, px: 2.5 }}
+            >
+              {downloading ? 'Mengunduh...' : `Unduh Berkas (${material.size || 'File'})`}
             </Button>
           )}
         </FormActions>

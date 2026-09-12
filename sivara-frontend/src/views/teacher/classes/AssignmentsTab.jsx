@@ -35,10 +35,11 @@ import {
 
 import AnimateButton from 'ui-component/extended/AnimateButton';
 import useConfig from 'hooks/useConfig';
+import EmptyState from 'ui-component/cards/EmptyState';
 
 export default function AssignmentsTab({
   assignments = [],
-  totalStudents = 30,
+  totalStudents = 0,
   onAddAssignment,
   onGradeAssignment,
   showToast
@@ -57,9 +58,13 @@ export default function AssignmentsTab({
     let needGrading = 0;
     let graded = 0;
     assignments.forEach((a) => {
-      if (a.status === 'Graded') {
+      const submitted = a.submittedCount || 0;
+      const gradedCount = a.gradedCount || 0;
+      const isGradedAll = (submitted > 0 && gradedCount >= submitted) || a.status === 'Graded';
+      const needsGrading = submitted > 0 && gradedCount < submitted;
+      if (isGradedAll) {
         graded += 1;
-      } else {
+      } else if (needsGrading) {
         needGrading += 1;
       }
     });
@@ -70,11 +75,16 @@ export default function AssignmentsTab({
   const filteredAssignments = useMemo(() => {
     return assignments.filter((item) => {
       const matchSearch = item.title.toLowerCase().includes(searchQuery.toLowerCase());
+      const submitted = item.submittedCount || 0;
+      const gradedCount = item.gradedCount || 0;
+      const isGradedAll = (submitted > 0 && gradedCount >= submitted) || item.status === 'Graded';
+      const needsGrading = submitted > 0 && gradedCount < submitted;
+
       let matchStatus = true;
       if (statusFilter === 'need_grading') {
-        matchStatus = item.status !== 'Graded';
+        matchStatus = needsGrading;
       } else if (statusFilter === 'graded') {
-        matchStatus = item.status === 'Graded';
+        matchStatus = isGradedAll;
       }
       return matchSearch && matchStatus;
     });
@@ -175,10 +185,12 @@ export default function AssignmentsTab({
           <TableBody>
             {filteredAssignments.length > 0 ? (
               filteredAssignments.map((tugas) => {
-                const total = tugas.totalCount || totalStudents;
+                const total = tugas.totalCount || totalStudents || 32;
                 const submitted = tugas.submittedCount || 0;
-                const percent = Math.round((submitted / total) * 100);
-                const isGraded = tugas.status === 'Graded';
+                const graded = tugas.gradedCount || 0;
+                const percent = total > 0 ? Math.min(100, Math.round((submitted / total) * 100)) : 0;
+                const isGraded = (submitted > 0 && graded >= submitted) || tugas.status === 'Graded';
+                const needsGrading = submitted > 0 && graded < submitted;
 
                 return (
                   <TableRow
@@ -194,8 +206,8 @@ export default function AssignmentsTab({
                       <Stack direction="row" spacing={2} alignItems="center">
                         <Avatar
                           sx={{
-                            bgcolor: isGraded ? 'success.light' : '#fff3e0',
-                            color: isGraded ? 'success.dark' : '#e65100',
+                            bgcolor: isGraded ? 'success.light' : needsGrading ? '#fff3e0' : 'grey.100',
+                            color: isGraded ? 'success.dark' : needsGrading ? '#e65100' : 'grey.600',
                             width: 42,
                             height: 42,
                             borderRadius: '10px'
@@ -272,13 +284,24 @@ export default function AssignmentsTab({
                             fontSize: '0.75rem'
                           }}
                         />
-                      ) : (
+                      ) : needsGrading ? (
                         <Chip
-                          label="Perlu Dinilai"
+                          label={`Perlu Dinilai (${graded}/${submitted})`}
                           size="small"
                           sx={{
                             bgcolor: '#fff3e0',
                             color: '#e65100',
+                            fontWeight: 600,
+                            fontSize: '0.75rem'
+                          }}
+                        />
+                      ) : (
+                        <Chip
+                          label="Belum Ada Pengumpulan"
+                          size="small"
+                          sx={{
+                            bgcolor: 'grey.100',
+                            color: 'grey.600',
                             fontWeight: 600,
                             fontSize: '0.75rem'
                           }}
@@ -289,7 +312,7 @@ export default function AssignmentsTab({
                     {/* Action Button */}
                     <TableCell align="center" sx={{ py: 2.25 }}>
                       <Button
-                        variant={isGraded ? 'outlined' : 'contained'}
+                        variant={needsGrading ? 'contained' : 'outlined'}
                         color="primary"
                         size="small"
                         onClick={() => {
@@ -300,7 +323,7 @@ export default function AssignmentsTab({
                           }
                         }}
                       >
-                        {isGraded ? 'Lihat Nilai' : 'Nilai Tugas'}
+                        {isGraded ? 'Lihat Nilai' : needsGrading ? 'Buka & Nilai' : 'Detail Tugas'}
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -308,26 +331,19 @@ export default function AssignmentsTab({
               })
             ) : (
               <TableRow>
-                <TableCell colSpan={4} sx={{ py: 6, textAlign: 'center' }}>
-                  <Box sx={{ maxWidth: 360, mx: 'auto' }}>
-                    <Typography variant="h4" sx={{ fontWeight: 600, color: 'grey.700', mb: 1 }}>
-                      Belum Ada Tugas
-                    </Typography>
-                    <Typography variant="body2" sx={{ color: 'grey.500', mb: 2 }}>
-                      {searchQuery || statusFilter !== 'all'
-                        ? 'Tidak ada penugasan yang sesuai dengan pencarian atau filter yang dipilih.'
-                        : 'Belum ada tugas yang diterbitkan untuk kelas ini.'}
-                    </Typography>
-                    <Button
-                      variant="outlined"
-                      color="primary"
-                      size="small"
-                      startIcon={<IconPlus size="16px" />}
-                      onClick={onAddAssignment}
-                    >
-                      Terbitkan Tugas Baru
-                    </Button>
-                  </Box>
+                <TableCell colSpan={4} sx={{ py: 4, textAlign: 'center' }}>
+                  <EmptyState
+                    type="assignments"
+                    title={searchQuery || statusFilter !== 'all' ? 'Tugas Tidak Ditemukan' : 'Belum Ada Tugas Kelas'}
+                    description={
+                      searchQuery || statusFilter !== 'all'
+                        ? 'Tidak ada penugasan yang sesuai dengan filter atau kata kunci pencarian.'
+                        : 'Belum ada tugas atau latihan yang diterbitkan untuk kelas ini. Terbitkan tugas sekarang untuk memulai penilaian siswa.'
+                    }
+                    actionLabel="Terbitkan Tugas Baru"
+                    actionIcon={<IconPlus size={18} />}
+                    onAction={onAddAssignment}
+                  />
                 </TableCell>
               </TableRow>
             )}

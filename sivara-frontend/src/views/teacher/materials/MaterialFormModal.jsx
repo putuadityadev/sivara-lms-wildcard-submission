@@ -39,7 +39,7 @@ export default function MaterialFormModal({
   // Form State
   const [sessionId, setSessionId] = useState('');
   const [title, setTitle] = useState('');
-  const [materialType, setMaterialType] = useState('pdf'); // 'pdf', 'slide', 'video', 'link'
+  const [materialType, setMaterialType] = useState('pdf'); // 'pdf' (File Modul), 'youtube' (Video YouTube), 'external_link' (Tautan Web)
   const [description, setDescription] = useState('');
   const [externalUrl, setExternalUrl] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
@@ -54,9 +54,22 @@ export default function MaterialFormModal({
       if (materialToEdit) {
         setSessionId(targetSession?.id || allSessions[0]?.id || '');
         setTitle(materialToEdit.title || '');
-        setMaterialType(materialToEdit.type || 'pdf');
+        const rawType = (materialToEdit.type || '').toLowerCase();
+        const isYt = rawType === 'youtube' || rawType === 'video' || (materialToEdit.url && (materialToEdit.url.includes('youtube.com') || materialToEdit.url.includes('youtu.be')));
+        const isLink = rawType === 'external_link' || rawType === 'link';
+        
+        if (isYt) {
+          setMaterialType('youtube');
+          setExternalUrl(materialToEdit.youtubeUrl || materialToEdit.url || '');
+        } else if (isLink) {
+          setMaterialType('external_link');
+          setExternalUrl(materialToEdit.url || materialToEdit.externalUrl || '');
+        } else {
+          setMaterialType('pdf');
+          setExternalUrl('');
+        }
+        
         setDescription(materialToEdit.description || '');
-        setExternalUrl(materialToEdit.url && materialToEdit.url.startsWith('http') ? materialToEdit.url : '');
         setSelectedFile(materialToEdit.file ? { name: materialToEdit.title, size: materialToEdit.size } : (materialToEdit.size ? { name: materialToEdit.title, size: materialToEdit.size } : null));
       } else {
         setSessionId(targetSession?.id || (allSessions.length > 0 ? allSessions[0].id : ''));
@@ -71,11 +84,12 @@ export default function MaterialFormModal({
     }
   }, [open, materialToEdit, targetSession, allSessions]);
 
-  // Handle mock file selection
+  // Handle file selection
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
     if (file) {
       setSelectedFile({
+        rawFile: file,
         name: file.name,
         size: `${(file.size / (1024 * 1024)).toFixed(1)} MB`
       });
@@ -86,29 +100,27 @@ export default function MaterialFormModal({
     }
   };
 
-  const handleSimulateDefaultFile = () => {
-    const ext = materialType === 'pdf' ? '.pdf' : materialType === 'slide' ? '.pptx' : '.mp4';
-    const sampleName = `Materi_Bab_${title || 'Pembelajaran'}${ext}`;
-    setSelectedFile({
-      name: sampleName,
-      size: '2.5 MB'
-    });
-    setErrors((prev) => ({ ...prev, file: null }));
-  };
-
   // Validation & Submit
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
 
     const newErrors = {};
     if (!sessionId) newErrors.sessionId = 'Pilih sesi pertemuan';
     if (!title.trim()) newErrors.title = 'Judul materi wajib diisi';
 
-    if (materialType === 'link') {
-      if (!externalUrl.trim()) newErrors.externalUrl = 'Tautan URL web/video wajib diisi';
+    if (materialType === 'youtube') {
+      if (!externalUrl.trim()) {
+        newErrors.externalUrl = 'Tautan video YouTube wajib diisi';
+      } else if (!externalUrl.includes('youtube.com') && !externalUrl.includes('youtu.be')) {
+        newErrors.externalUrl = 'Format tautan harus berupa URL YouTube (misal: https://www.youtube.com/watch?v=...)';
+      }
+    } else if (materialType === 'external_link') {
+      if (!externalUrl.trim()) {
+        newErrors.externalUrl = 'Tautan web eksternal wajib diisi';
+      }
     } else {
       if (!selectedFile && !materialToEdit) {
-        newErrors.file = 'Silakan unggah atau pilih berkas materi';
+        newErrors.file = 'Silakan pilih berkas modul / dokumen untuk diunggah';
       }
     }
 
@@ -119,47 +131,57 @@ export default function MaterialFormModal({
 
     setIsSubmitting(true);
 
-    setTimeout(() => {
+    try {
+      const isFile = materialType === 'pdf';
+      const isYt = materialType === 'youtube';
       const savedData = {
-        id: materialToEdit ? materialToEdit.id : `mat-${Date.now()}`,
+        id: materialToEdit ? materialToEdit.id : undefined,
         title: title.trim(),
         type: materialType,
-        size: materialType === 'link' ? 'Tautan Web' : (selectedFile?.size || '2.0 MB'),
-        uploadedAt: materialToEdit ? materialToEdit.uploadedAt : 'Hari ini, Baru saja',
+        size: isFile ? (selectedFile?.size || 'Dokumen') : (isYt ? 'Video YouTube' : 'Tautan Eksternal'),
+        uploadedAt: 'Hari ini',
         description: description.trim(),
-        url: materialType === 'link' ? externalUrl : '#',
-        viewsCount: materialToEdit ? materialToEdit.viewsCount : 0,
-        downloadsCount: materialToEdit ? materialToEdit.downloadsCount : 0
+        url: isFile ? (selectedFile?.name || '#') : externalUrl.trim(),
+        rawFile: isFile ? (selectedFile?.rawFile || null) : null,
+        externalUrl: externalUrl.trim(),
+        youtubeUrl: isYt ? externalUrl.trim() : null
       };
 
-      onSave(savedData, sessionId, Boolean(materialToEdit));
-      setIsSubmitting(false);
+      await onSave(savedData, sessionId, Boolean(materialToEdit));
       onClose();
-    }, 400);
+    } catch (err) {
+      console.error('Error submitting material:', err);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const sessionOptions = allSessions.map((s) => ({
-    value: s.id,
-    label: `Pertemuan ${s.sessionNumber}: ${s.title} (${s.date})`
-  }));
+  const sessionOptions = allSessions.map((s, idx) => {
+    const sNum = s.sessionNumber ?? s.number ?? s.session_number ?? (idx + 1);
+    const rawTitle = s.title || s.topic || `Sesi ${sNum}`;
+    const cleanTitle = rawTitle.startsWith(`Pertemuan ${sNum}`)
+      ? rawTitle
+      : `Pertemuan ${sNum}: ${rawTitle}`;
+    const dateSuffix = s.date ? ` (${s.date})` : '';
+    return {
+      value: s.id,
+      label: `${cleanTitle}${dateSuffix}`
+    };
+  });
 
-  const acceptMap = {
-    pdf: '.pdf,.doc,.docx',
-    slide: '.ppt,.pptx',
-    video: 'video/*,.mp4'
-  };
+  const acceptDocTypes = '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt';
 
   return (
     <Modal
       open={open}
       onClose={isSubmitting ? undefined : onClose}
       title={materialToEdit ? 'Ubah Materi Pembelajaran' : 'Buat & Unggah Materi Baru'}
-      subtitle={`${currentClassName || 'Kelas'} • Pengelolaan modul, slide, video ajar, dan sumber belajar.`}
+      subtitle={`${currentClassName || 'Kelas'} • Standardisasi modul dokumen, video YouTube, dan tautan eksternal.`}
       maxWidth="md"
       sx={{ borderRadius: `${borderRadius}px` }}
     >
       <Box sx={{ pt: 1, pb: 1 }}>
-        {/* Material Format Type Selector Tabs */}
+        {/* Material Format Type Selector Tabs (3 Standardized Formats) */}
         <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 2.5 }}>
           <Tabs
             value={materialType}
@@ -180,10 +202,9 @@ export default function MaterialFormModal({
               }
             }}
           >
-            <Tab icon={<IconFileText size="17px" />} iconPosition="start" label="Dokumen PDF / Modul" value="pdf" />
-            <Tab icon={<IconPresentation size="17px" />} iconPosition="start" label="Slide Presentasi (PPT)" value="slide" />
-            <Tab icon={<IconMovie size="17px" />} iconPosition="start" label="Video Pembelajaran" value="video" />
-            <Tab icon={<IconLink size="17px" />} iconPosition="start" label="Tautan / Web Link" value="link" />
+            <Tab icon={<IconFileText size="18px" />} iconPosition="start" label="File Modul / Dokumen" value="pdf" />
+            <Tab icon={<IconMovie size="18px" />} iconPosition="start" label="Video Pembelajaran (YouTube)" value="youtube" />
+            <Tab icon={<IconLink size="18px" />} iconPosition="start" label="Tautan Eksternal (Web)" value="external_link" />
           </Tabs>
         </Box>
 
@@ -221,10 +242,10 @@ export default function MaterialFormModal({
           </FormRow>
 
           {/* Row 2: File Upload Dropzone or URL Link */}
-          {materialType === 'link' ? (
+          {materialType === 'youtube' ? (
             <FormField
-              label="Tautan / URL Materi (Web atau Video)"
-              placeholder="https://youtube.com/watch?v=... atau tautan sumber belajar eksternal"
+              label="Tautan Video YouTube Pembelajaran"
+              placeholder="https://www.youtube.com/watch?v=... atau https://youtu.be/..."
               required
               fullWidth
               value={externalUrl}
@@ -233,18 +254,31 @@ export default function MaterialFormModal({
                 setErrors((prev) => ({ ...prev, externalUrl: null }));
               }}
               error={Boolean(errors.externalUrl)}
-              helperText={errors.externalUrl}
+              helperText={errors.externalUrl || 'Tempelkan URL video YouTube yang dapat ditonton oleh siswa.'}
+            />
+          ) : materialType === 'external_link' ? (
+            <FormField
+              label="Tautan Sumber Belajar Eksternal"
+              placeholder="https://guru.kemdikbud.go.id/... atau tautan artikel web pembelajaran"
+              required
+              fullWidth
+              value={externalUrl}
+              onChange={(e) => {
+                setExternalUrl(e.target.value);
+                setErrors((prev) => ({ ...prev, externalUrl: null }));
+              }}
+              error={Boolean(errors.externalUrl)}
+              helperText={errors.externalUrl || 'Tautan web eksternal yang dapat diakses oleh siswa.'}
             />
           ) : (
             <FormFileUpload
-              label={`Unggah Berkas Materi (${materialType.toUpperCase()})`}
+              label="Unggah Berkas Modul / Dokumen (PDF, Word, PPT, Excel)"
               file={selectedFile}
               onFileChange={handleFileChange}
               onRemove={() => setSelectedFile(null)}
-              onSimulateSample={handleSimulateDefaultFile}
-              accept={acceptMap[materialType] || '.pdf,.ppt,.pptx,.mp4'}
-              title="Klik untuk memilih berkas dari perangkat"
-              maxSizeText={`Maksimal ukuran 50 MB (${materialType.toUpperCase()})`}
+              accept={acceptDocTypes}
+              title="Klik atau seret berkas modul untuk diunggah"
+              maxSizeText="Maksimal ukuran berkas 50 MB (.pdf, .doc, .docx, .ppt, .pptx, .xls, .xlsx)"
               error={errors.file}
               id="material-file-input"
             />

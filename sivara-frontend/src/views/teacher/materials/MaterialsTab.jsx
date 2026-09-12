@@ -41,11 +41,13 @@ import {
 
 import AnimateButton from 'ui-component/extended/AnimateButton';
 import useConfig from 'hooks/useConfig';
+import EmptyState from 'ui-component/cards/EmptyState';
 
 // sub-modals
 import MaterialFormModal from './MaterialFormModal';
 import MaterialPreviewModal from './MaterialPreviewModal';
 import DeleteMaterialDialog from './DeleteMaterialDialog';
+import { downloadMaterialFile } from 'api/materials';
 
 // Helper to determine icon and styling based on material type
 export const getMaterialTypeConfig = (type = '', theme) => {
@@ -436,12 +438,27 @@ export default function MaterialsTab({
                           </Button>
                         </Tooltip>
 
-                        <Tooltip title="Unduh Berkas">
+                        <Tooltip title={mat.type === 'YOUTUBE' || mat.type === 'video' ? 'Tonton di YouTube' : mat.type === 'EXTERNAL_LINK' || mat.type === 'link' ? 'Buka Tautan Web' : 'Unduh Berkas'}>
                           <IconButton
                             size="small"
                             color="inherit"
-                            onClick={() => {
-                              if (showToast) showToast(`Mengunduh berkas: ${mat.title}...`, 'success');
+                            onClick={async () => {
+                              try {
+                                if (mat.type === 'YOUTUBE' || mat.type === 'video' || mat.youtubeUrl) {
+                                  window.open(mat.youtubeUrl || mat.fileUrl || mat.url, '_blank', 'noopener,noreferrer');
+                                  return;
+                                }
+                                if (mat.type === 'EXTERNAL_LINK' || mat.type === 'link' || (mat.externalUrl && !mat.fileUrl)) {
+                                  window.open(mat.externalUrl || mat.fileUrl || mat.url, '_blank', 'noopener,noreferrer');
+                                  return;
+                                }
+                                if (showToast) showToast(`Mengunduh berkas: ${mat.title}...`, 'info');
+                                await downloadMaterialFile(mat);
+                                if (showToast) showToast(`Berkas "${mat.title}" berhasil diunduh!`, 'success');
+                              } catch (err) {
+                                console.error('Gagal mengunduh berkas:', err);
+                                if (showToast) showToast('Gagal mengunduh berkas: ' + (err.message || 'File tidak tersedia'), 'error');
+                              }
                             }}
                             sx={{
                               color: 'grey.600',
@@ -451,7 +468,13 @@ export default function MaterialsTab({
                               '&:hover': { color: 'primary.main', bgcolor: 'primary.light', borderColor: 'primary.main' }
                             }}
                           >
-                            <IconDownload size="16px" />
+                            {mat.type === 'YOUTUBE' || mat.type === 'video' ? (
+                              <IconMovie size="16px" />
+                            ) : mat.type === 'EXTERNAL_LINK' || mat.type === 'link' ? (
+                              <IconLink size="16px" />
+                            ) : (
+                              <IconDownload size="16px" />
+                            )}
                           </IconButton>
                         </Tooltip>
 
@@ -495,27 +518,19 @@ export default function MaterialsTab({
               })
             ) : (
               <TableRow>
-                <TableCell colSpan={4} sx={{ py: 6, textAlign: 'center' }}>
-                  <Box sx={{ maxWidth: 380, mx: 'auto' }}>
-                    <Typography variant="h4" sx={{ fontWeight: 600, color: 'grey.700', mb: 1 }}>
-                      Belum Ada Materi Ditemukan
-                    </Typography>
-                    <Typography variant="body2" sx={{ color: 'grey.500', mb: 2 }}>
-                      {searchQuery || selectedSessionFilter !== 'all'
+                <TableCell colSpan={4} sx={{ py: 4, textAlign: 'center' }}>
+                  <EmptyState
+                    type="materials"
+                    title={searchQuery || selectedSessionFilter !== 'all' ? 'Materi Tidak Ditemukan' : 'Belum Ada Materi Pembelajaran'}
+                    description={
+                      searchQuery || selectedSessionFilter !== 'all'
                         ? 'Tidak ada berkas materi yang cocok dengan filter atau kata kunci pencarian.'
-                        : 'Belum ada dokumen atau materi pembelajaran yang diunggah untuk kelas ini.'}
-                    </Typography>
-                    <Button
-                      variant="outlined"
-                      color="primary"
-                      size="small"
-                      startIcon={<IconPlus size="16px" />}
-                      onClick={() => handleOpenAddModal(selectedSessionFilter === 'all' ? 1 : Number(selectedSessionFilter))}
-                      sx={{ fontWeight: 600 }}
-                    >
-                      Unggah Materi Sekarang
-                    </Button>
-                  </Box>
+                        : 'Belum ada dokumen atau berkas pembelajaran yang diunggah untuk kelas ini. Unggah materi sekarang untuk mempermudah siswa belajar.'
+                    }
+                    actionLabel="Unggah Materi Sekarang"
+                    actionIcon={<IconPlus size={18} />}
+                    onAction={() => handleOpenAddModal(selectedSessionFilter === 'all' ? (classData.sessions?.[0]?.id || 1) : selectedSessionFilter)}
+                  />
                 </TableCell>
               </TableRow>
             )}

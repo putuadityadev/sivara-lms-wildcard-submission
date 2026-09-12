@@ -25,7 +25,8 @@
  * 2. Dynamic JWT Bearer Authorization header
  * 3. Automatic Standard Envelope Unwrapping ({ success: true, data: T })
  * 4. Uniform Error Normalization (ApiError class)
- * 5. 401 Unauthorized handling & session cleanup
+ * 5. Silent Token Refresh with concurrent request queuing
+ * 6. Definitive 401 → redirect to /login with session expired state
  */
 
 import axios from 'axios';
@@ -35,6 +36,20 @@ import axios from 'axios';
 export const AUTH_TOKEN_KEY = 'sivara_access_token';
 export const AUTH_REFRESH_TOKEN_KEY = 'sivara_refresh_token';
 export const AUTH_USER_KEY = 'sivara_active_user_session';
+
+// ==============================|| AUTH EVENTS ||============================== //
+
+/**
+ * Custom events dispatched by httpClient to communicate auth state changes.
+ * These events are consumed by AuthContext to update React state.
+ *
+ * - sivara:auth:unauthorized → Session is definitively expired (no refresh possible)
+ * - sivara:auth:session-expired → Informational: redirect to login with message
+ */
+export const AUTH_EVENTS = {
+  UNAUTHORIZED: 'sivara:auth:unauthorized',
+  SESSION_EXPIRED: 'sivara:auth:session-expired',
+};
 
 // ==============================|| CONFIGURATION ||============================== //
 
@@ -106,6 +121,17 @@ const processQueue = (error, token = null) => {
   failedQueue = [];
 };
 
+/**
+ * Clears all auth data from localStorage and dispatches session events.
+ * This is the single source of truth for "logging out from http layer".
+ */
+function clearSessionAndNotify() {
+  localStorage.removeItem(AUTH_TOKEN_KEY);
+  localStorage.removeItem(AUTH_REFRESH_TOKEN_KEY);
+  localStorage.removeItem(AUTH_USER_KEY);
+  window.dispatchEvent(new CustomEvent(AUTH_EVENTS.UNAUTHORIZED));
+}
+
 // ==============================|| RESPONSE INTERCEPTOR ||============================== //
 
 httpClient.interceptors.response.use(
@@ -120,20 +146,21 @@ httpClient.interceptors.response.use(
   },
   async (error) => {
     const originalRequest = error.config;
-    const statusCode = error.response?.status || 500;
+    const statusCode = error.response?.status || 0;
     const responseData = error.response?.data;
 
+    // Identify auth endpoints that should NOT trigger refresh logic
     const isAuthEndpoint =
       originalRequest?.url?.includes('/auth/login') ||
       originalRequest?.url?.includes('/auth/refresh');
 
-    // Handle 401 Unauthorized — Attempt Silent Token Refresh
+    // ─── Handle 401 Unauthorized — Attempt Silent Token Refresh ───
     if (statusCode === 401 && !isAuthEndpoint && originalRequest && !originalRequest._retry) {
       const refreshToken = localStorage.getItem(AUTH_REFRESH_TOKEN_KEY);
 
       if (refreshToken) {
+        // If a refresh is already in progress, queue this request to retry later
         if (isRefreshing) {
-          // If a refresh is already in progress, queue this request
           return new Promise((resolve, reject) => {
             failedQueue.push({ resolve, reject });
           })
@@ -160,28 +187,53 @@ httpClient.interceptors.response.use(
 
           if (newAccessToken) {
             localStorage.setItem(AUTH_TOKEN_KEY, newAccessToken);
+
+            // Also store new refresh token if backend rotates it
+            const newRefreshToken =
+              refreshRes.data?.data?.refresh_token ||
+              refreshRes.data?.refresh_token;
+            if (newRefreshToken) {
+              localStorage.setItem(AUTH_REFRESH_TOKEN_KEY, newRefreshToken);
+            }
+
             originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
             processQueue(null, newAccessToken);
             return httpClient(originalRequest);
           }
+
+          // Token refresh returned but no access_token — treat as failed
+          throw new Error('Refresh response missing access_token');
         } catch (refreshErr) {
           console.warn('[Auth] Refresh token expired or rejected. Logging out...', refreshErr?.message);
           processQueue(refreshErr, null);
-          localStorage.removeItem(AUTH_TOKEN_KEY);
-          localStorage.removeItem(AUTH_REFRESH_TOKEN_KEY);
-          window.dispatchEvent(new CustomEvent('sivara:auth:unauthorized'));
+          clearSessionAndNotify();
+
+          // Return a clear error instead of cascading the refresh error
+          return Promise.reject(
+            new ApiError(
+              'Sesi Anda telah berakhir. Silakan login kembali.',
+              401,
+              refreshErr
+            )
+          );
         } finally {
           isRefreshing = false;
         }
       } else {
         // No refresh token available, session is completely expired
-        localStorage.removeItem(AUTH_TOKEN_KEY);
-        localStorage.removeItem(AUTH_REFRESH_TOKEN_KEY);
-        window.dispatchEvent(new CustomEvent('sivara:auth:unauthorized'));
+        clearSessionAndNotify();
+
+        return Promise.reject(
+          new ApiError(
+            'Sesi Anda telah berakhir. Silakan login kembali.',
+            401,
+            error
+          )
+        );
       }
     }
 
-    // Extract human-readable error message from backend envelope
+    // ─── Extract human-readable error message from backend envelope ───
     let message = 'Terjadi kesalahan pada sistem.';
     if (responseData) {
       if (typeof responseData.message === 'string') {
@@ -191,6 +243,10 @@ httpClient.interceptors.response.use(
       } else if (responseData.error) {
         message = responseData.error;
       }
+    } else if (error.code === 'ECONNABORTED') {
+      message = 'Koneksi ke server timeout. Coba lagi nanti.';
+    } else if (!error.response) {
+      message = 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.';
     } else if (error.message) {
       message = error.message;
     }

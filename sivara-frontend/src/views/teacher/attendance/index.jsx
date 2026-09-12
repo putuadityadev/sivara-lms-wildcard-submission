@@ -191,15 +191,19 @@ export default function AttendancePage() {
         const response = await getCourseSessionsApi(selectedClassId);
         if (isCancelled) return;
         if (Array.isArray(response) && response.length > 0) {
-          const transformedSessions = response.map((s) => ({
-            id: s.id,
-            number: s.sessionNumber,
-            title: s.title || `Pertemuan Ke-${s.sessionNumber}`,
-            topic: s.topic,
-            date: s.date,
-            status: (s.status || 'pending').toLowerCase(),
-            summary: s.attendanceSummary || (s.status?.toLowerCase() === 'completed' ? { Hadir: s.attendanceCount || 0, Izin: 0, Sakit: 0, Alpa: 0 } : null)
-          }));
+          const transformedSessions = response.map((s, idx) => {
+            const sNum = s.sessionNumber ?? s.number ?? s.session_number ?? (idx + 1);
+            return {
+              id: s.id,
+              number: sNum,
+              sessionNumber: sNum,
+              title: s.title || `Pertemuan Ke-${sNum}`,
+              topic: s.topic,
+              date: s.date,
+              status: (s.status || 'pending').toLowerCase(),
+              summary: s.attendanceSummary || (s.status?.toLowerCase() === 'completed' ? { Hadir: s.attendanceCount || 0, Izin: 0, Sakit: 0, Alpa: 0 } : null)
+            };
+          });
           setSessions(transformedSessions);
 
           // Auto-select session:

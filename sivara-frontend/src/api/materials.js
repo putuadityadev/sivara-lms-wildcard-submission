@@ -108,3 +108,88 @@ export async function unlinkMaterialFromSessionApi(sessionId, materialId, course
   const response = await httpClient.delete(`/courses/${targetCourseId}/sessions/${sessionId}/materials/${materialId}`);
   return response;
 }
+
+/**
+ * Upload PDF file for a material detail
+ * @param {FormData} formData - Contains file, material_id, title, description
+ * @returns {Promise<object>}
+ */
+export async function uploadMaterialPdfApi(formData) {
+  const response = await httpClient.post('/material-details/upload-pdf', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  });
+  return response;
+}
+
+/**
+ * Create material detail (YouTube or external link)
+ * @param {object} payload - { material_id, content_type, title, description, youtube_url, external_url }
+ * @returns {Promise<object>}
+ */
+export async function createMaterialDetailApi(payload) {
+  const response = await httpClient.post('/material-details', payload);
+  return response;
+}
+
+/**
+ * Trigger genuine download for a material file (PDF / DOC / DOCX / etc.)
+ * Uses authenticated Blob download to ensure JWT + Tenant context are preserved.
+ * @param {object} mat - Material object
+ */
+export async function downloadMaterialFile(mat) {
+  if (!mat) return;
+
+  // 1. YouTube video - open in new tab
+  if (mat.type === 'YOUTUBE' || mat.youtubeUrl) {
+    const ytUrl = mat.youtubeUrl || mat.fileUrl || mat.url;
+    if (ytUrl && ytUrl !== '#') {
+      window.open(ytUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+  }
+
+  // 2. External link - open in new tab
+  if (mat.type === 'EXTERNAL_LINK' || mat.type === 'LINK' || (mat.externalUrl && !mat.fileUrl)) {
+    const extUrl = mat.externalUrl || mat.url;
+    if (extUrl && extUrl !== '#') {
+      window.open(extUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+  }
+
+  // 3. Document / File download
+  const detailId = mat.detailId || (mat.materialDetails && mat.materialDetails[0]?.id) || (mat.details && mat.details[0]?.id);
+  const downloadEndpoint = detailId ? `/material-details/${detailId}/download` : (mat.fileUrl?.startsWith('/api') ? mat.fileUrl.replace('/api', '') : mat.fileUrl);
+
+  if (downloadEndpoint && downloadEndpoint.startsWith('/')) {
+    const response = await httpClient.get(downloadEndpoint, {
+      responseType: 'blob'
+    });
+    const blob = new Blob([response]);
+    const blobUrl = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = blobUrl;
+
+    const originalPath = mat.fileUrl || mat.url || '';
+    const matchExt = originalPath.match(/\.[0-9a-z]+$/i);
+    const ext = matchExt ? matchExt[0] : (mat.type?.toLowerCase() === 'pdf' ? '.pdf' : '');
+    const rawTitle = (mat.title || 'berkas_materi').replace(/[/\\?%*:|"<>]/g, '_').trim();
+    const filename = rawTitle.endsWith(ext) ? rawTitle : `${rawTitle}${ext}`;
+
+    link.setAttribute('download', filename);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(blobUrl);
+    return;
+  }
+
+  // Fallback for public CDN / direct URL
+  if (mat.fileUrl && mat.fileUrl.startsWith('http')) {
+    window.open(mat.fileUrl, '_blank', 'noopener,noreferrer');
+    return;
+  }
+
+  throw new Error('Berkas materi belum tersedia untuk diunduh.');
+}
+

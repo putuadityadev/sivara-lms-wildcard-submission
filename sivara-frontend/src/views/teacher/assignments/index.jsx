@@ -1,7 +1,7 @@
 // ==============================|| ASSIGNMENTS PAGE (PENGELOLAAN & PENILAIAN TUGAS) ||============================== //
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useParams, useNavigate } from 'react-router-dom';
 
 // material-ui
 import { useTheme } from '@mui/material/styles';
@@ -39,6 +39,7 @@ import DeleteConfirmDialog from './DeleteConfirmDialog';
 // API Services
 import { getMyCoursesApi, getCourseWithStudentsApi } from 'api/courses';
 import {
+  getAssignmentByIdApi,
   getAssignmentsByCourseApi,
   getAssignmentSubmissionsApi,
   gradeSubmissionApi,
@@ -99,8 +100,11 @@ export default function AssignmentsPage() {
     state: { borderRadius }
   } = useConfig();
 
+  const navigate = useNavigate();
+  const { assignmentId: routeAssignmentId } = useParams();
   const [searchParams] = useSearchParams();
   const classUrlParam = searchParams.get('class') || 'all';
+  const targetAssignmentId = routeAssignmentId || searchParams.get('assignmentId') || searchParams.get('id');
 
   // Classes / Courses List
   const [courses, setCourses] = useState([]);
@@ -216,7 +220,7 @@ export default function AssignmentsPage() {
             className: a.course?.name || 'Kelas',
             subject: a.course?.subject?.name || 'PJOK',
             sessionId: a.sessionId || null,
-            sessionTitle: a.session ? `Pertemuan ${a.session.sessionNumber}` : '',
+            sessionTitle: a.session ? `Pertemuan ${a.session.sessionNumber || a.session.number || ''}` : '',
             dueDate: a.dueDate,
             deadline: a.dueDate,
             deadlineFormatted: formatIndoDate(a.dueDate),
@@ -249,7 +253,7 @@ export default function AssignmentsPage() {
   // ---------------------------------------------------------------------------
   // 3. View Assignment Detail & Load Submissions
   // ---------------------------------------------------------------------------
-  const handleViewDetail = async (assignment) => {
+  const handleViewDetail = useCallback(async (assignment) => {
     setLoadingDetail(true);
     try {
       // 1. Fetch real submissions from backend
@@ -311,7 +315,71 @@ export default function AssignmentsPage() {
     } finally {
       setLoadingDetail(false);
     }
-  };
+  }, []);
+
+  // Handle direct navigation via route param /teacher/assignments/:assignmentId or query param
+  useEffect(() => {
+    if (!targetAssignmentId) return;
+    let isMounted = true;
+
+    async function loadSpecificAssignment() {
+      if (selectedAssignment && selectedAssignment.id === targetAssignmentId) return;
+
+      // 1. Try finding in existing assignments list
+      const existing = assignments.find((a) => a.id === targetAssignmentId);
+      if (existing) {
+        handleViewDetail(existing);
+        return;
+      }
+
+      // 2. Otherwise fetch by ID directly from API
+      try {
+        setLoadingDetail(true);
+        const res = await getAssignmentByIdApi(targetAssignmentId);
+        if (!isMounted || !res) return;
+
+        const totalCount = res.totalSubmissions || (res.submissions ? res.submissions.length : 32);
+        const submittedCount = res.submittedCount !== undefined ? res.submittedCount : (res.submissions ? res.submissions.filter((s) => s.status !== 'not_submitted').length : 0);
+        const gradedCount = res.gradedCount !== undefined ? res.gradedCount : (res.submissions ? res.submissions.filter((s) => s.status === 'graded' || s.score !== null).length : 0);
+        const isGradedAll = submittedCount > 0 && gradedCount >= submittedCount;
+
+        const formatted = {
+          id: res.id,
+          title: res.title,
+          description: res.description || '',
+          instructions: res.instructions || res.description || '',
+          classId: res.courseId,
+          className: res.course?.name || 'Kelas',
+          subject: res.course?.subject?.name || 'PJOK',
+          sessionId: res.sessionId || null,
+          sessionTitle: res.session ? `Pertemuan ${res.session.sessionNumber || res.session.number || ''}` : '',
+          dueDate: res.dueDate,
+          deadline: res.dueDate,
+          deadlineFormatted: formatIndoDate(res.dueDate),
+          maxScore: res.maxScore || 100,
+          submittedCount,
+          gradedCount,
+          totalCount,
+          totalStudents: totalCount,
+          status: isGradedAll ? 'graded' : 'need_grading',
+          submissions: []
+        };
+
+        if (isMounted) {
+          handleViewDetail(formatted);
+        }
+      } catch (err) {
+        console.error('Failed to load specific assignment:', err);
+      } finally {
+        if (isMounted) setLoadingDetail(false);
+      }
+    }
+
+    loadSpecificAssignment();
+    return () => {
+      isMounted = false;
+    };
+  }, [targetAssignmentId, assignments, selectedAssignment, handleViewDetail]);
 
   // Filtered assignments list
   const filteredAssignments = useMemo(() => {
@@ -599,7 +667,12 @@ export default function AssignmentsPage() {
         /* DETAIL TUGAS VIEW */
         <AssignmentDetailView
           assignment={selectedAssignment}
-          onBack={() => setSelectedAssignment(null)}
+          onBack={() => {
+            setSelectedAssignment(null);
+            if (routeAssignmentId) {
+              navigate('/teacher/assignments');
+            }
+          }}
           onOpenGrading={handleOpenGradingModal}
           onOpenEdit={handleOpenEditModal}
           onOpenDelete={handleOpenDeleteDialog}

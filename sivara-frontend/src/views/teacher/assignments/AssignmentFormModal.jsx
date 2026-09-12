@@ -10,7 +10,6 @@ import Box from '@mui/material/Box';
 import Modal from 'ui-component/extended/Modal';
 import { Form, FormRow, FormField, FormFileUpload, FormActions } from 'ui-component/extended/Form';
 import useConfig from 'hooks/useConfig';
-import { mockAvailableClasses } from './mockAssignmentsData';
 
 export default function AssignmentFormModal({
   open,
@@ -117,7 +116,7 @@ export default function AssignmentFormModal({
       return;
     }
 
-    const classList = courses.length > 0 ? courses : mockAvailableClasses;
+    const classList = courses || [];
     const selectedClass = classList.find((c) => c.id === formData.classId) || classList[0] || {};
 
     const payload = {
@@ -160,7 +159,7 @@ export default function AssignmentFormModal({
     label: `Pertemuan ${num} (Sesi Pembelajaran)`
   }));
 
-  const classList = courses.length > 0 ? courses : mockAvailableClasses;
+  const classList = courses || [];
   const availableClassOptions = classList
     .filter((c) => c.id !== 'all')
     .map((c) => ({

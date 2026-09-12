@@ -18,6 +18,7 @@ import LogoSection from '../LogoSection';
 import MiniDrawerStyled from './MiniDrawerStyled';
 
 import useConfig from 'hooks/useConfig';
+import useAuth from 'hooks/useAuth';
 import { drawerWidth } from 'store/constant';
 import SimpleBar from 'ui-component/third-party/SimpleBar';
 import { handlerDrawerOpen, useGetMenuMaster } from 'api/menu';
@@ -31,6 +32,7 @@ function Sidebar() {
   const theme = useTheme();
   const navigate = useNavigate();
   const downMD = useMediaQuery((theme) => theme.breakpoints.down('md'));
+  const { user, logout } = useAuth();
 
   const { menuMaster } = useGetMenuMaster();
   const drawerOpen = menuMaster.isDashboardDrawerOpened;
@@ -38,6 +40,15 @@ function Sidebar() {
   const {
     state: { miniDrawer, borderRadius }
   } = useConfig();
+
+  const userInitials = useMemo(() => {
+    const name = user?.fullName || user?.name || 'Guru';
+    const parts = name.trim().split(/\s+/);
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return name.slice(0, 2).toUpperCase();
+  }, [user]);
 
   const logo = useMemo(
     () => (
@@ -48,8 +59,12 @@ function Sidebar() {
     []
   );
 
-  const handleLogout = () => {
-    navigate('/login');
+  const handleLogout = async () => {
+    if (logout) {
+      await logout();
+    } else {
+      navigate('/login');
+    }
   };
 
   const handleNavigateProfile = () => {
@@ -98,6 +113,7 @@ function Sidebar() {
             }}
           >
             <Avatar
+              src={user?.avatar}
               sx={{
                 width: 36,
                 height: 36,
@@ -107,7 +123,7 @@ function Sidebar() {
                 fontSize: '0.85rem'
               }}
             >
-              AP
+              {userInitials}
             </Avatar>
             <Box sx={{ minWidth: 0, flex: 1 }}>
               <Typography
@@ -121,7 +137,7 @@ function Sidebar() {
                   transition: 'color 0.2s'
                 }}
               >
-                Aditya Pratama
+                {user?.fullName || user?.name || 'Guru Sivara'}
               </Typography>
               <Typography
                 variant="caption"
@@ -132,7 +148,7 @@ function Sidebar() {
                   display: 'block'
                 }}
               >
-                Profil Saya
+                {user?.roleLabel || 'Profil Saya'}
               </Typography>
             </Box>
           </Box>
