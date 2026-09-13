@@ -248,7 +248,7 @@ export default function AttendancePage() {
           if (Array.isArray(roster) && roster.length > 0) {
             const transformedStudents = roster.map((item) => ({
               id: item.studentId,
-              nis: item.idNumber || '4000',
+              nis: item.idNumber || '-',
               name: item.studentName || 'Siswa',
               status: item.isMarked && item.status ? STATUS_MAP_BACKEND_TO_UI[item.status] || 'Hadir' : null,
               notes: item.notes || '',

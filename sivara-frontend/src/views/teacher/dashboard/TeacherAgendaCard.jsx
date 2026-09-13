@@ -316,7 +316,15 @@ export default function TeacherAgendaCard({ todos = [] }) {
                           color="primary"
                           size="small"
                           endIcon={<IconArrowRight size="13px" />}
-                          onClick={() => navigate(todo.link)}
+                          onClick={() => {
+                            let targetUrl = todo.link || '/teacher/dashboard';
+                            if (todo.category === 'grade' && todo.assignmentId) {
+                              targetUrl = `/teacher/assignments/${todo.assignmentId}`;
+                            } else if (todo.classId && !targetUrl.includes('class=')) {
+                              targetUrl += targetUrl.includes('?') ? `&class=${todo.classId}` : `?class=${todo.classId}`;
+                            }
+                            navigate(targetUrl);
+                          }}
                           sx={{
                             fontWeight: 700,
                             fontSize: '0.75rem',

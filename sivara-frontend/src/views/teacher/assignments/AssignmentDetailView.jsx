@@ -568,7 +568,7 @@ export default function AssignmentDetailView({
                           <TableCell sx={{ py: 1.75 }}>
                             {canGrade ? (
                               <Typography variant="body2" sx={{ color: 'text.primary', fontSize: '0.82rem' }}>
-                                {sub.submittedAt || 'Tepat Waktu'}
+                                {sub.submittedAt || '-'}
                               </Typography>
                             ) : (
                               <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.78rem' }}>

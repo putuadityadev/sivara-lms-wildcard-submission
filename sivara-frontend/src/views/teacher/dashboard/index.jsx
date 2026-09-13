@@ -118,7 +118,7 @@ export default function DashboardPage() {
     };
   }, [user]);
 
-  const todaySchedule = dashboardData.schedules.find((s) => s.isToday);
+  const todaySchedules = dashboardData.schedules.filter((s) => s.isToday);
 
   return (
     <Box sx={{ pb: 4 }}>
@@ -137,7 +137,8 @@ export default function DashboardPage() {
           {/* 1. Header Greeting & Summary Banner */}
           <DashboardHeader
             teacher={dashboardData.teacher}
-            todaySchedule={todaySchedule}
+            todaySchedule={todaySchedules}
+            todayCount={todaySchedules.length}
             todoCount={dashboardData.teacherTodos.length}
           />
 

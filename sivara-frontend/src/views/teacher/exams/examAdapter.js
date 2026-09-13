@@ -5,7 +5,7 @@
  * @param {string} dateStr 
  * @returns {string}
  */
-function formatIndonesianDate(dateStr) {
+export function formatIndonesianDate(dateStr) {
   if (!dateStr) return '-';
   try {
     const d = new Date(dateStr);
@@ -48,9 +48,11 @@ export function adaptTeacherExam(raw) {
     : (startTimeStr ? `${startTimeStr} WITA` : '-');
 
   const mappedQuestions = (raw.questions || []).map((q, idx) => {
-    // Determine options array
+    const rawType = String(q.type || '').toLowerCase();
+    const isEssay = rawType.includes('essay');
+
     const rawOpts = q.options || [];
-    const options = rawOpts.map((opt) => (typeof opt === 'object' ? opt.text : opt));
+    const options = rawOpts.map((opt) => (typeof opt === 'object' && opt !== null ? (opt.text || '') : opt));
     
     // Find numeric index of correct answer if provided as 'a', 'b', 'c', 'd'
     let correctAnswerIdx = 0;
@@ -63,22 +65,38 @@ export function adaptTeacherExam(raw) {
       correctAnswerIdx = q.correct_answer;
     }
 
+    // Extract essay rubric from options jsonb or correct_answer
+    let rubric = '';
+    if (isEssay) {
+      if (Array.isArray(rawOpts) && rawOpts[0]?.rubric) {
+        rubric = rawOpts[0].rubric;
+      } else if (typeof q.correct_answer === 'string') {
+        rubric = q.correct_answer;
+      }
+    }
+
     return {
       id: q.id || `q-${idx + 1}`,
       number: q.order || idx + 1,
+      type: isEssay ? 'essay' : 'multiple_choice',
       text: q.text || 'Pertanyaan Ujian',
-      options: options.length > 0 ? options : ['Pilihan A', 'Pilihan B', 'Pilihan C', 'Pilihan D'],
+      options: isEssay ? [] : (options.length > 0 ? options : ['', '', '', '']),
       correctAnswer: correctAnswerIdx,
+      rubric,
       points: q.weight || 10
     };
   });
+
+  const hasEssay = mappedQuestions.some((q) => q.type === 'essay');
+  const hasMC = mappedQuestions.some((q) => q.type === 'multiple_choice');
+  const examTypeDisplay = hasEssay && hasMC ? 'Campuran (PG & Esai)' : hasEssay ? 'Esai / Uraian' : 'Pilihan Ganda';
 
   return {
     id: raw.id,
     title: raw.title,
     classId: raw.course_id || raw.class_level || '',
     subject: raw.subject?.name || raw.course?.name || 'Mata Pelajaran',
-    type: 'Pilihan Ganda',
+    type: examTypeDisplay,
     date: formatIndonesianDate(raw.date),
     timeRange,
     durationMinutes: raw.duration_minutes || 30,

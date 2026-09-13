@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 // material-ui
 import { useTheme } from '@mui/material/styles';
@@ -13,6 +13,7 @@ import Stack from '@mui/material/Stack';
 import Chip from '@mui/material/Chip';
 import LinearProgress from '@mui/material/LinearProgress';
 import TextField from '@mui/material/TextField';
+import MenuItem from '@mui/material/MenuItem';
 import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
@@ -202,6 +203,8 @@ export default function ClassesPage() {
   } = useConfig();
 
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const classParam = searchParams.get('class');
 
   // State Management
   const [classesList, setClassesList] = useState([]);
@@ -317,7 +320,7 @@ export default function ClassesPage() {
   const [activeSessionSummary, setActiveSessionSummary] = useState(null);
 
   const [isAddTugasOpen, setIsAddTugasOpen] = useState(false);
-  const [newTugas, setNewTugas] = useState({ title: '', deadline: '', points: '100', instructions: '' });
+  const [newTugas, setNewTugas] = useState({ title: '', deadline: '', points: '100', instructions: '', sessionId: '' });
 
   const [isStudentDetailOpen, setIsStudentDetailOpen] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState(null);
@@ -479,6 +482,7 @@ export default function ClassesPage() {
   // ---------------------------------------------------------------------------
   const handleSelectClass = async (cls) => {
     setSelectedClass(cls);
+    setSearchParams({ class: cls.id });
     setActiveTab(0);
     setMateriSearchQuery('');
     setSiswaSearchQuery('');
@@ -746,7 +750,20 @@ export default function ClassesPage() {
 
   const handleBack = () => {
     setSelectedClass(null);
+    setSearchParams({});
   };
+
+  // Auto-sync class selection from URL query parameter ?class=<UUID>
+  useEffect(() => {
+    if (classParam && classesList.length > 0) {
+      if (!selectedClass || selectedClass.id !== classParam) {
+        const matched = classesList.find((c) => c.id === classParam);
+        if (matched) {
+          handleSelectClass(matched);
+        }
+      }
+    }
+  }, [classParam, classesList]);
 
   // Add Assignment Logic (Integrated with Backend)
   const handleSaveTugas = async () => {
@@ -761,7 +778,8 @@ export default function ClassesPage() {
         dueDate: newTugas.deadline || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
         maxScore: Number(newTugas.points) || 100,
         instructions: newTugas.instructions || '',
-        courseId: selectedClass.id
+        courseId: selectedClass.id,
+        ...(newTugas.sessionId ? { sessionId: newTugas.sessionId } : {})
       };
 
       await createAssignmentApi(payload);
@@ -1389,6 +1407,20 @@ export default function ClassesPage() {
                 endAdornment="Poin"
               />
             </FormRow>
+            <FormField
+              label="Tautkan ke Sesi Pertemuan (Opsional)"
+              select
+              fullWidth
+              value={newTugas.sessionId || ''}
+              onChange={(e) => setNewTugas({ ...newTugas, sessionId: e.target.value })}
+            >
+              <MenuItem value="">Umum / Penugasan Mandiri (Tanpa Sesi)</MenuItem>
+              {(selectedClass?.sessions || []).map((ses) => (
+                <MenuItem key={ses.id} value={ses.id}>
+                  Pertemuan {ses.sessionNumber || ses.number}: {ses.title}
+                </MenuItem>
+              ))}
+            </FormField>
             <FormField
               label="Instruksi & Petunjuk Pengerjaan"
               placeholder="Jelaskan rincian petunjuk pengerjaan dan kriteria penilaian tugas kepada siswa..."

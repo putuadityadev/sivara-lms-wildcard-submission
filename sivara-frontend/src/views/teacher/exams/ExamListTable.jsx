@@ -21,6 +21,7 @@ import TableBody from '@mui/material/TableBody';
 import Paper from '@mui/material/Paper';
 import Tooltip from '@mui/material/Tooltip';
 import IconButton from '@mui/material/IconButton';
+import InputAdornment from '@mui/material/InputAdornment';
 
 // assets & icons
 import {
@@ -32,7 +33,8 @@ import {
   IconFileText,
   IconCheck,
   IconClockPlay,
-  IconCalendarEvent
+  IconCalendarEvent,
+  IconX
 } from '@tabler/icons-react';
 
 import AnimateButton from 'ui-component/extended/AnimateButton';
@@ -72,91 +74,149 @@ export default function ExamListTable({
 
   return (
     <Box>
-      {/* 1. Filter, Search & CTA Bar */}
+      {/* 1. Filter, Search & CTA Toolbar */}
       <Box
         sx={{
-          p: 2,
-          mb: 2.5,
+          p: { xs: 2, sm: 2.25 },
+          mb: 3,
           bgcolor: 'background.paper',
           border: `1px solid ${theme.palette.grey[200]}`,
           borderRadius: `${borderRadius}px`,
           display: 'flex',
-          flexWrap: 'wrap',
+          flexDirection: { xs: 'column', lg: 'row' },
           gap: 2,
-          alignItems: 'center',
-          justifyContent: 'space-between'
+          alignItems: { xs: 'stretch', lg: 'center' },
+          justifyContent: 'space-between',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.02)'
         }}
       >
-        {/* Left: Filter Buttons */}
-        <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: { xs: 1, sm: 0 } }}>
-          <Button
-            variant={filterTab === 'all' ? 'contained' : 'outlined'}
-            color="primary"
-            size="small"
-            onClick={() => setFilterTab('all')}
-            sx={{ fontWeight: filterTab === 'all' ? 700 : 600, borderRadius: '8px' }}
-          >
-            Semua ({exams.length})
-          </Button>
-
-          <Button
-            variant={filterTab === 'active' ? 'contained' : 'outlined'}
-            color="warning"
-            size="small"
-            startIcon={<IconClockPlay size="16px" />}
-            onClick={() => setFilterTab('active')}
-            sx={{
-              fontWeight: filterTab === 'active' ? 700 : 600,
-              borderRadius: '8px',
-              color: filterTab === 'active' ? 'white' : 'orange.dark',
-              bgcolor: filterTab === 'active' ? 'orange.main' : 'transparent',
-              borderColor: 'orange.main',
-              '&:hover': {
-                bgcolor: filterTab === 'active' ? 'orange.dark' : 'orange.light',
-                borderColor: 'orange.dark'
-              }
-            }}
-          >
-            Sedang Berlangsung ({exams.filter((e) => e.status === 'active').length})
-          </Button>
-
-          <Button
-            variant={filterTab === 'upcoming' ? 'contained' : 'outlined'}
-            color="primary"
-            size="small"
-            startIcon={<IconCalendarEvent size="16px" />}
-            onClick={() => setFilterTab('upcoming')}
-            sx={{ fontWeight: filterTab === 'upcoming' ? 700 : 600, borderRadius: '8px' }}
-          >
-            Mendatang ({exams.filter((e) => e.status === 'upcoming').length})
-          </Button>
-
-          <Button
-            variant={filterTab === 'completed' ? 'contained' : 'outlined'}
-            color="primary"
-            size="small"
-            startIcon={<IconCheck size="16px" />}
-            onClick={() => setFilterTab('completed')}
-            sx={{ fontWeight: filterTab === 'completed' ? 700 : 600, borderRadius: '8px' }}
-          >
-            Selesai ({exams.filter((e) => e.status === 'completed').length})
-          </Button>
-        </Stack>
+        {/* Left: Segmented Filter Control Pills */}
+        <Box
+          sx={{
+            display: 'inline-flex',
+            p: 0.5,
+            bgcolor: 'grey.100',
+            borderRadius: '10px',
+            overflowX: 'auto',
+            maxWidth: '100%',
+            '&::-webkit-scrollbar': { height: 4 }
+          }}
+        >
+          {[
+            { id: 'all', label: 'Semua', count: exams.length, icon: null },
+            {
+              id: 'active',
+              label: 'Sedang Berlangsung',
+              count: exams.filter((e) => e.status === 'active').length,
+              icon: <IconClockPlay size="15px" style={{ marginRight: 6 }} />,
+              activeColor: 'warning.main',
+              dot: true
+            },
+            {
+              id: 'upcoming',
+              label: 'Mendatang',
+              count: exams.filter((e) => e.status === 'upcoming').length,
+              icon: <IconCalendarEvent size="15px" style={{ marginRight: 6 }} />,
+              activeColor: 'primary.main'
+            },
+            {
+              id: 'completed',
+              label: 'Selesai',
+              count: exams.filter((e) => e.status === 'completed').length,
+              icon: <IconCheck size="15px" style={{ marginRight: 6 }} />,
+              activeColor: 'success.main'
+            }
+          ].map((tab) => {
+            const isSelected = filterTab === tab.id;
+            return (
+              <Button
+                key={tab.id}
+                size="small"
+                onClick={() => setFilterTab(tab.id)}
+                sx={{
+                  px: { xs: 1.5, sm: 2 },
+                  py: 0.75,
+                  minHeight: 36,
+                  borderRadius: '8px',
+                  textTransform: 'none',
+                  whiteSpace: 'nowrap',
+                  fontSize: '0.85rem',
+                  fontWeight: isSelected ? 700 : 500,
+                  color: isSelected ? (tab.activeColor || 'primary.main') : 'grey.600',
+                  bgcolor: isSelected ? 'background.paper' : 'transparent',
+                  boxShadow: isSelected ? '0 2px 6px rgba(0,0,0,0.08)' : 'none',
+                  transition: 'all 0.18s ease-in-out',
+                  '&:hover': {
+                    bgcolor: isSelected ? 'background.paper' : 'grey.200',
+                    color: isSelected ? (tab.activeColor || 'primary.main') : 'grey.900'
+                  }
+                }}
+              >
+                <Stack direction="row" alignItems="center" spacing={0.75}>
+                  {tab.dot && isSelected && (
+                    <Box
+                      sx={{
+                        width: 7,
+                        height: 7,
+                        borderRadius: '50%',
+                        bgcolor: 'warning.main',
+                        mr: 0.5,
+                        animation: 'pulse 1.8s infinite'
+                      }}
+                    />
+                  )}
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                  <Chip
+                    label={tab.count}
+                    size="small"
+                    sx={{
+                      height: 19,
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      bgcolor: isSelected ? (tab.id === 'active' ? 'warning.light' : 'primary.light') : 'grey.200',
+                      color: isSelected ? (tab.id === 'active' ? 'warning.dark' : 'primary.main') : 'grey.600',
+                      ml: 0.5
+                    }}
+                  />
+                </Stack>
+              </Button>
+            );
+          })}
+        </Box>
 
         {/* Right: Search & Create Button */}
-        <Stack direction="row" spacing={2} alignItems="center" sx={{ width: { xs: '100%', md: 'auto' } }}>
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={1.5}
+          alignItems="center"
+          sx={{ width: { xs: '100%', lg: 'auto' } }}
+        >
           <TextField
-            placeholder="Cari judul ujian..."
+            placeholder="Cari judul ujian atau mata pelajaran..."
             size="small"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             InputProps={{
-              startAdornment: <IconSearch size="18px" style={{ marginRight: '8px', color: theme.palette.grey[400] }} />
+              startAdornment: (
+                <InputAdornment position="start">
+                  <IconSearch size="18px" style={{ color: theme.palette.grey[400] }} />
+                </InputAdornment>
+              ),
+              endAdornment: searchQuery ? (
+                <InputAdornment position="end">
+                  <IconButton size="small" onClick={() => onSearchChange('')} edge="end">
+                    <IconX size="15px" />
+                  </IconButton>
+                </InputAdornment>
+              ) : null
             }}
             sx={{
-              minWidth: { xs: '100%', sm: '240px' },
+              width: { xs: '100%', sm: 280 },
               '& .MuiOutlinedInput-root': {
-                borderRadius: '8px'
+                borderRadius: '8px',
+                bgcolor: 'background.paper',
+                fontSize: '0.875rem'
               }
             }}
           />
@@ -167,7 +227,14 @@ export default function ExamListTable({
               color="primary"
               startIcon={<IconPlus size="18px" />}
               onClick={onOpenCreateExam}
-              sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}
+              sx={{
+                fontWeight: 600,
+                borderRadius: '8px',
+                height: 40,
+                px: 2.5,
+                whiteSpace: 'nowrap',
+                width: { xs: '100%', sm: 'auto' }
+              }}
             >
               Buat Ujian Baru
             </Button>

@@ -115,8 +115,49 @@ export default function AnswerSheetModal({
         <Stack spacing={2} sx={{ maxHeight: 380, overflowY: 'auto', pr: 1 }}>
           {questions.length > 0 ? (
             questions.map((q, idx) => {
-              const studentAnswerIdx = result.answers?.[q.number || idx + 1] ?? 0;
-              const isCorrect = studentAnswerIdx === q.correctAnswer;
+              // 1. Try finding answer in result.answers map (by q.id, or question number)
+              const rawAns =
+                result.answers?.[q.id] ??
+                result.answers?.[String(q.id)] ??
+                result.answers?.[q.number] ??
+                result.answers?.[String(q.number)] ??
+                result.answers?.[idx + 1] ??
+                result.answers?.[String(idx + 1)];
+
+              // 2. Also search in result.responses array
+              const resp = (result.responses || []).find(
+                (r) =>
+                  r.question_id === q.id ||
+                  r.questionId === q.id ||
+                  r.question?.id === q.id ||
+                  r.question?.order === (q.number || idx + 1)
+              );
+
+              const answerValue = rawAns !== undefined ? rawAns : resp?.answer;
+
+              let studentAnswerIdx = -1;
+              if (answerValue !== undefined && answerValue !== null && answerValue !== '') {
+                if (typeof answerValue === 'number') {
+                  studentAnswerIdx = answerValue;
+                } else if (typeof answerValue === 'string') {
+                  const cleaned = answerValue.trim().toLowerCase();
+                  if (cleaned.length === 1 && cleaned >= 'a' && cleaned <= 'f') {
+                    studentAnswerIdx = cleaned.charCodeAt(0) - 97;
+                  } else {
+                    const matchedOptIdx = (q.options || []).findIndex(
+                      (opt) => (typeof opt === 'string' ? opt : opt?.text || '').toLowerCase() === cleaned
+                    );
+                    if (matchedOptIdx !== -1) studentAnswerIdx = matchedOptIdx;
+                    else if (!isNaN(Number(cleaned))) studentAnswerIdx = Number(cleaned);
+                  }
+                }
+              }
+
+              const hasAnswered = studentAnswerIdx !== -1;
+              const isCorrect =
+                resp?.is_correct !== undefined && resp?.is_correct !== null
+                  ? Boolean(resp.is_correct)
+                  : hasAnswered && studentAnswerIdx === q.correctAnswer;
 
               return (
                 <Card
@@ -125,24 +166,24 @@ export default function AnswerSheetModal({
                   sx={{
                     p: 2,
                     borderRadius: `${borderRadius}px`,
-                    border: `1px solid ${isCorrect ? '#c8e6c9' : '#ffcdd2'}`,
-                    bgcolor: isCorrect ? '#fbfdfb' : '#fffbfa'
+                    border: `1px solid ${!hasAnswered ? theme.palette.grey[300] : isCorrect ? '#c8e6c9' : '#ffcdd2'}`,
+                    bgcolor: !hasAnswered ? 'grey.50' : isCorrect ? '#fbfdfb' : '#fffbfa'
                   }}
                 >
                   <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 1 }}>
                     <Stack direction="row" spacing={1} alignItems="center">
                       <Chip
-                        icon={isCorrect ? <IconCheck size="14px" /> : <IconX size="14px" />}
+                        icon={!hasAnswered ? <IconX size="14px" /> : isCorrect ? <IconCheck size="14px" /> : <IconX size="14px" />}
                         label={`Soal ${idx + 1}`}
                         size="small"
                         sx={{
                           fontWeight: 700,
-                          bgcolor: isCorrect ? '#e8f5e9' : '#ffebee',
-                          color: isCorrect ? '#2e7d32' : '#c62828'
+                          bgcolor: !hasAnswered ? 'grey.200' : isCorrect ? '#e8f5e9' : '#ffebee',
+                          color: !hasAnswered ? 'grey.700' : isCorrect ? '#2e7d32' : '#c62828'
                         }}
                       />
-                      <Typography variant="caption" sx={{ fontWeight: 600, color: isCorrect ? 'success.dark' : 'error.dark' }}>
-                        {isCorrect ? `+${q.points || 5} Poin (Benar)` : `0 Poin (Salah)`}
+                      <Typography variant="caption" sx={{ fontWeight: 600, color: !hasAnswered ? 'grey.600' : isCorrect ? 'success.dark' : 'error.dark' }}>
+                        {!hasAnswered ? 'Tidak Dijawab' : isCorrect ? `+${q.points || 5} Poin (Benar)` : `0 Poin (Salah)`}
                       </Typography>
                     </Stack>
                   </Stack>

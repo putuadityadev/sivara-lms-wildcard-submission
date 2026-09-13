@@ -31,7 +31,7 @@ import { formatCourseScheduleTime, isCourseScheduledToday } from 'utils/courseSc
 // exam components
 import ExamSummaryCards from './ExamSummaryCards';
 import ExamListTable from './ExamListTable';
-import ExamFormModal from './ExamFormModal';
+import ExamBuilderView from './ExamBuilderView';
 import DeleteExamDialog from './DeleteExamDialog';
 import ExamReviewView from './ExamReviewView';
 
@@ -126,8 +126,8 @@ export default function ExamsPage() {
   // Search State for Table
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Form Modal State (Create / Edit)
-  const [isFormModalOpen, setIsFormModalOpen] = useState(false);
+  // Builder View State (Create / Edit as full detail page)
+  const [isBuilderViewActive, setIsBuilderViewActive] = useState(false);
   const [examToEdit, setExamToEdit] = useState(null);
 
   // Delete Dialog State
@@ -176,15 +176,15 @@ export default function ExamsPage() {
     showToast(`Beralih ke ujian kelas ${cls.name}`, 'info');
   };
 
-  // Create / Edit Handlers
+  // Create / Edit Handlers (Navigate to full-page ExamBuilderView)
   const handleOpenCreate = () => {
     setExamToEdit(null);
-    setIsFormModalOpen(true);
+    setIsBuilderViewActive(true);
   };
 
   const handleOpenEdit = (exam) => {
     setExamToEdit(exam);
-    setIsFormModalOpen(true);
+    setIsBuilderViewActive(true);
   };
 
   const [isSavingExam, setIsSavingExam] = useState(false);
@@ -220,7 +220,8 @@ export default function ExamsPage() {
           'success'
         );
       }
-      setIsFormModalOpen(false);
+      setIsBuilderViewActive(false);
+      setExamToEdit(null);
       await loadExams();
     } catch (err) {
       console.error('Failed to save exam:', err);
@@ -280,8 +281,20 @@ export default function ExamsPage() {
 
   return (
     <Box sx={{ minHeight: '100%' }}>
-      {/* If looking at full Exam Review sub-view */}
-      {selectedExamForReview ? (
+      {/* 1. Full-Page Exam Builder View (Create / Edit) */}
+      {isBuilderViewActive ? (
+        <ExamBuilderView
+          examToEdit={examToEdit}
+          classInfo={currentClass}
+          onBack={() => {
+            setIsBuilderViewActive(false);
+            setExamToEdit(null);
+          }}
+          onSave={handleSaveExam}
+          isSaving={isSavingExam}
+        />
+      ) : selectedExamForReview ? (
+        /* 2. Full-Page Exam Review View */
         <ExamReviewView
           exam={selectedExamForReview}
           classInfo={currentClass}
@@ -289,15 +302,15 @@ export default function ExamsPage() {
           showToast={showToast}
         />
       ) : (
-        /* Default Exam Management View */
+        /* 3. Default Exam Management View */
         <>
-          {/* 1. Active Class Header Banner (Standardized with Ubah Kelas) */}
+          {/* Active Class Header Banner (Standardized with Ubah Kelas) */}
           <ActiveClassBanner
             currentClass={currentClass}
             onChangeClass={() => setIsClassModalOpen(true)}
           />
 
-          {/* 2. Top Metric KPI Summary */}
+          {/* Top Metric KPI Summary */}
           {isLoadingExams ? (
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, gap: 2, mb: 3 }}>
               {[1, 2, 3, 4].map((i) => (
@@ -311,7 +324,7 @@ export default function ExamsPage() {
             />
           )}
 
-          {/* 3. Main Exams List Table */}
+          {/* Main Exams List Table */}
           <Card
             elevation={0}
             sx={{
@@ -344,7 +357,7 @@ export default function ExamsPage() {
         </>
       )}
 
-      {/* 4. Class Selection Modal (Consistent with Attendance & Materials) */}
+      {/* Class Selection Modal (Consistent with Attendance & Materials) */}
       <Modal
         open={isClassModalOpen}
         onClose={() => setIsClassModalOpen(false)}
@@ -365,16 +378,6 @@ export default function ExamsPage() {
           />
         </Box>
       </Modal>
-
-      {/* 5. Exam Create / Edit Form Modal */}
-      <ExamFormModal
-        open={isFormModalOpen}
-        onClose={() => setIsFormModalOpen(false)}
-        onSave={handleSaveExam}
-        examToEdit={examToEdit}
-        currentClassName={currentClass?.name || ''}
-        isSaving={isSavingExam}
-      />
 
       {/* 6. Delete Exam Confirmation Dialog */}
       <DeleteExamDialog

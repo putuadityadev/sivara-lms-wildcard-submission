@@ -67,7 +67,7 @@ function formatIndoDate(dateStr) {
 
 // Helper: Map raw submission to frontend model
 function mapSubmissionItem(s) {
-  const nis = s.student?.nis || s.student?.IDNumber || (s.student?.email ? s.student.email.replace(/\D/g, '') || '4072' : '4072');
+  const nis = s.student?.nis || s.student?.IDNumber || (s.student?.email ? s.student.email.replace(/\D/g, '') || '-' : '-');
   const isGraded = s.status === 'graded' || (s.grade !== null && s.grade !== undefined) || (s.score !== null && s.score !== undefined);
   const scoreVal = s.grade !== null && s.grade !== undefined ? Number(s.grade) : (s.score !== null && s.score !== undefined ? Number(s.score) : null);
   return {
@@ -78,7 +78,7 @@ function mapSubmissionItem(s) {
     studentNis: nis,
     studentAvatar: s.student?.fullName?.charAt(0) || 'S',
     avatar: s.student?.fullName?.charAt(0) || 'S',
-    submittedAt: s.submissionDate || s.submittedAt ? formatIndoDate(s.submissionDate || s.submittedAt) : 'Tepat Waktu',
+    submittedAt: s.submissionDate || s.submittedAt ? formatIndoDate(s.submissionDate || s.submittedAt) : '-',
     status: s.status || (isGraded ? 'graded' : 'submitted'),
     isGraded: isGraded,
     score: scoreVal,
@@ -270,7 +270,7 @@ export default function AssignmentsPage() {
             const unsubmittedStudents = courseData.enrolled_students
               .filter((st) => !submittedStudentIds.has(st.id))
               .map((st) => {
-                const nis = st.studentNumber || (st.email ? st.email.replace(/\D/g, '') || '4072' : '4072');
+                const nis = st.studentNumber || st.idNumber || (st.email ? st.email.replace(/\D/g, '') || '-' : '-');
                 return {
                   id: `unsub-${st.id}`,
                   studentId: st.id,
@@ -445,10 +445,15 @@ export default function AssignmentsPage() {
         });
         showToast(`Tugas "${savedData.title}" berhasil diperbarui.`);
       } else {
+        const targetCourseId = savedData.classId || courses[0]?.id;
+        if (!targetCourseId) {
+          throw new Error('Silakan pilih kelas terlebih dahulu untuk menerbitkan tugas.');
+        }
+
         await createAssignmentApi({
           title: savedData.title,
           description: savedData.instructions,
-          courseId: savedData.classId || courses[0]?.id || '19eef423-357b-4153-bedc-bd958cada90d',
+          courseId: targetCourseId,
           dueDate: savedData.deadline || new Date(Date.now() + 7 * 86400000).toISOString(),
           instructions: savedData.instructions,
           maxScore: Number(savedData.maxScore) || 100
@@ -480,7 +485,7 @@ export default function AssignmentsPage() {
               const unsubmittedStudents = courseData.enrolled_students
                 .filter((st) => !submittedStudentIds.has(st.id))
                 .map((st) => {
-                  const nis = st.studentNumber || (st.email ? st.email.replace(/\D/g, '') || '4072' : '4072');
+                  const nis = st.studentNumber || st.idNumber || (st.email ? st.email.replace(/\D/g, '') || '-' : '-');
                   return {
                     id: `unsub-${st.id}`,
                     studentId: st.id,
