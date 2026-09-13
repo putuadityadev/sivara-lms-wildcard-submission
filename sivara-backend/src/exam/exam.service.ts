@@ -68,7 +68,15 @@ export class ExamService {
 
       // Normalize options: array of strings or array of { id, text } objects
       let options = q.options;
-      if (Array.isArray(options)) {
+      if (type === QuestionType.ESSAY) {
+        if (q.rubric) {
+          options = [{ rubric: String(q.rubric) }];
+        } else if (Array.isArray(options) && options.length > 0 && options[0]?.rubric) {
+          options = options;
+        } else {
+          options = [];
+        }
+      } else if (Array.isArray(options)) {
         options = options.map((opt, oIdx) => {
           if (typeof opt === 'object' && opt !== null && opt.text !== undefined) {
             return { id: opt.id || String.fromCharCode(97 + oIdx), text: String(opt.text) };
@@ -81,7 +89,9 @@ export class ExamService {
 
       // Normalize correct_answer: index number or string letter ('a', 'b', 'c', 'd')
       let correctAnswer = q.correct_answer ?? q.correctAnswer;
-      if (typeof correctAnswer === 'number') {
+      if (type === QuestionType.ESSAY) {
+        correctAnswer = typeof correctAnswer === 'string' && correctAnswer.length <= 50 ? correctAnswer.trim() : null;
+      } else if (typeof correctAnswer === 'number') {
         correctAnswer = String.fromCharCode(97 + correctAnswer);
       } else if (typeof correctAnswer === 'string') {
         correctAnswer = correctAnswer.trim().toLowerCase();
@@ -97,7 +107,7 @@ export class ExamService {
         type,
         text: String(q.text || ''),
         options,
-        correct_answer: type === QuestionType.ESSAY ? null : correctAnswer,
+        correct_answer: correctAnswer,
         weight,
         order,
       });
@@ -434,6 +444,29 @@ export class ExamService {
     return this.questionRepository.save(normalized[0]);
   }
 
+  async addQuestionsBulk(examId: string, rawQuestions: any[]) {
+    await this.findOne(examId);
+
+    const activeSessions = await this.sessionRepository.count({
+      where: { exam_id: examId, status: Not(SessionStatus.NOT_STARTED) },
+    });
+    if (activeSessions > 0) {
+      throw new BadRequestException('Tidak dapat menambah butir soal karena ujian sudah mulai dikerjakan');
+    }
+
+    if (!rawQuestions || !Array.isArray(rawQuestions) || rawQuestions.length === 0) {
+      return [];
+    }
+
+    const currentCount = await this.questionRepository.count({ where: { exam_id: examId } });
+    const questionsWithOrder = rawQuestions.map((q, idx) => ({
+      ...q,
+      order: q.order ?? (currentCount + idx + 1),
+    }));
+    const normalized = this.normalizeQuestions(questionsWithOrder, examId);
+    return this.questionRepository.save(normalized);
+  }
+
   async updateQuestion(examId: string, questionId: string, data: Partial<CreateQuestionDto>) {
     const question = await this.questionRepository.findOne({
       where: { id: questionId, exam_id: examId },
@@ -580,6 +613,30 @@ export class ExamService {
     return sessions.map((s) => {
       const score = Number(s.final_score || 0);
       const isPassed = score >= kkm;
+
+      let durationSpent = '-';
+      if (s.started_at && s.submitted_at) {
+        const diffMs = new Date(s.submitted_at).getTime() - new Date(s.started_at).getTime();
+        if (diffMs > 0) {
+          const mins = Math.floor(diffMs / 60000);
+          const secs = Math.floor((diffMs % 60000) / 1000);
+          durationSpent = mins > 0 ? `${mins} Menit` : `${secs} Detik`;
+        }
+      }
+
+      const correctCount = (s.responses || []).filter((r) => r.is_correct === true).length;
+      const wrongCount = (s.responses || []).filter((r) => r.is_correct === false).length;
+
+      const answers: Record<string, string | null> = {};
+      (s.responses || []).forEach((r) => {
+        if (r.question_id) {
+          answers[r.question_id] = r.answer;
+        }
+        if (r.question?.order) {
+          answers[String(r.question.order)] = r.answer;
+        }
+      });
+
       return {
         id: s.id,
         sessionId: s.id,
@@ -587,7 +644,12 @@ export class ExamService {
         name: s.student?.fullName || (s.student as any)?.full_name || 'Siswa',
         nis: s.student?.IDNumber || (s.student as any)?.id_number || '-',
         score,
+        startedAt: s.started_at,
         submittedAt: s.submitted_at,
+        durationSpent,
+        correctCount,
+        wrongCount,
+        answers,
         status: isPassed ? 'passed' : 'remedial',
         statusLabel: isPassed ? 'Tuntas' : 'Remedial',
         isLate: s.is_late_submission,

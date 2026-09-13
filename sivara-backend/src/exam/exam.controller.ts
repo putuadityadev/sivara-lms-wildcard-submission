@@ -68,8 +68,16 @@ export class ExamController {
     @Param('id') id: string,
     @Body() createQuestionDto: CreateQuestionDto,
   ) {
-    console.log('DEBUG: addQuestion payload:', createQuestionDto);
     return this.examService.addQuestion(id, createQuestionDto);
+  }
+
+  @Post(':id/questions/bulk')
+  @Roles(UserRole.TEACHER, UserRole.ADMIN)
+  addQuestionsBulk(
+    @Param('id') id: string,
+    @Body('questions') questions: any[],
+  ) {
+    return this.examService.addQuestionsBulk(id, questions);
   }
 
   @Patch(':id/questions/:questionId')
