@@ -17,6 +17,7 @@ import { CreateExamDto } from './dto/create-exam.dto';
 import { UpdateExamDto } from './dto/update-exam.dto';
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { AcademicYearContextService } from '../academic-year/services/academic-year-context.service';
+import { UserRole } from '../user/entities/user.entity';
 
 @Injectable({ scope: Scope.REQUEST })
 export class ExamService {
@@ -289,7 +290,24 @@ export class ExamService {
     return this.findOne(savedExam.id);
   }
 
-  async findAll() {
+  private async verifyExamOwnership(examId: string, user?: any): Promise<Exam> {
+    const exam = await this.examRepository.findOne({
+      where: { id: examId },
+      relations: ['questions', 'subject', 'created_by', 'course', 'course.class', 'session', 'sessions'],
+    });
+    if (!exam) throw new NotFoundException('Ujian tidak ditemukan');
+
+    if (user && user.role === UserRole.TEACHER) {
+      const isCreator = exam.created_by_id === user.id;
+      const isCourseTeacher = exam.course?.teacher_id === user.id;
+      if (!isCreator && !isCourseTeacher) {
+        throw new ForbiddenException('Anda tidak memiliki izin untuk mengelola ujian ini');
+      }
+    }
+    return exam;
+  }
+
+  async findAll(user?: any) {
     let whereCondition: any = {};
     try {
       const academicYearId = AcademicYearContextService.getAcademicYearId();
@@ -298,6 +316,43 @@ export class ExamService {
       }
     } catch (error) {
       // Not tracked
+    }
+
+    if (user && user.role === UserRole.TEACHER) {
+      const teacherCourses = await this.courseRepository.find({
+        where: { teacher_id: user.id },
+        select: ['id'],
+      });
+      const teacherCourseIds = teacherCourses.map((c) => c.id);
+
+      const queryBuilder = this.examRepository
+        .createQueryBuilder('exam')
+        .leftJoinAndSelect('exam.questions', 'questions')
+        .leftJoinAndSelect('exam.subject', 'subject')
+        .leftJoinAndSelect('exam.created_by', 'created_by')
+        .leftJoinAndSelect('exam.course', 'course')
+        .leftJoinAndSelect('course.class', 'class')
+        .leftJoinAndSelect('exam.session', 'session')
+        .leftJoinAndSelect('exam.sessions', 'sessions');
+
+      if (whereCondition.academic_year_id) {
+        queryBuilder.where('exam.academic_year_id = :academicYearId', {
+          academicYearId: whereCondition.academic_year_id,
+        });
+      }
+
+      if (teacherCourseIds.length > 0) {
+        queryBuilder.andWhere(
+          '(exam.created_by_id = :userId OR exam.course_id IN (:...courseIds))',
+          { userId: user.id, courseIds: teacherCourseIds },
+        );
+      } else {
+        queryBuilder.andWhere('exam.created_by_id = :userId', { userId: user.id });
+      }
+
+      queryBuilder.orderBy('exam.created_at', 'DESC');
+      const exams = await queryBuilder.getMany();
+      return exams.map((exam) => this.enrichExamMetrics(exam));
     }
 
     const exams = await this.examRepository.find({
@@ -309,21 +364,13 @@ export class ExamService {
     return exams.map((exam) => this.enrichExamMetrics(exam));
   }
 
-  async findOne(id: string) {
-    const exam = await this.examRepository.findOne({
-      where: { id },
-      relations: ['questions', 'subject', 'created_by', 'course', 'course.class', 'session', 'sessions'],
-    });
-    if (!exam) throw new NotFoundException('Ujian tidak ditemukan');
+  async findOne(id: string, user?: any) {
+    const exam = await this.verifyExamOwnership(id, user);
     return this.enrichExamMetrics(exam);
   }
 
-  async updateExam(id: string, updateDto: UpdateExamDto) {
-    const exam = await this.examRepository.findOne({
-      where: { id },
-      relations: ['questions', 'sessions'],
-    });
-    if (!exam) throw new NotFoundException('Ujian tidak ditemukan');
+  async updateExam(id: string, updateDto: UpdateExamDto, user?: any) {
+    const exam = await this.verifyExamOwnership(id, user);
 
     // Check if students have already submitted or started
     const activeSessionCount = await this.sessionRepository.count({
@@ -399,12 +446,11 @@ export class ExamService {
       }
     }
 
-    return this.findOne(id);
+    return this.findOne(id, user);
   }
 
-  async deleteExam(id: string) {
-    const exam = await this.examRepository.findOne({ where: { id } });
-    if (!exam) throw new NotFoundException('Ujian tidak ditemukan');
+  async deleteExam(id: string, user?: any) {
+    const exam = await this.verifyExamOwnership(id, user);
 
     // Check if any student sessions exist
     const sessionCount = await this.sessionRepository.count({ where: { exam_id: id } });
@@ -420,17 +466,16 @@ export class ExamService {
 
   // ─── Questions ──────────────────────────────────────────────────────────────
 
-  async getExamQuestions(examId: string) {
-    await this.findOne(examId); // validates exam exists
+  async getExamQuestions(examId: string, user?: any) {
+    await this.verifyExamOwnership(examId, user);
     return this.questionRepository.find({
       where: { exam_id: examId },
       order: { order: 'ASC' },
     });
   }
 
-  async addQuestion(examId: string, validateDto: CreateQuestionDto) {
-    const exam = await this.examRepository.findOne({ where: { id: examId } });
-    if (!exam) throw new NotFoundException('Ujian tidak ditemukan');
+  async addQuestion(examId: string, validateDto: CreateQuestionDto, user?: any) {
+    await this.verifyExamOwnership(examId, user);
 
     const activeSessions = await this.sessionRepository.count({
       where: { exam_id: examId, status: Not(SessionStatus.NOT_STARTED) },
@@ -444,8 +489,8 @@ export class ExamService {
     return this.questionRepository.save(normalized[0]);
   }
 
-  async addQuestionsBulk(examId: string, rawQuestions: any[]) {
-    await this.findOne(examId);
+  async addQuestionsBulk(examId: string, rawQuestions: any[], user?: any) {
+    await this.verifyExamOwnership(examId, user);
 
     const activeSessions = await this.sessionRepository.count({
       where: { exam_id: examId, status: Not(SessionStatus.NOT_STARTED) },
@@ -467,7 +512,9 @@ export class ExamService {
     return this.questionRepository.save(normalized);
   }
 
-  async updateQuestion(examId: string, questionId: string, data: Partial<CreateQuestionDto>) {
+  async updateQuestion(examId: string, questionId: string, data: Partial<CreateQuestionDto>, user?: any) {
+    await this.verifyExamOwnership(examId, user);
+
     const question = await this.questionRepository.findOne({
       where: { id: questionId, exam_id: examId },
     });
@@ -485,7 +532,9 @@ export class ExamService {
     return this.questionRepository.save(question);
   }
 
-  async deleteQuestion(examId: string, questionId: string) {
+  async deleteQuestion(examId: string, questionId: string, user?: any) {
+    await this.verifyExamOwnership(examId, user);
+
     const question = await this.questionRepository.findOne({
       where: { id: questionId, exam_id: examId },
     });
@@ -503,12 +552,8 @@ export class ExamService {
 
   // ─── Publish ─────────────────────────────────────────────────────────────────
 
-  async publishExam(id: string) {
-    const exam = await this.examRepository.findOne({
-      where: { id },
-      relations: ['questions'],
-    });
-    if (!exam) throw new NotFoundException('Ujian tidak ditemukan');
+  async publishExam(id: string, user?: any) {
+    const exam = await this.verifyExamOwnership(id, user);
 
     if (!exam.questions || exam.questions.length === 0) {
       throw new BadRequestException('Ujian harus memiliki minimal 1 butir soal sebelum diterbitkan');
@@ -540,12 +585,11 @@ export class ExamService {
     exam.token = token;
     await this.examRepository.save(exam);
 
-    return this.findOne(id);
+    return this.findOne(id, user);
   }
 
-  async toggleScorePublished(id: string, score_published: boolean) {
-    const exam = await this.examRepository.findOne({ where: { id } });
-    if (!exam) throw new NotFoundException('Ujian tidak ditemukan');
+  async toggleScorePublished(id: string, score_published: boolean, user?: any) {
+    const exam = await this.verifyExamOwnership(id, user);
     exam.score_published = score_published;
     await this.examRepository.save(exam);
     return { message: 'Berhasil mengubah status publikasi nilai', score_published };
@@ -553,7 +597,8 @@ export class ExamService {
 
   // ─── Grading & Results ───────────────────────────────────────────────────────
 
-  async getGradingList(examId: string) {
+  async getGradingList(examId: string, user?: any) {
+    await this.verifyExamOwnership(examId, user);
     return this.sessionRepository.find({
       where: { exam_id: examId, status: SessionStatus.NEEDS_GRADING },
       relations: ['student', 'responses', 'responses.question'],
@@ -564,7 +609,10 @@ export class ExamService {
     examId: string,
     sessionId: string,
     gradingData: { question_id: string; score: number }[],
+    user?: any,
   ) {
+    await this.verifyExamOwnership(examId, user);
+
     const session = await this.sessionRepository.findOne({
       where: { id: sessionId, exam_id: examId },
     });
@@ -600,8 +648,8 @@ export class ExamService {
     return session;
   }
 
-  async getResults(examId: string) {
-    const exam = await this.examRepository.findOne({ where: { id: examId } });
+  async getResults(examId: string, user?: any) {
+    const exam = await this.verifyExamOwnership(examId, user);
     const kkm = exam?.kkm || 75;
 
     const sessions = await this.sessionRepository.find({

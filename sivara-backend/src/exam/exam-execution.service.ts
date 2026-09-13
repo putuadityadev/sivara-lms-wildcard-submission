@@ -323,6 +323,10 @@ export class ExamExecutionService {
 
     const safeQuestions = exam.questions.map((q) => {
       const { correct_answer, ...safeQ } = q;
+      // Strip rubric/options for essay questions to prevent answer key leak
+      if (safeQ.type === QuestionType.ESSAY) {
+        return { ...safeQ, options: [] };
+      }
       return safeQ;
     });
 
