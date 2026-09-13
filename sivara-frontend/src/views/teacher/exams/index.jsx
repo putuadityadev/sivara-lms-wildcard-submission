@@ -99,16 +99,16 @@ export default function ExamsPage() {
     try {
       const res = await getTeacherExamsApi();
       const rawList = Array.isArray(res) ? res : (res?.data || []);
+      const newMap = {};
       if (rawList && rawList.length > 0) {
         const adapted = rawList.map(adaptTeacherExam).filter(Boolean);
-        const newMap = {};
         adapted.forEach((ex) => {
           const cId = ex.classId;
           if (!newMap[cId]) newMap[cId] = [];
           newMap[cId].push(ex);
         });
-        setExamsMap(newMap);
       }
+      setExamsMap(newMap);
     } catch (err) {
       console.warn('Could not load teacher exams from backend:', err);
     } finally {

@@ -179,9 +179,15 @@ export default function CopyExamQuestionModal({
                             <Typography variant="body2" sx={{ fontWeight: 600, color: 'grey.900' }}>
                               {idx + 1}. {q.text}
                             </Typography>
-                            <Typography variant="caption" sx={{ color: 'grey.500', display: 'block', mt: 0.5 }}>
-                              Kunci: Opsi {String.fromCharCode(65 + (q.correctAnswer || 0))} ({q.options?.[q.correctAnswer] || '-'}) • Bobot: {q.points || 10} Poin
-                            </Typography>
+                            {q.type === 'essay' ? (
+                              <Typography variant="caption" sx={{ color: 'secondary.main', fontWeight: 600, display: 'block', mt: 0.5 }}>
+                                Tipe: Esai / Uraian • Bobot: {q.points || 20} Poin{q.rubric ? ` • Rubrik: ${q.rubric.slice(0, 45)}...` : ''}
+                              </Typography>
+                            ) : (
+                              <Typography variant="caption" sx={{ color: 'grey.500', display: 'block', mt: 0.5 }}>
+                                Kunci: Opsi {String.fromCharCode(65 + (q.correctAnswer || 0))} ({q.options?.[q.correctAnswer] || '-'}) • Bobot: {q.points || 10} Poin
+                              </Typography>
+                            )}
                           </Box>
                         </Stack>
                       </Card>

@@ -153,11 +153,18 @@ export default function AnswerSheetModal({
                 }
               }
 
-              const hasAnswered = studentAnswerIdx !== -1;
-              const isCorrect =
-                resp?.is_correct !== undefined && resp?.is_correct !== null
-                  ? Boolean(resp.is_correct)
-                  : hasAnswered && studentAnswerIdx === q.correctAnswer;
+              const isEssay = q.type === 'essay';
+              const hasAnswered = isEssay
+                ? Boolean(answerValue && String(answerValue).trim() !== '')
+                : studentAnswerIdx !== -1;
+
+              const isCorrect = isEssay
+                ? (resp?.is_correct !== undefined && resp?.is_correct !== null
+                    ? Boolean(resp.is_correct)
+                    : hasAnswered && Number(resp?.score || 0) > 0)
+                : (resp?.is_correct !== undefined && resp?.is_correct !== null
+                    ? Boolean(resp.is_correct)
+                    : hasAnswered && studentAnswerIdx === q.correctAnswer);
 
               return (
                 <Card
@@ -174,7 +181,7 @@ export default function AnswerSheetModal({
                     <Stack direction="row" spacing={1} alignItems="center">
                       <Chip
                         icon={!hasAnswered ? <IconX size="14px" /> : isCorrect ? <IconCheck size="14px" /> : <IconX size="14px" />}
-                        label={`Soal ${idx + 1}`}
+                        label={isEssay ? `Soal ${idx + 1} (Esai)` : `Soal ${idx + 1} (PG)`}
                         size="small"
                         sx={{
                           fontWeight: 700,
@@ -183,7 +190,17 @@ export default function AnswerSheetModal({
                         }}
                       />
                       <Typography variant="caption" sx={{ fontWeight: 600, color: !hasAnswered ? 'grey.600' : isCorrect ? 'success.dark' : 'error.dark' }}>
-                        {!hasAnswered ? 'Tidak Dijawab' : isCorrect ? `+${q.points || 5} Poin (Benar)` : `0 Poin (Salah)`}
+                        {isEssay
+                          ? (!hasAnswered
+                              ? 'Tidak Dijawab (0 Poin)'
+                              : resp?.score !== undefined && resp?.score !== null
+                              ? `+${resp.score} / ${q.points || 20} Poin`
+                              : `Menunggu Penilaian (Bobot: ${q.points || 20} Poin)`)
+                          : (!hasAnswered
+                              ? 'Tidak Dijawab'
+                              : isCorrect
+                              ? `+${q.points || 5} Poin (Benar)`
+                              : `0 Poin (Salah)`)}
                       </Typography>
                     </Stack>
                   </Stack>
@@ -192,60 +209,106 @@ export default function AnswerSheetModal({
                     {q.text}
                   </Typography>
 
-                  <Stack spacing={0.75}>
-                    {(q.options || []).map((opt, optIdx) => {
-                      const isStudentChoice = studentAnswerIdx === optIdx;
-                      const isCorrectChoice = q.correctAnswer === optIdx;
-
-                      let optBg = 'transparent';
-                      let optColor = 'grey.800';
-                      let optBorder = 'transparent';
-
-                      if (isCorrectChoice) {
-                        optBg = '#e8f5e9';
-                        optColor = '#1b5e20';
-                        optBorder = '#a5d6a7';
-                      } else if (isStudentChoice && !isCorrect) {
-                        optBg = '#ffebee';
-                        optColor = '#b71c1c';
-                        optBorder = '#ef9a9a';
-                      }
-
-                      return (
-                        <Box
-                          key={optIdx}
+                  {isEssay ? (
+                    <Box sx={{ mt: 1 }}>
+                      <Box
+                        sx={{
+                          p: 1.5,
+                          borderRadius: '6px',
+                          bgcolor: hasAnswered ? 'background.paper' : 'grey.100',
+                          border: `1px solid ${hasAnswered ? theme.palette.grey[300] : theme.palette.grey[200]}`
+                        }}
+                      >
+                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'grey.700', display: 'block', mb: 0.5 }}>
+                          Jawaban Teks Siswa:
+                        </Typography>
+                        <Typography
+                          variant="body2"
                           sx={{
-                            px: 1.5,
-                            py: 0.75,
-                            borderRadius: '6px',
-                            bgcolor: optBg,
-                            border: `1px solid ${optBorder}`,
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center'
+                            color: hasAnswered ? 'grey.900' : 'grey.500',
+                            fontStyle: hasAnswered ? 'normal' : 'italic',
+                            whiteSpace: 'pre-wrap'
                           }}
                         >
-                          <Typography variant="caption" sx={{ fontWeight: isStudentChoice || isCorrectChoice ? 700 : 500, color: optColor }}>
-                            <strong>{String.fromCharCode(65 + optIdx)}.</strong> {opt}
-                          </Typography>
+                          {hasAnswered ? answerValue : '(Siswa tidak mengisikan teks jawaban pada butir soal ini)'}
+                        </Typography>
+                      </Box>
 
-                          {isStudentChoice && (
-                            <Chip
-                              label={isCorrect ? 'Jawaban Siswa (Tepat)' : 'Pilihan Siswa'}
-                              size="small"
-                              sx={{
-                                height: '18px',
-                                fontSize: '0.65rem',
-                                fontWeight: 700,
-                                bgcolor: isCorrect ? '#c8e6c9' : '#ffcdd2',
-                                color: isCorrect ? '#1b5e20' : '#b71c1c'
-                              }}
-                            />
-                          )}
+                      {q.rubric && (
+                        <Box
+                          sx={{
+                            mt: 1,
+                            p: 1.25,
+                            borderRadius: '6px',
+                            bgcolor: 'secondary.light',
+                            border: `1px dashed ${theme.palette.secondary.main}`
+                          }}
+                        >
+                          <Typography variant="caption" sx={{ fontWeight: 700, color: 'secondary.dark', display: 'block', mb: 0.25 }}>
+                            Pedoman Rubrik / Kunci Acuan Guru:
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: 'secondary.dark', whiteSpace: 'pre-wrap' }}>
+                            {q.rubric}
+                          </Typography>
                         </Box>
-                      );
-                    })}
-                  </Stack>
+                      )}
+                    </Box>
+                  ) : (
+                    <Stack spacing={0.75}>
+                      {(q.options || []).map((opt, optIdx) => {
+                        const isStudentChoice = studentAnswerIdx === optIdx;
+                        const isCorrectChoice = q.correctAnswer === optIdx;
+
+                        let optBg = 'transparent';
+                        let optColor = 'grey.800';
+                        let optBorder = 'transparent';
+
+                        if (isCorrectChoice) {
+                          optBg = '#e8f5e9';
+                          optColor = '#1b5e20';
+                          optBorder = '#a5d6a7';
+                        } else if (isStudentChoice && !isCorrect) {
+                          optBg = '#ffebee';
+                          optColor = '#b71c1c';
+                          optBorder = '#ef9a9a';
+                        }
+
+                        return (
+                          <Box
+                            key={optIdx}
+                            sx={{
+                              px: 1.5,
+                              py: 0.75,
+                              borderRadius: '6px',
+                              bgcolor: optBg,
+                              border: `1px solid ${optBorder}`,
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center'
+                            }}
+                          >
+                            <Typography variant="caption" sx={{ fontWeight: isStudentChoice || isCorrectChoice ? 700 : 500, color: optColor }}>
+                              <strong>{String.fromCharCode(65 + optIdx)}.</strong> {opt}
+                            </Typography>
+
+                            {isStudentChoice && (
+                              <Chip
+                                label={isCorrect ? 'Jawaban Siswa (Tepat)' : 'Pilihan Siswa'}
+                                size="small"
+                                sx={{
+                                  height: '18px',
+                                  fontSize: '0.65rem',
+                                  fontWeight: 700,
+                                  bgcolor: isCorrect ? '#c8e6c9' : '#ffcdd2',
+                                  color: isCorrect ? '#1b5e20' : '#b71c1c'
+                                }}
+                              />
+                            )}
+                          </Box>
+                        );
+                      })}
+                    </Stack>
+                  )}
                 </Card>
               );
             })
