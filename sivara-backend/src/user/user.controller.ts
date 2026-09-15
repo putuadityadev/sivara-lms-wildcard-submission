@@ -13,6 +13,7 @@ import {
   ValidationPipe,
   ParseIntPipe,
   Query,
+  BadRequestException,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -32,7 +33,7 @@ import {
   getSchemaPath,
 } from '@nestjs/swagger';
 import type { Request as ExpressRequest } from 'express';
-import { UserService } from './user.service';
+import { TenantUserService } from './tenant-user.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserResponseDto } from './dto/user-response.dto';
@@ -60,7 +61,7 @@ type AuthenticatedRequest = ExpressRequest & { user: UserResponseDto };
 @Controller('user')
 @UseGuards(TenantGuard) // Requirement 7.1: Enforce tenant context validation
 export class UserController {
-  constructor(private readonly userService: UserService) {}
+  constructor(private readonly tenantUserService: TenantUserService) {}
 
   // Public endpoint untuk register - TIDAK perlu authentication
   @Post()
@@ -124,10 +125,27 @@ export class UserController {
   async create(
     @Body(ValidationPipe) createUserDto: CreateUserDto,
   ): Promise<SuccessResponseDto<UserResponseDto>> {
-    const user = await this.userService.create(createUserDto);
+    const user = await this.tenantUserService.create(createUserDto);
     return new SuccessResponseDto(
       'User created successfully',
       user,
+      HttpStatus.CREATED,
+    );
+  }
+
+  @Post('bulk-create')
+  @HttpCode(HttpStatus.CREATED)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.PRINCIPAL)
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Bulk create users/staff' })
+  async bulkCreate(
+    @Body() body: { users: CreateUserDto[] },
+  ): Promise<SuccessResponseDto<any>> {
+    const result = await this.tenantUserService.bulkCreate(body.users || []);
+    return new SuccessResponseDto(
+      'Bulk staff creation completed',
+      result,
       HttpStatus.CREATED,
     );
   }
@@ -189,7 +207,7 @@ export class UserController {
   async findAll(
     @Query('role') role?: UserRole,
   ): Promise<SuccessResponseDto<UserResponseDto[]>> {
-    const users = await this.userService.findAll(role);
+    const users = await this.tenantUserService.findAll(role);
     return new SuccessResponseDto('Users retrieved successfully', users);
   }
 
@@ -239,7 +257,7 @@ export class UserController {
   async getMyProfile(
     @Request() req: AuthenticatedRequest,
   ): Promise<SuccessResponseDto<UserResponseDto>> {
-    const user = await this.userService.findOne(req.user.id);
+    const user = await this.tenantUserService.findOne(req.user.id);
     return new SuccessResponseDto('Profile retrieved successfully', user);
   }
 
@@ -321,7 +339,7 @@ export class UserController {
     @Request() req: AuthenticatedRequest,
     @Body(ValidationPipe) updateUserDto: UpdateUserDto,
   ): Promise<SuccessResponseDto<UserResponseDto>> {
-    const user = await this.userService.update(req.user.id, updateUserDto);
+    const user = await this.tenantUserService.update(req.user.id, updateUserDto);
     return new SuccessResponseDto('Profile updated successfully', user);
   }
 
@@ -388,7 +406,7 @@ export class UserController {
   async findOne(
     @Param('id') id: string,
   ): Promise<SuccessResponseDto<UserResponseDto>> {
-    const user = await this.userService.findOne(id);
+    const user = await this.tenantUserService.findOne(id);
     return new SuccessResponseDto('User retrieved successfully', user);
   }
 
@@ -481,17 +499,35 @@ export class UserController {
     },
   })
   async update(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id') id: string,
     @Body(ValidationPipe) updateUserDto: UpdateUserDto,
     @Request() req: AuthenticatedRequest,
   ): Promise<SuccessResponseDto<UserResponseDto>> {
     // Prevent user from changing their own role
-    if (req.user.id === id.toString() && updateUserDto.role) {
+    if (req.user.id === id && updateUserDto.role) {
       delete updateUserDto.role;
     }
 
-    const user = await this.userService.update(id.toString(), updateUserDto);
+    const user = await this.tenantUserService.update(id, updateUserDto);
     return new SuccessResponseDto('User updated successfully', user);
+  }
+
+  // Admin reset password endpoint
+  @Post(':id/reset-password')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiBearerAuth('access-token')
+  @ApiOperation({
+    summary: 'Reset user password',
+    description: 'Accessible only to ADMIN role. Resets password for specified user.',
+  })
+  async resetPassword(
+    @Param('id') id: string,
+    @Body() body: { password?: string },
+  ): Promise<SuccessResponseDto<{ temporaryPassword: string }>> {
+    const result = await this.tenantUserService.resetPassword(id, body?.password);
+    return new SuccessResponseDto('Password reset successfully', result);
   }
 
   // Protected endpoint - perlu authentication dan role
@@ -566,10 +602,10 @@ export class UserController {
   ): Promise<SuccessResponseDto<{ deletedId: string }>> {
     // Prevent admin from deleting their own account
     if (req.user.id === id) {
-      throw new Error('Cannot delete your own account');
+      throw new BadRequestException('Cannot delete your own account');
     }
 
-    await this.userService.remove(id);
+    await this.tenantUserService.remove(id);
     return new SuccessResponseDto('User deleted successfully', {
       deletedId: id,
     });

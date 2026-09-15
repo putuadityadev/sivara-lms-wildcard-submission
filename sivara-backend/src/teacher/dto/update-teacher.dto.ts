@@ -34,4 +34,36 @@ export class UpdateTeacherDto extends PartialType(CreateTeacherDto) {
   @IsOptional()
   @IsString()
   IDNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  employeeNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  department?: string;
+
+  @IsOptional()
+  @IsString()
+  specialization?: string;
+
+  @IsOptional()
+  @IsString()
+  educationLevel?: string;
+
+  @IsOptional()
+  @IsString()
+  certification?: string;
+
+  @IsOptional()
+  @IsString()
+  phoneNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  address?: string;
+
+  @IsOptional()
+  @IsString()
+  gender?: string;
 }

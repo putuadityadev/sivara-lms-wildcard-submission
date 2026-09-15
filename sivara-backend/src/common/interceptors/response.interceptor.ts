@@ -46,6 +46,11 @@ export class ResponseInterceptor<T>
 
     return next.handle().pipe(
       map((data) => {
+        // If response is already committed (e.g. streaming or sendFile)
+        if (response.headersSent) {
+          return data;
+        }
+
         // Pass-through: Controller already returns a wrapped response
         // (e.g. SuccessResponseDto or BaseResponseDto)
         if (data && data.success !== undefined && data.timestamp) {

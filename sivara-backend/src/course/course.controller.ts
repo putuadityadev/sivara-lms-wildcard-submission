@@ -59,6 +59,36 @@ export class CourseController {
     return this.courseService.create(createCourseDto);
   }
 
+  @Post('plotting')
+  @ApiOperation({ summary: 'Assign or update single cell course plotting' })
+  async assignPlotting(
+    @Body()
+    dto: {
+      academic_year_id: string;
+      subject_id: string;
+      class_id: string;
+      teacher_id: string | null;
+    },
+  ) {
+    return this.courseService.assignPlotting(dto);
+  }
+
+  @Post('batch-assign')
+  @ApiOperation({
+    summary: 'Batch assign teacher to multiple classes for a subject',
+  })
+  async batchAssign(
+    @Body()
+    dto: {
+      academic_year_id: string;
+      subject_id: string;
+      class_ids: string[];
+      teacher_id: string;
+    },
+  ) {
+    return this.courseService.batchAssignPlotting(dto);
+  }
+
   @Get()
   @ApiOperation({ summary: 'Get all courses' })
   @ApiQuery({
@@ -300,4 +330,3 @@ export class CourseController {
     return this.courseService.getCourseAssignments(id, sessionId);
   }
 }
-

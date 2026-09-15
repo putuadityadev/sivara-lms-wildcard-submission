@@ -16,6 +16,8 @@ import { ExamSession } from '../exam/entities/exam-session.entity';
 import { Supervision, SupervisionStatus } from '../supervision/entities/supervision.entity';
 import { LessonPlan } from '../supervision/entities/lesson-plan.entity';
 import { AcademicYear } from '../academic-year/entities/academic-year.entity';
+import { Subject } from '../subject/entities/subject.entity';
+import { SchoolSetting } from '../school-setting/entities/school-setting.entity';
 
 const DAY_MAP_INDO: Record<string, string> = {
   MONDAY: 'Senin',
@@ -70,6 +72,10 @@ export class DashboardService {
     private readonly lessonPlanRepository: Repository<LessonPlan>,
     @InjectTenantRepository(AcademicYear)
     private readonly academicYearRepository: Repository<AcademicYear>,
+    @InjectTenantRepository(Subject)
+    private readonly subjectRepository: Repository<Subject>,
+    @InjectTenantRepository(SchoolSetting)
+    private readonly schoolSettingRepository: Repository<SchoolSetting>,
   ) {}
 
   /**
@@ -726,6 +732,168 @@ export class DashboardService {
         averageScore: 88.5,
       },
       teacherPerformance,
+    };
+  }
+
+  async getAdminDashboard(userId: string) {
+    const adminUser = await this.userRepository.findOneBy({ id: userId });
+
+    const activeYear = await this.academicYearRepository.findOne({
+      where: { is_active: true },
+      order: { created_at: 'DESC' },
+    });
+
+    const schoolSettings = await this.schoolSettingRepository.find({
+      order: { createdAt: 'ASC' },
+      take: 1,
+    });
+    const school = schoolSettings[0] || null;
+
+    const [classesList, totalClasses] =
+      await this.classRepository.findAndCount({
+        relations: ['homeroom_teacher'],
+      });
+    const classesWithoutHomeroom = classesList.filter(
+      (c) => !c.homeroom_teacher_id,
+    ).length;
+
+    const totalStudents = await this.userRepository.count({
+      where: { role: UserRole.STUDENT },
+    });
+    const totalTeachers = await this.userRepository.count({
+      where: { role: UserRole.TEACHER },
+    });
+    const totalStaff = await this.userRepository.count({
+      where: { role: UserRole.ADMIN },
+    });
+
+    const totalSubjects = await this.subjectRepository.count();
+
+    const coursesQuery = activeYear ? { academic_year_id: activeYear.id } : {};
+    const courses = await this.courseRepository.find({
+      where: coursesQuery,
+      relations: ['teacher', 'subject', 'class'],
+      order: { updated_at: 'DESC' },
+    });
+
+    const expectedAllocations = totalClasses * totalSubjects;
+    const totalAllocations =
+      courses.length > 0
+        ? Math.max(courses.length, expectedAllocations)
+        : expectedAllocations;
+    const mappedCourses = courses.filter((c) => Boolean(c.teacher_id));
+    const mappedAllocations = mappedCourses.length;
+    const percentAllocated =
+      totalAllocations > 0
+        ? Math.round((mappedAllocations / totalAllocations) * 100)
+        : 0;
+
+    const adminTodos: any[] = [];
+    if (classesWithoutHomeroom > 0) {
+      adminTodos.push({
+        id: 'todo-homeroom',
+        title: `Tetapkan Wali Kelas untuk ${classesWithoutHomeroom} Rombel`,
+        description:
+          'Terdapat rombel kelas yang belum memiliki guru wali kelas definitif.',
+        category: 'academic',
+        priority: 'high',
+        dueDate: 'Segera',
+        actionUrl: '/admin/academic',
+        actionLabel: 'Atur Rombel',
+        isCompleted: false,
+      });
+    }
+
+    if (totalAllocations > mappedAllocations) {
+      const unmapped = totalAllocations - mappedAllocations;
+      adminTodos.push({
+        id: 'todo-courses',
+        title: `Lengkapi plotting guru KBM (${unmapped} alokasi kosong)`,
+        description:
+          'Terdapat mata pelajaran pada rombel yang belum memiliki guru pengampu terdaftar.',
+        category: 'academic',
+        priority: 'high',
+        dueDate: '10 Sep 2026',
+        actionUrl: '/admin/academic',
+        actionLabel: 'Buka Matriks',
+        isCompleted: false,
+      });
+    }
+
+    if (!activeYear) {
+      adminTodos.push({
+        id: 'todo-academic-year',
+        title: 'Aktifkan Tahun Ajaran Berjalan',
+        description:
+          'Belum ada tahun ajaran berstatus aktif di dalam sistem akademik.',
+        category: 'academic',
+        priority: 'high',
+        dueDate: 'Segera',
+        actionUrl: '/admin/academic',
+        actionLabel: 'Set Periode',
+        isCompleted: false,
+      });
+    }
+
+    if (!school || !school.npsn) {
+      adminTodos.push({
+        id: 'todo-settings',
+        title: 'Lengkapi identitas pokok & NPSN sekolah',
+        description:
+          'Nomor Pokok Sekolah Nasional dan alamat korespondensi belum dilengkapi.',
+        category: 'settings',
+        priority: 'medium',
+        dueDate: '15 Sep 2026',
+        actionUrl: '/admin/settings',
+        actionLabel: 'Pengaturan',
+        isCompleted: false,
+      });
+    }
+
+    const recentActivities = courses.slice(0, 5).map((c) => ({
+      id: c.id,
+      title: c.teacher ? 'Penugasan Guru Tersimpan' : 'Alokasi Mata Pelajaran',
+      description: c.teacher
+        ? `${c.teacher.fullName} ditugaskan pada ${c.name || 'Mata Pelajaran'}.`
+        : `Mata pelajaran ${c.name || ''} terdaftar di rombel.`,
+      time: new Date(c.updated_at || c.created_at).toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+      type: 'academic',
+    }));
+
+    return {
+      admin: {
+        name: adminUser?.fullName || 'Administrator',
+        role: 'Administrator Sekolah / Tata Usaha',
+        school: school?.schoolName || 'SMP Negeri 6 Denpasar',
+        npsn: school?.npsn || '50103456',
+        activePeriod: activeYear
+          ? `${activeYear.year} • Semester ${activeYear.semester === 1 ? 'Ganjil' : 'Genap'}`
+          : '2026/2027 • Semester Ganjil',
+        curriculum: 'Kurikulum Merdeka (Fase D)',
+        currentDate: new Intl.DateTimeFormat('id-ID', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        }).format(new Date()),
+      },
+      readinessStats: {
+        totalAllocations,
+        mappedAllocations,
+        percentAllocated,
+        totalClasses,
+        classesWithoutHomeroom,
+        totalStudents,
+        totalTeachers,
+        totalStaff,
+      },
+      adminTodos,
+      recentActivities,
     };
   }
 }

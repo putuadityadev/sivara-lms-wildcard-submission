@@ -48,6 +48,15 @@ import { TenantGuard } from '../multi-tenant/guards';
 export class SubjectController {
   constructor(private readonly subjectService: SubjectService) {}
 
+  @Post('seed-kurikulum-merdeka')
+  @ApiOperation({
+    summary: 'Seed default Kurikulum Merdeka Phase D subjects',
+    description: 'Populates standard 10 SMP subjects for Kurikulum Merdeka if not yet present.',
+  })
+  async seedKurikulumMerdeka() {
+    return this.subjectService.seedKurikulumMerdeka();
+  }
+
   @Post()
   @ApiOperation({
     summary: 'Create a new subject',

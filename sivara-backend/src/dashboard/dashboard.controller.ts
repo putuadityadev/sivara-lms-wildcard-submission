@@ -46,4 +46,12 @@ export class DashboardController {
   async getPrincipalDashboard() {
     return this.dashboardService.getPrincipalDashboard();
   }
+
+  @Get('admin')
+  @Roles(UserRole.ADMIN, UserRole.PRINCIPAL)
+  @ApiOperation({ summary: 'Get unified dashboard data for admin' })
+  @ApiResponse({ status: 200, description: 'Admin dashboard data retrieved successfully' })
+  async getAdminDashboard(@Req() req: any) {
+    return this.dashboardService.getAdminDashboard(req.user.id);
+  }
 }

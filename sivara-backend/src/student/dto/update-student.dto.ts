@@ -42,4 +42,32 @@ export class UpdateStudentDto extends PartialType(CreateStudentDto) {
     message: 'Grade must be one of: 7, 8, 9',
   })
   grade?: StudentGrade;
+
+  @IsOptional()
+  @IsString()
+  classId?: string;
+
+  @IsOptional()
+  @IsString()
+  phoneNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  parentName?: string;
+
+  @IsOptional()
+  @IsString()
+  parentPhone?: string;
+
+  @IsOptional()
+  @IsString()
+  gender?: string;
+
+  @IsOptional()
+  @IsString()
+  address?: string;
+
+  @IsOptional()
+  @IsString()
+  dateOfBirth?: string;
 }

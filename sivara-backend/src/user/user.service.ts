@@ -86,6 +86,24 @@ export class UserService {
     });
   }
 
+  async resetPassword(
+    id: string,
+    newPassword?: string,
+  ): Promise<{ temporaryPassword: string }> {
+    const user = await this.userRepository.findOneBy({ id });
+    if (!user) {
+      throw new NotFoundException(`User with ID ${id} not found`);
+    }
+
+    const tempPass =
+      newPassword || `Sivara@${Math.floor(1000 + Math.random() * 9000)}`;
+    user.password = await bcrypt.hash(tempPass, 10);
+    user.updatedAt = new Date();
+    await this.userRepository.save(user);
+
+    return { temporaryPassword: tempPass };
+  }
+
   async remove(id: string): Promise<{ affected: number; id: string }> {
     const user = await this.userRepository.findOneBy({ id });
     if (!user) {

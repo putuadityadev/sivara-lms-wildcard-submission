@@ -7,6 +7,8 @@ import {
   DeleteObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { join, dirname } from 'path';
+import { mkdirSync, writeFileSync } from 'fs';
 
 @Injectable()
 export class StorageService {
@@ -57,6 +59,16 @@ export class StorageService {
     key: string,
     contentType: string,
   ): Promise<string> {
+    // 1. Always save local cache copy so file is immediately accessible locally
+    try {
+      const localPath = join(process.cwd(), 'uploads', key);
+      mkdirSync(dirname(localPath), { recursive: true });
+      writeFileSync(localPath, fileBuffer);
+    } catch (e) {
+      this.logger.warn(`Could not save local cache for ${key}: ${e.message}`);
+    }
+
+    // 2. Upload to Cloudflare R2 bucket
     try {
       const command = new PutObjectCommand({
         Bucket: this.bucketName,
@@ -69,22 +81,45 @@ export class StorageService {
 
       const isProd =
         this.configService.get<string>('NODE_ENV') === 'production';
-      const publicDomain =
-        this.configService.get<string>('R2_PUBLIC_DOMAIN') ||
-        (isProd ? 'https://cdn.sivara.id' : undefined);
+      const customCdn = this.configService.get<string>('R2_CUSTOM_CDN');
 
-      if (publicDomain) {
-        // Remove trailing slash if present
-        const cleanDomain = publicDomain.replace(/\/$/, '');
+      if (isProd && customCdn) {
+        const cleanDomain = customCdn.replace(/\/$/, '');
         return `${cleanDomain}/${key}`;
       }
 
-      // Return the key if no public domain is configured
-      return key;
+      // Return streaming endpoint route /api/storage/${key}
+      return `/api/storage/${key}`;
     } catch (error) {
       this.logger.error(
         `Failed to upload file to R2 (${this.bucketName}): ${error.message}`,
         error.stack,
+      );
+      // Fallback to local storage endpoint if cloud bucket upload fails
+      return `/api/storage/${key}`;
+    }
+  }
+
+  async getFileStreamWithMetadata(key: string): Promise<{
+    stream: any;
+    contentType?: string;
+    contentLength?: number;
+  }> {
+    try {
+      const command = new GetObjectCommand({
+        Bucket: this.bucketName,
+        Key: key,
+      });
+
+      const item = await this.s3Client.send(command);
+      return {
+        stream: item.Body,
+        contentType: item.ContentType,
+        contentLength: item.ContentLength,
+      };
+    } catch (error) {
+      this.logger.error(
+        `Failed to get file stream from R2 (${key}): ${error.message}`,
       );
       throw error;
     }

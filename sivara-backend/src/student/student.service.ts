@@ -177,7 +177,7 @@ export class StudentService {
 
     // Apply enrollment status filter
     if (enrollmentStatus) {
-      queryBuilder.andWhere('student.enrollment_status = :enrollmentStatus', {
+      queryBuilder.andWhere('student.enrollmentStatus = :enrollmentStatus', {
         enrollmentStatus,
       });
     }
@@ -192,7 +192,7 @@ export class StudentService {
             ? 'user.IDNumber'
             : sortBy === 'grade'
               ? 'student.grade'
-              : 'student.created_at';
+              : 'student.createdAt';
 
     queryBuilder.orderBy(sortField, sortOrder);
 

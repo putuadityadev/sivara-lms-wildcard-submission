@@ -17,6 +17,8 @@ import { ExamSession } from '../exam/entities/exam-session.entity';
 import { Supervision } from '../supervision/entities/supervision.entity';
 import { LessonPlan } from '../supervision/entities/lesson-plan.entity';
 import { AcademicYear } from '../academic-year/entities/academic-year.entity';
+import { Subject } from '../subject/entities/subject.entity';
+import { SchoolSetting } from '../school-setting/entities/school-setting.entity';
 import { createTenantRepositoryProvider } from '../multi-tenant/providers';
 
 @Module({
@@ -37,6 +39,8 @@ import { createTenantRepositoryProvider } from '../multi-tenant/providers';
       Supervision,
       LessonPlan,
       AcademicYear,
+      Subject,
+      SchoolSetting,
     ]),
   ],
   controllers: [DashboardController],
@@ -57,6 +61,8 @@ import { createTenantRepositoryProvider } from '../multi-tenant/providers';
     createTenantRepositoryProvider(Supervision),
     createTenantRepositoryProvider(LessonPlan),
     createTenantRepositoryProvider(AcademicYear),
+    createTenantRepositoryProvider(Subject),
+    createTenantRepositoryProvider(SchoolSetting),
   ],
   exports: [DashboardService],
 })

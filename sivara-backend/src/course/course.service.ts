@@ -684,5 +684,65 @@ export class CourseService {
       // Non-blocking sync
     }
   }
+
+  async assignPlotting(dto: {
+    academic_year_id: string;
+    subject_id: string;
+    class_id: string;
+    teacher_id: string | null;
+  }) {
+    let course = await this.courseRepository.findOne({
+      where: {
+        academic_year_id: dto.academic_year_id,
+        subject_id: dto.subject_id,
+        class_id: dto.class_id,
+      },
+    });
+
+    if (course) {
+      course.teacher_id = dto.teacher_id;
+      course.updated_at = new Date();
+      return this.courseRepository.save(course);
+    }
+
+    const subject = await this.subjectRepository.findOneBy({
+      id: dto.subject_id,
+    });
+    const classEntity = await this.classRepository.findOneBy({
+      id: dto.class_id,
+    });
+    const courseName =
+      `${subject?.name || 'Mapel'} ${classEntity?.name || ''}`.trim();
+
+    course = this.courseRepository.create({
+      name: courseName,
+      academic_year_id: dto.academic_year_id,
+      subject_id: dto.subject_id,
+      class_id: dto.class_id,
+      teacher_id: dto.teacher_id,
+      is_active: true,
+    });
+
+    return this.courseRepository.save(course);
+  }
+
+  async batchAssignPlotting(dto: {
+    academic_year_id: string;
+    subject_id: string;
+    class_ids: string[];
+    teacher_id: string;
+  }) {
+    const results: Course[] = [];
+    for (const class_id of dto.class_ids) {
+      const res = await this.assignPlotting({
+        academic_year_id: dto.academic_year_id,
+        subject_id: dto.subject_id,
+        class_id,
+        teacher_id: dto.teacher_id,
+      });
+      results.push(res);
+    }
+    return results;
+  }
 }
 

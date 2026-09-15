@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, Scope } from '@nestjs/common';
 import { Repository } from 'typeorm';
-import { User } from './entities/user.entity';
+import { User, UserRole } from './entities/user.entity';
 import { InjectTenantRepository } from '../multi-tenant/decorators/inject-tenant-repository.decorator';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -119,6 +119,24 @@ export class TenantUserService {
     });
   }
 
+  async resetPassword(
+    id: string,
+    newPassword?: string,
+  ): Promise<{ temporaryPassword: string }> {
+    const user = await this.userRepository.findOneBy({ id });
+    if (!user) {
+      throw new NotFoundException(`User with ID ${id} not found`);
+    }
+
+    const tempPass =
+      newPassword || `Sivara@${Math.floor(1000 + Math.random() * 9000)}`;
+    user.password = await bcrypt.hash(tempPass, 10);
+    user.updatedAt = new Date();
+    await this.userRepository.save(user);
+
+    return { temporaryPassword: tempPass };
+  }
+
   async remove(id: string): Promise<{ affected: number; id: string }> {
     const user = await this.userRepository.findOneBy({ id });
     if (!user) {
@@ -127,5 +145,59 @@ export class TenantUserService {
 
     const result = await this.userRepository.delete(id);
     return { affected: result.affected || 0, id };
+  }
+
+  async bulkCreate(users: CreateUserDto[]): Promise<{
+    totalUsers: number;
+    successfulCreations: number;
+    failedCreations: number;
+    errors: Array<{ row: number; user: Partial<CreateUserDto>; error: string }>;
+    createdUsers: UserResponseDto[];
+  }> {
+    const results = {
+      totalUsers: users.length,
+      successfulCreations: 0,
+      failedCreations: 0,
+      errors: [] as Array<{ row: number; user: Partial<CreateUserDto>; error: string }>,
+      createdUsers: [] as UserResponseDto[],
+    };
+
+    for (let i = 0; i < users.length; i++) {
+      const u = users[i];
+      const row = i + 1;
+      try {
+        const existing = await this.userRepository.findOne({
+          where: [
+            { email: u.email },
+            ...(u.IDNumber ? [{ IDNumber: u.IDNumber }] : []),
+          ],
+        });
+        if (existing) {
+          results.failedCreations++;
+          results.errors.push({
+            row,
+            user: u,
+            error: `Pengguna dengan email ${u.email} atau NIP ${u.IDNumber} sudah terdaftar`,
+          });
+          continue;
+        }
+
+        const created = await this.create({
+          ...u,
+          role: u.role || UserRole.ADMIN,
+        });
+        results.successfulCreations++;
+        results.createdUsers.push(created);
+      } catch (err: any) {
+        results.failedCreations++;
+        results.errors.push({
+          row,
+          user: u,
+          error: err?.message || 'Gagal membuat akun staf',
+        });
+      }
+    }
+
+    return results;
   }
 }

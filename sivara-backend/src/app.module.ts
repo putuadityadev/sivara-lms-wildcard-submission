@@ -53,6 +53,8 @@ import { ExamQuestion } from './exam/entities/exam-question.entity';
 import { ExamSession } from './exam/entities/exam-session.entity';
 import { ExamResponse } from './exam/entities/exam-response.entity';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { SchoolSetting } from './school-setting/entities/school-setting.entity';
+import { SchoolSettingModule } from './school-setting/school-setting.module';
 
 /**
  * List of all central database entities
@@ -92,6 +94,7 @@ export const TenantEntities = [
   ExamQuestion,
   ExamSession,
   ExamResponse,
+  SchoolSetting,
 ];
 
 @Module({
@@ -204,6 +207,7 @@ export const TenantEntities = [
     // ✅ MIGRATED: 2024-01-17 - TeacherModule re-enabled with tenant support
     TeacherModule,
     DashboardModule,
+    SchoolSettingModule,
   ],
   controllers: [AppController],
   providers: [AppService],

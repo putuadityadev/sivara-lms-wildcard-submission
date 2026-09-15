@@ -6,7 +6,7 @@ import {
   Scope,
 } from '@nestjs/common';
 import { Repository } from 'typeorm';
-import { Subject } from './entities/subject.entity';
+import { Subject, SubjectType } from './entities/subject.entity';
 import { CreateSubjectDto } from './dto/create-subject.dto';
 import { UpdateSubjectDto } from './dto/update-subject.dto';
 import { SubjectResponseDto } from './dto/subject-response.dto';
@@ -171,5 +171,82 @@ export class SubjectService {
     });
 
     return subject ? new SubjectResponseDto(subject) : null;
+  }
+
+  async seedKurikulumMerdeka(): Promise<SubjectResponseDto[]> {
+    const defaultSubjects = [
+      {
+        code: 'IPA-07',
+        name: 'Ilmu Pengetahuan Alam (IPA)',
+        type: SubjectType.CORE,
+        description: 'Kurikulum Merdeka Fase D',
+      },
+      {
+        code: 'MTK-07',
+        name: 'Matematika',
+        type: SubjectType.CORE,
+        description: 'Kurikulum Merdeka Fase D',
+      },
+      {
+        code: 'BIN-07',
+        name: 'Bahasa Indonesia',
+        type: SubjectType.CORE,
+        description: 'Kurikulum Merdeka Fase D',
+      },
+      {
+        code: 'BIG-07',
+        name: 'Bahasa Inggris',
+        type: SubjectType.CORE,
+        description: 'Kurikulum Merdeka Fase D',
+      },
+      {
+        code: 'INF-07',
+        name: 'Informatika',
+        type: SubjectType.CORE,
+        description: 'Kurikulum Merdeka Fase D',
+      },
+      {
+        code: 'PJK-07',
+        name: 'Pendidikan Jasmani & Olahraga (PJOK)',
+        type: SubjectType.CORE,
+        description: 'Kurikulum Merdeka Fase D',
+      },
+      {
+        code: 'PKN-07',
+        name: 'Pendidikan Pancasila (PPKn)',
+        type: SubjectType.CORE,
+        description: 'Kurikulum Merdeka Fase D',
+      },
+      {
+        code: 'SNB-07',
+        name: 'Seni Budaya',
+        type: SubjectType.CORE,
+        description: 'Kurikulum Merdeka Fase D',
+      },
+      {
+        code: 'PKR-07',
+        name: 'Prakarya & Kewirausahaan',
+        type: SubjectType.ELECTIVE,
+        description: 'Kurikulum Merdeka Fase D',
+      },
+      {
+        code: 'PAI-07',
+        name: 'Pendidikan Agama & Budi Pekerti',
+        type: SubjectType.CORE,
+        description: 'Kurikulum Merdeka Fase D',
+      },
+    ];
+
+    for (const item of defaultSubjects) {
+      const exists = await this.subjectRepository.findOne({
+        where: { code: item.code },
+      });
+      if (!exists) {
+        const sub = this.subjectRepository.create(item);
+        await this.subjectRepository.save(sub);
+      }
+    }
+
+    return this.findAll();
   }
 }
