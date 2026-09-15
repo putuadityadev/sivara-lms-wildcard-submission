@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 
 // material-ui
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -15,16 +15,23 @@ import { useTheme } from '@mui/material/styles';
 // project imports
 import MenuList from '../MenuList';
 import LogoSection from '../LogoSection';
+import Logo from 'ui-component/Logo';
 import MiniDrawerStyled from './MiniDrawerStyled';
 
 import useConfig from 'hooks/useConfig';
 import useAuth from 'hooks/useAuth';
+import { useSchoolProfile } from 'contexts/SchoolContext';
 import { drawerWidth } from 'store/constant';
 import SimpleBar from 'ui-component/third-party/SimpleBar';
 import { handlerDrawerOpen, useGetMenuMaster } from 'api/menu';
 
 // assets
-import { IconLogout, IconUser } from '@tabler/icons-react';
+import {
+  IconLogout,
+  IconUser,
+  IconLayoutSidebarLeftCollapse,
+  IconLayoutSidebarLeftExpand
+} from '@tabler/icons-react';
 
 // ==============================|| SIDEBAR DRAWER ||============================== //
 
@@ -33,6 +40,7 @@ function Sidebar() {
   const navigate = useNavigate();
   const downMD = useMediaQuery((theme) => theme.breakpoints.down('md'));
   const { user, logout } = useAuth();
+  const { schoolProfile } = useSchoolProfile();
 
   const { menuMaster } = useGetMenuMaster();
   const drawerOpen = menuMaster.isDashboardDrawerOpened;
@@ -50,13 +58,80 @@ function Sidebar() {
     return name.slice(0, 2).toUpperCase();
   }, [user]);
 
-  const logo = useMemo(
-    () => (
-      <Box sx={{ display: 'flex', p: 2 }}>
-        <LogoSection />
-      </Box>
-    ),
-    []
+  const schoolTitle = schoolProfile?.schoolName || user?.schoolName || 'Sivara LMS';
+
+  const expandedHeader = (
+    <Box
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        p: 2,
+        pb: 1.5,
+        minHeight: 68
+      }}
+    >
+      <LogoSection />
+      {!downMD && (
+        <Tooltip title="Ciutkan Sidebar" placement="right" arrow>
+          <IconButton
+            size="small"
+            onClick={() => handlerDrawerOpen(false)}
+            sx={{
+              borderRadius: '8px',
+              color: 'grey.500',
+              p: 0.75,
+              transition: 'all 0.2s ease-in-out',
+              '&:hover': {
+                bgcolor: 'primary.light',
+                color: 'primary.main'
+              }
+            }}
+          >
+            <IconLayoutSidebarLeftCollapse size="19px" />
+          </IconButton>
+        </Tooltip>
+      )}
+    </Box>
+  );
+
+  const collapsedHeader = (
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        py: 1.75,
+        px: 1,
+        gap: 1.25,
+        minHeight: 68
+      }}
+    >
+      <Tooltip title="Perluas Sidebar" placement="right" arrow>
+        <IconButton
+          size="small"
+          onClick={() => handlerDrawerOpen(true)}
+          sx={{
+            borderRadius: '8px',
+            color: 'primary.main',
+            bgcolor: 'primary.light',
+            p: 0.75,
+            transition: 'all 0.2s ease-in-out',
+            '&:hover': {
+              bgcolor: 'primary.main',
+              color: 'white'
+            }
+          }}
+        >
+          <IconLayoutSidebarLeftExpand size="19px" />
+        </IconButton>
+      </Tooltip>
+      <Tooltip title={schoolTitle} placement="right" arrow>
+        <Box component={RouterLink} to="/dashboard" sx={{ display: 'flex', textDecoration: 'none' }}>
+          <Logo iconOnly size={36} />
+        </Box>
+      </Tooltip>
+    </Box>
   );
 
   const handleLogout = async () => {
@@ -186,6 +261,7 @@ function Sidebar() {
               }}
             >
               <Avatar
+                src={user?.avatar}
                 sx={{
                   width: 36,
                   height: 36,
@@ -195,7 +271,7 @@ function Sidebar() {
                   fontSize: '0.85rem'
                 }}
               >
-                AP
+                {userInitials}
               </Avatar>
             </IconButton>
           </Tooltip>
@@ -245,7 +321,7 @@ function Sidebar() {
           color="inherit"
         >
           <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
-            {downMD && logo}
+            {downMD && expandedHeader}
             <SimpleBar sx={{ flexGrow: 1, height: 'calc(100vh - 150px)', px: drawerOpen ? 2 : 0 }}>
               <MenuList />
             </SimpleBar>
@@ -255,7 +331,7 @@ function Sidebar() {
       ) : (
         <MiniDrawerStyled variant="permanent" open={drawerOpen}>
           <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
-            {logo}
+            {drawerOpen ? expandedHeader : collapsedHeader}
             <SimpleBar sx={{ flexGrow: 1, height: 'calc(100vh - 150px)', px: drawerOpen ? 2 : 0 }}>
               <MenuList />
             </SimpleBar>

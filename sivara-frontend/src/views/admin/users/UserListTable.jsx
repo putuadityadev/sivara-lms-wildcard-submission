@@ -1,4 +1,4 @@
-// ==============================|| USER LIST TABLE (MINIMALIST, CLEAN & SCANNABLE) ||============================== //
+// ==============================|| USER LIST TABLE (MINIMALIST, CLEAN, SCANNABLE & PAGINATED) ||============================== //
 
 import { useState, useMemo } from 'react';
 import PropTypes from 'prop-types';
@@ -19,6 +19,7 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TableCell from '@mui/material/TableCell';
 import TableBody from '@mui/material/TableBody';
+import TablePagination from '@mui/material/TablePagination';
 import Avatar from '@mui/material/Avatar';
 import Chip from '@mui/material/Chip';
 import Tooltip from '@mui/material/Tooltip';
@@ -26,6 +27,7 @@ import IconButton from '@mui/material/IconButton';
 import Menu from '@mui/material/Menu';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
+import CircularProgress from '@mui/material/CircularProgress';
 
 // assets & icons
 import {
@@ -40,24 +42,119 @@ import {
 } from '@tabler/icons-react';
 
 import useConfig from 'hooks/useConfig';
-import { AVAILABLE_CLASSES, AVAILABLE_SUBJECTS, AVAILABLE_DEPARTMENTS } from './mockUsersData';
+
+const DEFAULT_CLASSES = [
+  { id: '7-A', label: 'Kelas 7-A' },
+  { id: '7-B', label: 'Kelas 7-B' },
+  { id: '7-C', label: 'Kelas 7-C' },
+  { id: '8-A', label: 'Kelas 8-A' },
+  { id: '8-B', label: 'Kelas 8-B' },
+  { id: '8-C', label: 'Kelas 8-C' },
+  { id: '9-A', label: 'Kelas 9-A' },
+  { id: '9-B', label: 'Kelas 9-B' }
+];
+
+const DEFAULT_SUBJECTS = [
+  'Ilmu Pengetahuan Alam (IPA)',
+  'Matematika',
+  'Bahasa Indonesia',
+  'Bahasa Inggris',
+  'Informatika',
+  'Pendidikan Jasmani & Olahraga (PJOK)',
+  'Pendidikan Pancasila (PPKn)',
+  'Seni Budaya',
+  'Prakarya & Kewirausahaan',
+  'Pendidikan Agama & Budi Pekerti'
+];
+
+const DEFAULT_DEPARTMENTS = [
+  'Tata Usaha & Kepegawaian',
+  'IT & Operator Dapodik',
+  'Perpustakaan Sekolah',
+  'Keuangan & Administrasi BOS',
+  'Laboratorium & Sarpras'
+];
 
 export default function UserListTable({
   userType = 'student', // 'student' | 'teacher' | 'staff'
   data = [],
+  totalCount, // If provided, enables server-side pagination (e.g. 847)
+  page = 0,
+  rowsPerPage = 10,
+  onPageChange,
+  onRowsPerPageChange,
+  searchQuery: controlledSearchQuery,
+  onSearchChange,
+  filterValue: controlledFilterValue,
+  onFilterChange,
+  onResetFilters,
   onViewDetail,
   onEditUser,
   onResetPassword,
-  onDeleteUser
+  onDeleteUser,
+  classes = [],
+  subjects = [],
+  departments = [],
+  isLoading = false
 }) {
   const theme = useTheme();
   const {
     state: { borderRadius }
   } = useConfig();
 
-  // Search & Filter State
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterValue, setFilterValue] = useState('all');
+  const isServerSide = totalCount !== undefined;
+
+  // Local state fallbacks if not controlled
+  const [internalSearch, setInternalSearch] = useState('');
+  const [internalFilter, setInternalFilter] = useState('all');
+  const [clientPage, setClientPage] = useState(0);
+  const [clientRowsPerPage, setClientRowsPerPage] = useState(10);
+
+  const activeSearch = controlledSearchQuery !== undefined ? controlledSearchQuery : internalSearch;
+  const activeFilter = controlledFilterValue !== undefined ? controlledFilterValue : internalFilter;
+
+  const handleSearchInputChange = (e) => {
+    const val = e.target.value;
+    if (onSearchChange) {
+      onSearchChange(val);
+    } else {
+      setInternalSearch(val);
+      setClientPage(0);
+    }
+  };
+
+  const handleFilterSelectChange = (e) => {
+    const val = e.target.value;
+    if (onFilterChange) {
+      onFilterChange(val);
+    } else {
+      setInternalFilter(val);
+      setClientPage(0);
+    }
+  };
+
+  const handleReset = () => {
+    if (onResetFilters) {
+      onResetFilters();
+    } else {
+      setInternalSearch('');
+      setInternalFilter('all');
+      setClientPage(0);
+    }
+  };
+
+  const classList =
+    classes && classes.length > 0
+      ? classes.map((c) => ({ id: c.id, label: c.name || c.label || `Kelas ${c.id}` }))
+      : DEFAULT_CLASSES;
+
+  const subjectList =
+    subjects && subjects.length > 0
+      ? subjects.map((s) => (typeof s === 'string' ? s : s.name || s.code))
+      : DEFAULT_SUBJECTS;
+
+  const departmentList =
+    departments && departments.length > 0 ? departments : DEFAULT_DEPARTMENTS;
 
   // Action Menu State per row
   const [anchorEl, setAnchorEl] = useState(null);
@@ -73,41 +170,70 @@ export default function UserListTable({
     setActiveMenuUser(null);
   };
 
-  // Filter logic
+  // Client-side filtering (only used when !isServerSide)
   const filteredData = useMemo(() => {
+    if (isServerSide) return data;
     return data.filter((item) => {
       // 1. Search Query Match
-      const searchLower = searchQuery.toLowerCase();
+      const searchLower = activeSearch.toLowerCase();
       const matchSearch =
         item.name.toLowerCase().includes(searchLower) ||
         (item.email && item.email.toLowerCase().includes(searchLower)) ||
-        (item.nis && item.nis.includes(searchLower)) ||
-        (item.nip && item.nip.includes(searchLower));
+        (item.nis && String(item.nis).includes(searchLower)) ||
+        (item.nip && String(item.nip).includes(searchLower));
 
       // 2. Category Filter Match
       let matchCategory = true;
-      if (filterValue !== 'all') {
+      if (activeFilter !== 'all') {
         if (userType === 'student') {
-          matchCategory = item.rombelId === filterValue;
-        } else if (userType === 'teacher') {
-          // Check primary subject or in subjects array
           matchCategory =
-            item.subject === filterValue || (item.subjects && item.subjects.includes(filterValue));
+            item.rombelId === activeFilter ||
+            item.classId === activeFilter ||
+            item.grade === activeFilter;
+        } else if (userType === 'teacher') {
+          matchCategory =
+            item.subject === activeFilter ||
+            (item.subjects && item.subjects.includes(activeFilter));
         } else if (userType === 'staff') {
-          matchCategory = item.department === filterValue;
+          matchCategory = item.department === activeFilter;
         }
       }
 
       return matchSearch && matchCategory;
     });
-  }, [data, searchQuery, filterValue, userType]);
+  }, [data, activeSearch, activeFilter, userType, isServerSide]);
 
-  const handleResetFilters = () => {
-    setSearchQuery('');
-    setFilterValue('all');
+  // Compute displayed rows and pagination values
+  const rowsToDisplay = isServerSide
+    ? data
+    : filteredData.slice(
+        clientPage * clientRowsPerPage,
+        clientPage * clientRowsPerPage + clientRowsPerPage
+      );
+
+  const totalItemCount = isServerSide ? totalCount : filteredData.length;
+  const currentPage = isServerSide ? page : clientPage;
+  const currentRowsPerPage = isServerSide ? rowsPerPage : clientRowsPerPage;
+
+  const handlePageChangeInternal = (event, newPage) => {
+    if (isServerSide && onPageChange) {
+      onPageChange(event, newPage);
+    } else {
+      setClientPage(newPage);
+    }
   };
 
-  const isFilteringActive = searchQuery !== '' || filterValue !== 'all';
+  const handleRowsPerPageChangeInternal = (event) => {
+    const newLimit = parseInt(event.target.value, 10);
+    if (isServerSide && onRowsPerPageChange) {
+      onRowsPerPageChange(event);
+    } else {
+      setClientRowsPerPage(newLimit);
+      setClientPage(0);
+    }
+  };
+
+  const isFilteringActive = activeSearch !== '' || activeFilter !== 'all';
 
   // Helper avatar initials
   const getInitials = (name = '') => {
@@ -145,8 +271,8 @@ export default function UserListTable({
                   ? 'Cari nama atau NIP guru...'
                   : 'Cari nama staf atau NIP...'
             }
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            value={activeSearch}
+            onChange={handleSearchInputChange}
             slotProps={{
               input: {
                 startAdornment: (
@@ -165,17 +291,20 @@ export default function UserListTable({
           />
 
           {/* Filter Dropdown */}
-          <Stack direction="row" spacing={1.5} alignItems="center">
+          <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">
             {userType === 'student' && (
               <TextField
                 select
                 size="small"
-                value={filterValue}
-                onChange={(e) => setFilterValue(e.target.value)}
-                sx={{ minWidth: 160 }}
+                value={activeFilter}
+                onChange={handleFilterSelectChange}
+                sx={{ minWidth: 180 }}
               >
-                <MenuItem value="all">Semua Kelas</MenuItem>
-                {AVAILABLE_CLASSES.map((cls) => (
+                <MenuItem value="all">Semua Tingkat/Kelas</MenuItem>
+                <MenuItem value="7">Tingkat Kelas 7</MenuItem>
+                <MenuItem value="8">Tingkat Kelas 8</MenuItem>
+                <MenuItem value="9">Tingkat Kelas 9</MenuItem>
+                {classList.map((cls) => (
                   <MenuItem key={cls.id} value={cls.id}>
                     {cls.label}
                   </MenuItem>
@@ -187,12 +316,12 @@ export default function UserListTable({
               <TextField
                 select
                 size="small"
-                value={filterValue}
-                onChange={(e) => setFilterValue(e.target.value)}
-                sx={{ minWidth: 210 }}
+                value={activeFilter}
+                onChange={handleFilterSelectChange}
+                sx={{ minWidth: 220 }}
               >
                 <MenuItem value="all">Semua Mata Pelajaran</MenuItem>
-                {AVAILABLE_SUBJECTS.map((sub) => (
+                {subjectList.map((sub) => (
                   <MenuItem key={sub} value={sub}>
                     {sub}
                   </MenuItem>
@@ -204,12 +333,12 @@ export default function UserListTable({
               <TextField
                 select
                 size="small"
-                value={filterValue}
-                onChange={(e) => setFilterValue(e.target.value)}
+                value={activeFilter}
+                onChange={handleFilterSelectChange}
                 sx={{ minWidth: 200 }}
               >
                 <MenuItem value="all">Semua Unit Kerja</MenuItem>
-                {AVAILABLE_DEPARTMENTS.map((dept) => (
+                {departmentList.map((dept) => (
                   <MenuItem key={dept} value={dept}>
                     {dept}
                   </MenuItem>
@@ -224,7 +353,7 @@ export default function UserListTable({
                 size="small"
                 color="secondary"
                 startIcon={<IconRefresh size="16px" />}
-                onClick={handleResetFilters}
+                onClick={handleReset}
                 sx={{ minHeight: '38px', borderRadius: '8px', px: 1.5 }}
               >
                 Reset
@@ -234,7 +363,7 @@ export default function UserListTable({
         </Stack>
       </Paper>
 
-      {/* 2. MAIN DATA TABLE (CLEAN, BREATHABLE, SINGLE-LINE DATA) */}
+      {/* 2. MAIN DATA TABLE */}
       <Paper
         elevation={0}
         sx={{
@@ -252,6 +381,10 @@ export default function UserListTable({
                   {userType === 'student' ? 'Nama Siswa' : userType === 'teacher' ? 'Nama Guru' : 'Nama Staf'}
                 </TableCell>
 
+                <TableCell sx={{ fontWeight: 600, color: 'text.primary', py: 1.5, fontSize: '0.8125rem' }}>
+                  {userType === 'student' ? 'NIS / NISN' : 'NIP'}
+                </TableCell>
+
                 {userType === 'student' && (
                   <TableCell sx={{ fontWeight: 600, color: 'text.primary', py: 1.5, fontSize: '0.8125rem' }}>
                     Kelas
@@ -264,7 +397,7 @@ export default function UserListTable({
                       Mata Pelajaran
                     </TableCell>
                     <TableCell sx={{ fontWeight: 600, color: 'text.primary', py: 1.5, fontSize: '0.8125rem' }}>
-                      Status Kepegawaian
+                      Status
                     </TableCell>
                   </>
                 )}
@@ -275,7 +408,7 @@ export default function UserListTable({
                       Jabatan & Unit Kerja
                     </TableCell>
                     <TableCell sx={{ fontWeight: 600, color: 'text.primary', py: 1.5, fontSize: '0.8125rem' }}>
-                      Level Akses
+                      Hak Akses
                     </TableCell>
                   </>
                 )}
@@ -291,7 +424,16 @@ export default function UserListTable({
             </TableHead>
 
             <TableBody>
-              {filteredData.length === 0 ? (
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={6} sx={{ py: 6, textAlign: 'center' }}>
+                    <CircularProgress size={32} color="secondary" />
+                    <Typography variant="body2" sx={{ mt: 1.5, color: 'text.secondary' }}>
+                      Memuat data {userType === 'student' ? 'siswa' : userType === 'teacher' ? 'guru' : 'staf'}...
+                    </Typography>
+                  </TableCell>
+                </TableRow>
+              ) : rowsToDisplay.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} sx={{ py: 6, textAlign: 'center' }}>
                     <Box sx={{ maxWidth: 360, mx: 'auto' }}>
@@ -312,85 +454,85 @@ export default function UserListTable({
                       </Typography>
                       <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2, fontSize: '0.8125rem' }}>
                         {isFilteringActive
-                          ? 'Tidak ada data yang cocok dengan kriteria filter saat ini.'
-                          : 'Belum ada data pada direktori ini.'}
+                          ? 'Tidak ada data yang cocok dengan kriteria pencarian atau filter Anda.'
+                          : `Belum ada data ${userType === 'student' ? 'siswa' : userType === 'teacher' ? 'guru' : 'staf'} yang terdaftar.`}
                       </Typography>
                       {isFilteringActive && (
-                        <Button variant="outlined" size="small" onClick={handleResetFilters}>
-                          Bersihkan Filter
+                        <Button
+                          variant="outlined"
+                          size="small"
+                          color="secondary"
+                          onClick={handleReset}
+                          sx={{ borderRadius: '8px' }}
+                        >
+                          Reset Pencarian
                         </Button>
                       )}
                     </Box>
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredData.map((user) => {
-                  const teacherSubjects = user.subjects || (user.subject ? [user.subject] : []);
-                  const primarySubject = teacherSubjects[0] || user.subject || '-';
-                  const extraSubjects = teacherSubjects.slice(1);
+                rowsToDisplay.map((user) => {
+                  const initials = getInitials(user.name || user.fullName);
+                  const isMale = user.gender === 'L';
+                  const primarySubject = user.subject || (user.subjects && user.subjects[0]) || 'Umum';
+                  const extraSubjects = (user.subjects || []).filter((s) => s !== primarySubject);
 
                   return (
                     <TableRow
                       key={user.id}
                       hover
                       sx={{
-                        transition: 'background-color 0.15s ease-in-out',
-                        '&:hover': {
-                          bgcolor: 'grey.50'
-                        }
+                        '&:hover': { bgcolor: 'grey.50' },
+                        transition: 'background-color 0.15s ease'
                       }}
                     >
-                      {/* ================= COLUMN 1: NAMA & PROFIL ================= */}
+                      {/* ================= COLUMN: NAMA ================= */}
                       <TableCell sx={{ py: 1.5 }}>
                         <Stack direction="row" spacing={1.5} alignItems="center">
                           <Avatar
                             sx={{
                               width: 36,
                               height: 36,
-                              fontSize: '0.8rem',
-                              fontWeight: 600,
-                              bgcolor:
-                                userType === 'student'
-                                  ? theme.palette.success.light
-                                  : userType === 'teacher'
-                                    ? theme.palette.primary.light
-                                    : theme.palette.warning.light,
-                              color:
-                                userType === 'student'
-                                  ? theme.palette.success.dark
-                                  : userType === 'teacher'
-                                    ? theme.palette.primary.dark
-                                    : theme.palette.warning.dark
+                              fontSize: '0.8125rem',
+                              fontWeight: 700,
+                              bgcolor: isMale ? 'primary.light' : 'secondary.light',
+                              color: isMale ? 'primary.dark' : 'secondary.dark'
                             }}
                           >
-                            {getInitials(user.name)}
+                            {initials}
                           </Avatar>
                           <Box>
                             <Typography
-                              variant="subtitle1"
-                              onClick={() => onViewDetail && onViewDetail(user)}
+                              variant="subtitle2"
                               sx={{
                                 fontWeight: 600,
                                 color: 'text.primary',
                                 cursor: 'pointer',
-                                fontSize: '0.875rem',
                                 '&:hover': { color: 'primary.main', textDecoration: 'underline' }
                               }}
+                              onClick={() => onViewDetail && onViewDetail(user)}
                             >
-                              {user.name}
+                              {user.name || user.fullName}
                             </Typography>
-                            <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.75rem' }}>
-                              {userType === 'student'
-                                ? `NIS: ${user.nis}`
-                                : userType === 'teacher'
-                                  ? user.nip !== '-'
-                                    ? `NIP: ${user.nip}`
-                                    : 'Guru Non-NIP'
-                                  : user.nip !== '-'
-                                    ? `NIP: ${user.nip}`
-                                    : 'Staf Non-NIP'}
+                            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                              {user.gender === 'L' ? 'Laki-laki' : 'Perempuan'}
                             </Typography>
                           </Box>
+                        </Stack>
+                      </TableCell>
+
+                      {/* ================= COLUMN: NIS / NIP ================= */}
+                      <TableCell sx={{ py: 1.5 }}>
+                        <Stack spacing={0.25}>
+                          <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary', fontSize: '0.8125rem' }}>
+                            {userType === 'student' ? user.nis : user.nip}
+                          </Typography>
+                          {userType === 'student' && user.nisn && user.nisn !== user.nis && (
+                            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                              NISN: {user.nisn}
+                            </Typography>
+                          )}
                         </Stack>
                       </TableCell>
 
@@ -398,7 +540,7 @@ export default function UserListTable({
                       {userType === 'student' && (
                         <TableCell sx={{ py: 1.5 }}>
                           <Chip
-                            label={user.className}
+                            label={user.className || (user.grade ? `Kelas ${user.grade}` : '-')}
                             size="small"
                             sx={{
                               bgcolor: 'primary.light',
@@ -411,7 +553,7 @@ export default function UserListTable({
                         </TableCell>
                       )}
 
-                      {/* ================= COLUMNS: GURU (MAPEL & KEPEGAWAIAN) ================= */}
+                      {/* ================= COLUMNS: GURU (MAPEL & STATUS) ================= */}
                       {userType === 'teacher' && (
                         <>
                           <TableCell sx={{ py: 1.5 }}>
@@ -441,7 +583,7 @@ export default function UserListTable({
 
                           <TableCell sx={{ py: 1.5 }}>
                             <Chip
-                              label={user.employmentType}
+                              label={user.employmentType || 'PNS'}
                               size="small"
                               sx={{
                                 fontWeight: 500,
@@ -470,16 +612,16 @@ export default function UserListTable({
                         <>
                           <TableCell sx={{ py: 1.5 }}>
                             <Typography variant="body2" sx={{ fontWeight: 500, color: 'text.primary' }}>
-                              {user.roleTitle}
+                              {user.roleTitle || 'Staf Administrasi'}
                             </Typography>
                             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                              {user.department}
+                              {user.department || 'Tata Usaha & Kepegawaian'}
                             </Typography>
                           </TableCell>
 
                           <TableCell sx={{ py: 1.5 }}>
                             <Chip
-                              label={user.accessLevel}
+                              label={user.accessLevel || 'Staff Admin'}
                               size="small"
                               sx={{
                                 fontWeight: 600,
@@ -546,6 +688,31 @@ export default function UserListTable({
             </TableBody>
           </Table>
         </TableContainer>
+
+        {/* 3. TABLE PAGINATION */}
+        <TablePagination
+          component="div"
+          count={totalItemCount}
+          page={currentPage}
+          onPageChange={handlePageChangeInternal}
+          rowsPerPage={currentRowsPerPage}
+          onRowsPerPageChange={handleRowsPerPageChangeInternal}
+          rowsPerPageOptions={[10, 25, 50, 100]}
+          labelRowsPerPage="Baris per halaman:"
+          labelDisplayedRows={({ from, to, count }) =>
+            `${from}–${to} dari ${count !== -1 ? count : `lebih dari ${to}`} ${
+              userType === 'student' ? 'siswa' : userType === 'teacher' ? 'guru' : 'staf'
+            }`
+          }
+          sx={{
+            borderTop: `1px solid ${theme.palette.grey[200]}`,
+            bgcolor: 'background.paper',
+            '.MuiTablePagination-selectLabel, .MuiTablePagination-displayedRows': {
+              fontSize: '0.8125rem',
+              color: 'text.secondary'
+            }
+          }}
+        />
       </Paper>
 
       {/* Row Context Menu */}
@@ -617,8 +784,22 @@ export default function UserListTable({
 UserListTable.propTypes = {
   userType: PropTypes.oneOf(['student', 'teacher', 'staff']),
   data: PropTypes.array,
+  totalCount: PropTypes.number,
+  page: PropTypes.number,
+  rowsPerPage: PropTypes.number,
+  onPageChange: PropTypes.func,
+  onRowsPerPageChange: PropTypes.func,
+  searchQuery: PropTypes.string,
+  onSearchChange: PropTypes.func,
+  filterValue: PropTypes.string,
+  onFilterChange: PropTypes.func,
+  onResetFilters: PropTypes.func,
   onViewDetail: PropTypes.func,
   onEditUser: PropTypes.func,
   onResetPassword: PropTypes.func,
-  onDeleteUser: PropTypes.func
+  onDeleteUser: PropTypes.func,
+  classes: PropTypes.array,
+  subjects: PropTypes.array,
+  departments: PropTypes.array,
+  isLoading: PropTypes.bool
 };

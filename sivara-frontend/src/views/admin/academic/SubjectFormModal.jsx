@@ -10,7 +10,12 @@ import Box from '@mui/material/Box';
 import Modal from 'ui-component/extended/Modal';
 import { Form, FormRow, FormField, FormActions } from 'ui-component/extended/Form';
 import useConfig from 'hooks/useConfig';
-import { SUBJECT_CATEGORIES } from './mockAcademicData';
+
+const SUBJECT_CATEGORIES = [
+  'Wajib Nasional',
+  'Muatan Lokal',
+  'Pilihan / Peminatan'
+];
 
 export default function SubjectFormModal({
   open,
@@ -73,25 +78,37 @@ export default function SubjectFormModal({
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     if (!validate()) return;
 
     setIsSubmitting(true);
+    try {
+      const type =
+        formData.category === 'Muatan Lokal'
+          ? 'ELECTIVE'
+          : formData.category === 'Pilihan / Peminatan'
+            ? 'PRACTICAL'
+            : 'CORE';
 
-    setTimeout(() => {
       const payload = {
-        ...formData,
-        id: subjectToEdit ? subjectToEdit.id : `sub-${formData.code.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
-        code: formData.code.toUpperCase(),
+        name: formData.name.trim(),
+        code: formData.code.trim().toUpperCase(),
+        description: `${formData.category} - ${formData.curriculum}`,
+        type,
         weeklyHours: Number(formData.weeklyHours) || 4,
-        kktp: Number(formData.kktp) || 75
+        kktp: Number(formData.kktp) || 75,
+        category: formData.category,
+        curriculum: formData.curriculum
       };
 
-      onSaveSubject(payload);
-      setIsSubmitting(false);
+      await onSaveSubject(payload);
       onClose();
-    }, 300);
+    } catch (err) {
+      console.error('Error submitting subject form:', err);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const categoryOptions = SUBJECT_CATEGORIES.map((cat) => ({

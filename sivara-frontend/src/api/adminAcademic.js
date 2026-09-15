@@ -1,0 +1,96 @@
+/**
+ * SIVARA LMS — Admin Academic Management API Services
+ * Handles Academic Years, Classes/Rombel, Subjects, and Course Matrix Plotting.
+ */
+
+import httpClient from './httpClient';
+
+// ==============================|| 1. ACADEMIC YEARS ||============================== //
+
+export async function getAcademicYearsApi() {
+  const res = await httpClient.get('/academic-years');
+  return Array.isArray(res) ? res : res?.data || [];
+}
+
+export async function getActiveAcademicYearApi() {
+  const res = await httpClient.get('/academic-years/active');
+  return res?.data !== undefined ? res.data : res;
+}
+
+export async function createAcademicYearApi(data) {
+  return await httpClient.post('/academic-years', data);
+}
+
+export async function updateAcademicYearApi(id, data) {
+  return await httpClient.patch(`/academic-years/${id}`, data);
+}
+
+export async function activateAcademicYearApi(id) {
+  return await httpClient.patch(`/academic-years/${id}/activate`);
+}
+
+export async function deleteAcademicYearApi(id) {
+  return await httpClient.delete(`/academic-years/${id}`);
+}
+
+// ==============================|| 2. CLASSES / ROMBEL ||============================== //
+
+export async function getClassesApi() {
+  const res = await httpClient.get('/classes');
+  return Array.isArray(res) ? res : res?.data || [];
+}
+
+export async function createClassApi(data) {
+  return await httpClient.post('/classes', data);
+}
+
+export async function updateClassApi(id, data) {
+  return await httpClient.patch(`/classes/${id}`, data);
+}
+
+export async function deleteClassApi(id) {
+  return await httpClient.delete(`/classes/${id}`);
+}
+
+// ==============================|| 3. SUBJECTS / MAPEL ||============================== //
+
+export async function getSubjectsApi() {
+  const res = await httpClient.get('/subjects');
+  return Array.isArray(res) ? res : res?.data || [];
+}
+
+export async function createSubjectApi(data) {
+  return await httpClient.post('/subjects', data);
+}
+
+export async function updateSubjectApi(id, data) {
+  return await httpClient.patch(`/subjects/${id}`, data);
+}
+
+export async function deleteSubjectApi(id) {
+  return await httpClient.delete(`/subjects/${id}`);
+}
+
+export async function seedKurikulumMerdekaApi() {
+  return await httpClient.post('/subjects/seed-kurikulum-merdeka');
+}
+
+// ==============================|| 4. MATRIX COURSE PLOTTING ||============================== //
+
+export async function getCoursesByAcademicYearApi(academicYearId) {
+  if (!academicYearId) return [];
+  const res = await httpClient.get(`/courses/academic-year/${academicYearId}`);
+  return Array.isArray(res) ? res : res?.data || [];
+}
+
+export async function assignCoursePlottingApi(payload) {
+  return await httpClient.post('/courses/plotting', payload);
+}
+
+export async function batchAssignPlottingApi(payload) {
+  return await httpClient.post('/courses/batch-assign', payload);
+}
+
+export async function deleteCourseApi(courseId) {
+  return await httpClient.delete(`/courses/${courseId}`);
+}

@@ -11,20 +11,28 @@ import MenuItem from '@mui/material/MenuItem';
 import Modal from 'ui-component/extended/Modal';
 import { Form, FormRow, FormField, FormActions } from 'ui-component/extended/Form';
 import useConfig from 'hooks/useConfig';
-import { INITIAL_TEACHERS } from '../../admin/users/mockUsersData';
+
+const DEFAULT_TEACHERS = [
+  { id: 'tch-01', name: 'Ni Made Candrawati, S.Pd.', subject: 'Ilmu Pengetahuan Alam (IPA)', nip: '198403152009022003' },
+  { id: 'tch-02', name: 'Dra. Ni Putu Suartini, M.Pd.', subject: 'Matematika', nip: '197605122000032001' },
+  { id: 'tch-03', name: 'I Wayan Sudarma, S.Pd.', subject: 'Bahasa Indonesia', nip: '198907202015051002' }
+];
 
 export default function ScheduleSupervisionModal({
   open,
   onClose,
-  onSaveSchedule
+  onSaveSchedule,
+  teachers = DEFAULT_TEACHERS
 }) {
   const {
     state: { borderRadius }
   } = useConfig();
 
+  const teacherList = teachers && teachers.length > 0 ? teachers : DEFAULT_TEACHERS;
+
   const [formData, setFormData] = useState({
-    teacherId: 'tch-01',
-    subject: 'Ilmu Pengetahuan Alam (IPA)',
+    teacherId: teacherList[0]?.id || '',
+    subject: teacherList[0]?.subject || 'Ilmu Pengetahuan Alam (IPA)',
     classId: '7-A',
     className: 'Kelas 7-A',
     topic: '',
@@ -39,7 +47,7 @@ export default function ScheduleSupervisionModal({
   if (!open) return null;
 
   const handleTeacherChange = (tchId) => {
-    const found = INITIAL_TEACHERS.find((t) => t.id === tchId);
+    const found = teacherList.find((t) => t.id === tchId);
     if (found) {
       setFormData((prev) => ({
         ...prev,
@@ -58,7 +66,7 @@ export default function ScheduleSupervisionModal({
     if (e && e.preventDefault) e.preventDefault();
     setIsSubmitting(true);
 
-    const teacherObj = INITIAL_TEACHERS.find((t) => t.id === formData.teacherId);
+    const teacherObj = teacherList.find((t) => t.id === formData.teacherId);
 
     setTimeout(() => {
       onSaveSchedule({
@@ -123,7 +131,7 @@ export default function ScheduleSupervisionModal({
             value={formData.teacherId}
             onChange={(e) => handleTeacherChange(e.target.value)}
           >
-            {INITIAL_TEACHERS.map((t) => (
+            {teacherList.map((t) => (
               <MenuItem key={t.id} value={t.id}>
                 {t.name} — {t.subject || t.subjects?.[0]}
               </MenuItem>

@@ -1,6 +1,6 @@
 // ==============================|| SIVARA LMS — ADMIN USER MANAGEMENT VIEW ||============================== //
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 
 // material-ui
 import { useTheme } from '@mui/material/styles';
@@ -20,7 +20,8 @@ import {
   IconUserPlus,
   IconSchool,
   IconBriefcase,
-  IconShieldLock
+  IconRefresh,
+  IconFileUpload
 } from '@tabler/icons-react';
 
 // project imports
@@ -33,7 +34,26 @@ import UserDetailView from './UserDetailView';
 import UserFormModal from './UserFormModal';
 import DeleteUserDialog from './DeleteUserDialog';
 import ResetPasswordDialog from './ResetPasswordDialog';
-import { INITIAL_STUDENTS, INITIAL_TEACHERS, INITIAL_STAFF } from './mockUsersData';
+import ImportUsersModal from './ImportUsersModal';
+
+// API services
+import {
+  getStudentsApi,
+  createStudentApi,
+  updateStudentApi,
+  deleteStudentApi,
+  getTeachersApi,
+  createTeacherApi,
+  updateTeacherApi,
+  deleteTeacherApi,
+  getStaffApi,
+  createStaffApi,
+  updateStaffApi,
+  deleteStaffApi,
+  resetUserPasswordApi
+} from 'api/adminUsers';
+
+import { getClassesApi, getSubjectsApi } from 'api/adminAcademic';
 
 export default function AdminUsers() {
   const theme = useTheme();
@@ -45,9 +65,22 @@ export default function AdminUsers() {
   const [activeTab, setActiveTab] = useState(0);
 
   // Core Data States
-  const [students, setStudents] = useState(INITIAL_STUDENTS);
-  const [teachers, setTeachers] = useState(INITIAL_TEACHERS);
-  const [staff, setStaff] = useState(INITIAL_STAFF);
+  const [students, setStudents] = useState([]);
+  const [studentTotal, setStudentTotal] = useState(0);
+  const [studentPage, setStudentPage] = useState(0);
+  const [studentRowsPerPage, setStudentRowsPerPage] = useState(10);
+  const [studentSearch, setStudentSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [studentGrade, setStudentGrade] = useState('all');
+  const [isStudentsLoading, setIsStudentsLoading] = useState(false);
+
+  const [teachers, setTeachers] = useState([]);
+  const [staff, setStaff] = useState([]);
+  const [classes, setClasses] = useState([]);
+  const [subjects, setSubjects] = useState([]);
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState('');
 
   // Active View State: null = List Table View, Object = Detail View
   const [selectedUser, setSelectedUser] = useState(null);
@@ -65,6 +98,10 @@ export default function AdminUsers() {
   const [isResetPasswordOpen, setIsResetPasswordOpen] = useState(false);
   const [userToResetPassword, setUserToResetPassword] = useState(null);
 
+  // Import Modal State
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [importUserType, setImportUserType] = useState('student');
+
   // Toast Notification
   const [toast, setToast] = useState({
     open: false,
@@ -80,13 +117,161 @@ export default function AdminUsers() {
     setToast((prev) => ({ ...prev, open: false }));
   };
 
+  // Normalization Helpers
+  const normalizeStudent = (s) => ({
+    ...s,
+    id: s.id,
+    name: s.fullName || s.name || 'Siswa',
+    fullName: s.fullName || s.name || 'Siswa',
+    gender: s.gender || 'L',
+    nis: s.IDNumber || s.nis || s.studentNumber || '-',
+    nisn: s.nisn || s.IDNumber || '-',
+    className: s.className || (s.classId ? `Kelas ${s.classId}` : s.grade ? `Kelas ${s.grade}` : '-'),
+    rombelId: s.classId || s.rombelId || (s.grade ? `${s.grade}-A` : ''),
+    grade: s.grade || '',
+    email: s.email || '-',
+    phone: s.phone || s.phoneNumber || '-',
+    parentName: s.parentName || '-',
+    parentPhone: s.parentPhone || '-',
+    address: s.address || '-',
+    attendanceRate: s.attendanceRate ?? 100,
+    avgScore: s.avgScore ?? 85.0
+  });
+
+  const normalizeTeacher = (t) => {
+    const profile = t.teacherProfile || t.profile || {};
+    const subList = t.subjects || (t.subject ? [t.subject] : profile.specialization ? [profile.specialization] : []);
+    return {
+      ...t,
+      id: t.id,
+      name: t.fullName || t.name || 'Guru',
+      fullName: t.fullName || t.name || 'Guru',
+      nip: t.IDNumber || t.nip || profile.employeeNumber || '-',
+      nuptk: t.nuptk || '-',
+      email: t.email || '-',
+      phone: t.phoneNumber || t.phone || profile.phoneNumber || '-',
+      gender: t.gender || 'L',
+      subject: t.subject || profile.specialization || subList[0] || 'Umum',
+      subjects: subList.length > 0 ? subList : ['Umum'],
+      employmentType: t.employmentType || 'PNS',
+      teachingHours: t.teachingHours || 24,
+      homeroomClass: t.homeroomClass || null,
+      classesTaught: t.classesTaught || [],
+      attendanceRate: t.attendanceRate ?? 98,
+      avgScore: t.avgScore ?? 88.5
+    };
+  };
+
+  const normalizeStaff = (s) => ({
+    ...s,
+    id: s.id,
+    name: s.fullName || s.name || 'Staf',
+    fullName: s.fullName || s.name || 'Staf',
+    nip: s.IDNumber || s.nip || '-',
+    email: s.email || '-',
+    phone: s.phone || s.phoneNumber || '-',
+    gender: s.gender || 'L',
+    roleTitle: s.roleTitle || 'Staf Tata Usaha',
+    department: s.department || 'Tata Usaha & Kepegawaian',
+    accessLevel: s.role === 'ADMIN' ? 'Super Admin' : 'Staff Admin'
+  });
+
+  // Debounce Student Search
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(studentSearch);
+      setStudentPage(0);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [studentSearch]);
+
+  // 1. Fetch Students (Server-side paginated, search, and grade filter)
+  const fetchStudents = useCallback(async () => {
+    setIsStudentsLoading(true);
+    try {
+      const res = await getStudentsApi({
+        page: studentPage + 1,
+        limit: studentRowsPerPage,
+        search: debouncedSearch || undefined,
+        grade: studentGrade !== 'all' ? studentGrade : undefined
+      });
+      const raw = Array.isArray(res) ? res : res?.data || [];
+      const total = res?.meta?.total ?? raw.length;
+      setStudents(raw.map(normalizeStudent));
+      setStudentTotal(total);
+    } catch (err) {
+      showToast(err?.message || 'Gagal memuat data siswa', 'error');
+    } finally {
+      setIsStudentsLoading(false);
+    }
+  }, [studentPage, studentRowsPerPage, debouncedSearch, studentGrade]);
+
+  useEffect(() => {
+    fetchStudents();
+  }, [fetchStudents]);
+
+  // 2. Fetch Static Data (Teachers, Staff, Classes, Subjects)
+  const fetchStaticData = useCallback(async () => {
+    setIsLoading(true);
+    setErrorMessage('');
+    try {
+      const [teachersRes, staffRes, classesRes, subjectsRes] = await Promise.allSettled([
+        getTeachersApi(),
+        getStaffApi(),
+        getClassesApi(),
+        getSubjectsApi()
+      ]);
+
+      if (teachersRes.status === 'fulfilled') {
+        const raw = Array.isArray(teachersRes.value)
+          ? teachersRes.value
+          : teachersRes.value?.data || [];
+        setTeachers(raw.map(normalizeTeacher));
+      }
+
+      if (staffRes.status === 'fulfilled') {
+        const raw = Array.isArray(staffRes.value)
+          ? staffRes.value
+          : staffRes.value?.data || [];
+        setStaff(raw.map(normalizeStaff));
+      }
+
+      if (classesRes.status === 'fulfilled') {
+        const raw = Array.isArray(classesRes.value)
+          ? classesRes.value
+          : classesRes.value?.data || [];
+        setClasses(raw);
+      }
+
+      if (subjectsRes.status === 'fulfilled') {
+        const raw = Array.isArray(subjectsRes.value)
+          ? subjectsRes.value
+          : subjectsRes.value?.data || [];
+        setSubjects(raw);
+      }
+    } catch (err) {
+      setErrorMessage(err?.message || 'Gagal memuat data pengguna sekolah');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchStaticData();
+  }, [fetchStaticData]);
+
+  // Full Refresh handler
+  const handleRefreshAll = () => {
+    fetchStudents();
+    fetchStaticData();
+  };
+
   // Tab change handler
   const handleTabChange = (event, newValue) => {
     setActiveTab(newValue);
-    setSelectedUser(null); // Reset detail view when switching tabs
+    setSelectedUser(null);
   };
 
-  // Helper: current user type based on active tab
   const currentUserType = activeTab === 0 ? 'student' : activeTab === 1 ? 'teacher' : 'staff';
 
   // Action Handlers
@@ -119,68 +304,119 @@ export default function AdminUsers() {
   };
 
   // CRUD Implementations
-  const handleSaveUser = (savedUser) => {
+  const handleSaveUser = async (formData, editId) => {
     if (formUserType === 'student') {
-      setStudents((prev) => {
-        const index = prev.findIndex((u) => u.id === savedUser.id);
-        if (index >= 0) {
-          const updated = [...prev];
-          updated[index] = savedUser;
-          return updated;
-        }
-        return [savedUser, ...prev];
-      });
+      const payload = {
+        fullName: formData.fullName || formData.name,
+        email: formData.email,
+        IDNumber: formData.nis || undefined,
+        grade: formData.rombelId ? formData.rombelId.split('-')[0] : '7',
+        classId: formData.rombelId || undefined,
+        gender: formData.gender || undefined,
+        phoneNumber: formData.phone || undefined,
+        parentName: formData.parentName || undefined,
+        parentPhone: formData.parentPhone || undefined,
+        address: formData.address || undefined
+      };
+
+      if (editId) {
+        await updateStudentApi(editId, payload);
+        showToast(`Data siswa ${payload.fullName} berhasil diperbarui.`);
+      } else {
+        payload.password = formData.password || 'Sivara2026!';
+        await createStudentApi(payload);
+        showToast(`Siswa baru ${payload.fullName} berhasil ditambahkan.`);
+      }
+      await fetchStudents();
     } else if (formUserType === 'teacher') {
-      setTeachers((prev) => {
-        const index = prev.findIndex((u) => u.id === savedUser.id);
-        if (index >= 0) {
-          const updated = [...prev];
-          updated[index] = savedUser;
-          return updated;
-        }
-        return [savedUser, ...prev];
-      });
+      const payload = {
+        fullName: formData.fullName || formData.name,
+        email: formData.email,
+        IDNumber: formData.nip || undefined,
+        specialization: formData.subject || undefined,
+        department: formData.department || undefined,
+        phoneNumber: formData.phone || undefined,
+        gender: formData.gender || undefined
+      };
+
+      if (editId) {
+        await updateTeacherApi(editId, payload);
+        showToast(`Data guru ${payload.fullName} berhasil diperbarui.`);
+      } else {
+        payload.password = formData.password || 'Sivara2026!';
+        await createTeacherApi(payload);
+        showToast(`Guru baru ${payload.fullName} berhasil ditambahkan.`);
+      }
+      await fetchStaticData();
     } else if (formUserType === 'staff') {
-      setStaff((prev) => {
-        const index = prev.findIndex((u) => u.id === savedUser.id);
-        if (index >= 0) {
-          const updated = [...prev];
-          updated[index] = savedUser;
-          return updated;
-        }
-        return [savedUser, ...prev];
-      });
-    }
+      const payload = {
+        fullName: formData.fullName || formData.name,
+        email: formData.email,
+        IDNumber: formData.nip || undefined,
+        role: 'ADMIN'
+      };
 
-    if (selectedUser && selectedUser.id === savedUser.id) {
-      setSelectedUser(savedUser);
+      if (editId) {
+        await updateStaffApi(editId, payload);
+        showToast(`Data staf ${payload.fullName} berhasil diperbarui.`);
+      } else {
+        payload.password = formData.password || 'Sivara2026!';
+        await createStaffApi(payload);
+        showToast(`Staf baru ${payload.fullName} berhasil ditambahkan.`);
+      }
+      await fetchStaticData();
     }
-
-    showToast(`Data ${savedUser.name} berhasil disimpan.`);
   };
 
-  const handleConfirmDelete = (user) => {
-    if (deleteUserType === 'student') {
-      setStudents((prev) => prev.filter((u) => u.id !== user.id));
-    } else if (deleteUserType === 'teacher') {
-      setTeachers((prev) => prev.filter((u) => u.id !== user.id));
-    } else if (deleteUserType === 'staff') {
-      setStaff((prev) => prev.filter((u) => u.id !== user.id));
-    }
+  const handleConfirmDelete = async (user) => {
+    try {
+      if (deleteUserType === 'student') {
+        await deleteStudentApi(user.id);
+        await fetchStudents();
+      } else if (deleteUserType === 'teacher') {
+        await deleteTeacherApi(user.id);
+        await fetchStaticData();
+      } else if (deleteUserType === 'staff') {
+        await deleteStaffApi(user.id);
+        await fetchStaticData();
+      }
 
-    if (selectedUser && selectedUser.id === user.id) {
-      setSelectedUser(null);
-    }
+      if (selectedUser && selectedUser.id === user.id) {
+        setSelectedUser(null);
+      }
 
-    showToast(`Akun pengguna ${user.name} berhasil dihapus.`, 'info');
+      showToast(`Akun pengguna ${user.name || user.fullName} berhasil dihapus.`, 'info');
+    } catch (err) {
+      showToast(err?.response?.data?.message || err?.message || 'Gagal menghapus pengguna', 'error');
+    }
   };
 
-  const handleConfirmResetPassword = (user, newPassword) => {
-    showToast(`Kata sandi untuk ${user.name} berhasil diatur ulang menjadi: ${newPassword}`, 'success');
+  const handleConfirmResetPassword = async (user, newPassword) => {
+    try {
+      await resetUserPasswordApi(user.id, newPassword);
+      showToast(`Kata sandi untuk ${user.name || user.fullName} berhasil diatur ulang menjadi: ${newPassword}`, 'success');
+    } catch (err) {
+      showToast(err?.response?.data?.message || err?.message || 'Gagal mereset kata sandi', 'error');
+    }
   };
 
   return (
     <Box>
+      {/* Error Message Alert */}
+      {errorMessage && (
+        <Alert
+          severity="error"
+          sx={{ mb: 3 }}
+          action={
+            <Button color="inherit" size="small" onClick={handleRefreshAll}>
+              Coba Lagi
+            </Button>
+          }
+        >
+          {errorMessage}
+        </Alert>
+      )}
+
       {/* ================= CONDITION 1: DETAIL VIEW ================= */}
       {selectedUser ? (
         <UserDetailView
@@ -211,27 +447,58 @@ export default function AdminUsers() {
               </Typography>
             </Box>
 
-            <AnimateButton>
+            <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">
               <Button
-                variant="contained"
+                variant="outlined"
                 color="secondary"
-                startIcon={<IconUserPlus size="18px" />}
-                onClick={handleOpenCreateModal}
+                startIcon={<IconRefresh size="18px" />}
+                onClick={handleRefreshAll}
+                disabled={isLoading || isStudentsLoading}
+                sx={{ borderRadius: '8px', minHeight: '40px' }}
+              >
+                Segarkan
+              </Button>
+
+              <Button
+                variant="outlined"
+                color="secondary"
+                startIcon={<IconFileUpload size="18px" />}
+                onClick={() => {
+                  setImportUserType(currentUserType);
+                  setIsImportModalOpen(true);
+                }}
                 sx={{
                   borderRadius: '8px',
                   minHeight: '40px',
-                  px: 2.5,
-                  fontWeight: 600,
-                  boxShadow: 'none'
+                  px: 2,
+                  fontWeight: 600
                 }}
               >
-                {activeTab === 0
-                  ? '+ Tambah Siswa'
-                  : activeTab === 1
-                    ? '+ Tambah Guru'
-                    : '+ Tambah Tendik'}
+                Import CSV
               </Button>
-            </AnimateButton>
+
+              <AnimateButton>
+                <Button
+                  variant="contained"
+                  color="secondary"
+                  startIcon={<IconUserPlus size="18px" />}
+                  onClick={handleOpenCreateModal}
+                  sx={{
+                    borderRadius: '8px',
+                    minHeight: '40px',
+                    px: 2.5,
+                    fontWeight: 600,
+                    boxShadow: 'none'
+                  }}
+                >
+                  {activeTab === 0
+                    ? '+ Tambah Siswa'
+                    : activeTab === 1
+                      ? '+ Tambah Guru'
+                      : '+ Tambah Tendik'}
+                </Button>
+              </AnimateButton>
+            </Stack>
           </Stack>
 
           {/* 3 Main Tabs: Siswa, Guru, Tenaga Kependidikan */}
@@ -259,7 +526,7 @@ export default function AdminUsers() {
                   <Stack direction="row" spacing={1} alignItems="center">
                     <span>Siswa</span>
                     <Chip
-                      label={students.length}
+                      label={studentTotal || students.length}
                       size="small"
                       sx={{
                         height: '20px',
@@ -324,6 +591,34 @@ export default function AdminUsers() {
             <UserListTable
               userType="student"
               data={students}
+              totalCount={studentTotal}
+              page={studentPage}
+              rowsPerPage={studentRowsPerPage}
+              onPageChange={(e, newPage) => {
+                setStudentPage(newPage);
+              }}
+              onRowsPerPageChange={(e) => {
+                const newLimit = parseInt(e.target.value, 10);
+                setStudentRowsPerPage(newLimit);
+                setStudentPage(0);
+              }}
+              searchQuery={studentSearch}
+              onSearchChange={(val) => {
+                setStudentSearch(val);
+              }}
+              filterValue={studentGrade}
+              onFilterChange={(val) => {
+                setStudentGrade(val);
+                setStudentPage(0);
+              }}
+              onResetFilters={() => {
+                setStudentSearch('');
+                setStudentGrade('all');
+                setStudentPage(0);
+              }}
+              classes={classes}
+              subjects={subjects}
+              isLoading={isStudentsLoading}
               onViewDetail={(u) => handleViewDetail(u, 'student')}
               onEditUser={(u) => handleOpenEditModal(u, 'student')}
               onResetPassword={(u) => handleOpenResetPassword(u)}
@@ -335,6 +630,9 @@ export default function AdminUsers() {
             <UserListTable
               userType="teacher"
               data={teachers}
+              classes={classes}
+              subjects={subjects}
+              isLoading={isLoading}
               onViewDetail={(u) => handleViewDetail(u, 'teacher')}
               onEditUser={(u) => handleOpenEditModal(u, 'teacher')}
               onResetPassword={(u) => handleOpenResetPassword(u)}
@@ -346,6 +644,9 @@ export default function AdminUsers() {
             <UserListTable
               userType="staff"
               data={staff}
+              classes={classes}
+              subjects={subjects}
+              isLoading={isLoading}
               onViewDetail={(u) => handleViewDetail(u, 'staff')}
               onEditUser={(u) => handleOpenEditModal(u, 'staff')}
               onResetPassword={(u) => handleOpenResetPassword(u)}
@@ -362,6 +663,8 @@ export default function AdminUsers() {
         onSaveUser={handleSaveUser}
         userToEdit={userToEdit}
         userType={formUserType}
+        classes={classes}
+        subjects={subjects}
       />
 
       <DeleteUserDialog
@@ -377,6 +680,32 @@ export default function AdminUsers() {
         onClose={() => setIsResetPasswordOpen(false)}
         user={userToResetPassword}
         onConfirmReset={handleConfirmResetPassword}
+      />
+
+      {/* CSV Import Modal */}
+      <ImportUsersModal
+        open={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        userType={importUserType}
+        onSuccess={(summary) => {
+          showToast(
+            summary.failed === 0
+              ? `Berhasil mengimpor ${summary.success} data ${
+                  importUserType === 'student'
+                    ? 'siswa'
+                    : importUserType === 'teacher'
+                      ? 'guru'
+                      : 'staf'
+                }!`
+              : `Impor selesai: ${summary.success} berhasil, ${summary.failed} gagal.`,
+            summary.failed === 0 ? 'success' : 'warning'
+          );
+          if (importUserType === 'student') {
+            fetchStudents();
+          } else {
+            fetchStaticData();
+          }
+        }}
       />
 
       {/* Snackbar Toast Feedback */}

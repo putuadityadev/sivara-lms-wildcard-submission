@@ -113,7 +113,7 @@ export default function NavItem({ item, level, isParents = false, setSelectedID 
   };
 
   return (
-    <>
+    <Tooltip title={!drawerOpen ? item.title : ''} placement="right" arrow disableHoverListener={drawerOpen}>
       <ListItemButton
         component={Link}
         to={item.url}
@@ -125,7 +125,7 @@ export default function NavItem({ item, level, isParents = false, setSelectedID 
           borderRadius: `${borderRadius}px`,
           mb: 0.5,
           ...(drawerOpen && level !== 1 && { ml: `${level * 18}px` }),
-          ...(!drawerOpen && { pl: 1.25 }),
+          ...(!drawerOpen && { px: 1, justifyContent: 'center' }),
           ...((!drawerOpen || level !== 1) && {
             py: level === 1 ? 0 : 1,
             '&:hover': { bgcolor: 'transparent' },
@@ -216,7 +216,7 @@ export default function NavItem({ item, level, isParents = false, setSelectedID 
           />
         </Activity>
       </ListItemButton>
-    </>
+    </Tooltip>
   );
 }
 

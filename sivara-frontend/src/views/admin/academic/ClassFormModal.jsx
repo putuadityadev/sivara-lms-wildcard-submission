@@ -10,13 +10,18 @@ import Box from '@mui/material/Box';
 import Modal from 'ui-component/extended/Modal';
 import { Form, FormRow, FormField, FormActions } from 'ui-component/extended/Form';
 import useConfig from 'hooks/useConfig';
-import { GRADE_LEVEL_OPTIONS } from './mockAcademicData';
-import { INITIAL_TEACHERS } from '../users/mockUsersData';
+
+const GRADE_LEVEL_OPTIONS = [
+  { value: 7, label: 'Tingkat 7 (Fase D)' },
+  { value: 8, label: 'Tingkat 8 (Fase D)' },
+  { value: 9, label: 'Tingkat 9 (Fase D)' }
+];
 
 export default function ClassFormModal({
   open,
   onClose,
   classToEdit = null,
+  teachers = [],
   onSaveClass
 }) {
   const {
@@ -28,7 +33,7 @@ export default function ClassFormModal({
     grade: 7,
     suffix: 'A',
     room: 'Ruang Teori 101',
-    homeroomTeacher: '',
+    homeroomTeacherId: '',
     maxCapacity: 34
   });
 
@@ -37,19 +42,23 @@ export default function ClassFormModal({
 
   useEffect(() => {
     if (classToEdit) {
+      // Parse suffix from name if needed, e.g. "Kelas 7-A" or "7A"
+      const nameParts = (classToEdit.name || '').split('-');
+      const suffixCandidate = nameParts.length > 1 ? nameParts[1] : (classToEdit.name || '').replace(/[^A-Za-z]/g, '');
+
       setFormData({
-        grade: classToEdit.grade || 7,
-        suffix: classToEdit.suffix || 'A',
+        grade: classToEdit.grade || Number(classToEdit.level) || 7,
+        suffix: classToEdit.suffix || suffixCandidate || 'A',
         room: classToEdit.room || '',
-        homeroomTeacher: classToEdit.homeroomTeacher || '',
-        maxCapacity: classToEdit.maxCapacity || 34
+        homeroomTeacherId: classToEdit.homeroomTeacherId || classToEdit.homeroom_teacher_id || '',
+        maxCapacity: classToEdit.maxCapacity || classToEdit.max_students || 34
       });
     } else {
       setFormData({
         grade: 7,
         suffix: 'A',
         room: 'Ruang Teori 101',
-        homeroomTeacher: '',
+        homeroomTeacherId: '',
         maxCapacity: 34
       });
     }
@@ -70,33 +79,42 @@ export default function ClassFormModal({
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     if (!validate()) return;
 
     setIsSubmitting(true);
-
-    setTimeout(() => {
+    try {
       const generatedName = `Kelas ${formData.grade}-${formData.suffix.toUpperCase()}`;
+      const selectedTeacher = teachers.find((t) => t.id === formData.homeroomTeacherId);
+
       const payload = {
-        ...formData,
-        id: classToEdit ? classToEdit.id : `cls-${formData.grade}${formData.suffix.toLowerCase()}`,
         name: generatedName,
+        level: String(formData.grade),
+        room: formData.room,
+        max_students: Number(formData.maxCapacity) || 34,
+        homeroom_teacher_id: formData.homeroomTeacherId || null,
+        // UI helper properties
+        grade: Number(formData.grade),
         suffix: formData.suffix.toUpperCase(),
-        studentCount: classToEdit?.studentCount || 0
+        homeroomTeacher: selectedTeacher?.name || 'Belum Ditugaskan',
+        maxCapacity: Number(formData.maxCapacity) || 34
       };
 
-      onSaveClass(payload);
-      setIsSubmitting(false);
+      await onSaveClass(payload);
       onClose();
-    }, 300);
+    } catch (err) {
+      console.error('Error in ClassFormModal submit:', err);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const teacherOptions = [
     { value: '', label: 'Belum Ditugaskan' },
-    ...INITIAL_TEACHERS.map((t) => ({
-      value: t.name,
-      label: `${t.name} (${t.subject})`
+    ...teachers.map((t) => ({
+      value: t.id,
+      label: `${t.name}${t.subject ? ` (${t.subject})` : ''}`
     }))
   ];
 
@@ -151,8 +169,8 @@ export default function ClassFormModal({
           <FormField
             select
             label="Guru Wali Kelas"
-            value={formData.homeroomTeacher}
-            onChange={(e) => handleChange('homeroomTeacher', e.target.value)}
+            value={formData.homeroomTeacherId}
+            onChange={(e) => handleChange('homeroomTeacherId', e.target.value)}
             options={teacherOptions}
           />
 
@@ -173,5 +191,6 @@ ClassFormModal.propTypes = {
   open: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
   classToEdit: PropTypes.object,
+  teachers: PropTypes.array,
   onSaveClass: PropTypes.func.isRequired
 };

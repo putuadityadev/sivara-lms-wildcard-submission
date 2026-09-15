@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import { useNavigate } from 'react-router-dom';
 
@@ -33,6 +33,10 @@ export default function AdminAgendaCard({ todos: initialTodos = [] }) {
 
   const [todos, setTodos] = useState(initialTodos);
   const [filterType, setFilterType] = useState('all'); // 'all' | 'high' | 'academic' | 'users'
+
+  useEffect(() => {
+    setTodos(initialTodos || []);
+  }, [initialTodos]);
 
   const handleToggleTodo = (id) => {
     setTodos((prev) =>
@@ -116,8 +120,19 @@ export default function AdminAgendaCard({ todos: initialTodos = [] }) {
 
       {/* Todo List */}
       <Box sx={{ p: 1.5, maxHeight: 420, overflowY: 'auto' }}>
-        <Stack spacing={1}>
-          {filteredTodos.map((todo) => {
+        {filteredTodos.length === 0 ? (
+          <Box sx={{ py: 4, px: 2, textAlign: 'center' }}>
+            <IconClipboardCheck size="32px" color={theme.palette.grey[400]} />
+            <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'text.secondary', mt: 1 }}>
+              Tidak Ada Agenda
+            </Typography>
+            <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
+              Semua tugas administrasi pada kategori ini telah selesai atau belum ada agenda baru.
+            </Typography>
+          </Box>
+        ) : (
+          <Stack spacing={1}>
+            {filteredTodos.map((todo) => {
             const isDone = todo.isCompleted;
 
             return (
@@ -221,8 +236,9 @@ export default function AdminAgendaCard({ todos: initialTodos = [] }) {
             );
           })}
         </Stack>
-      </Box>
-    </Card>
+      )}
+    </Box>
+  </Card>
   );
 }
 

@@ -11,10 +11,9 @@ const MainContentStyled = styled('main', {
 })(({ theme, open, borderRadius }) => ({
   backgroundColor: theme.vars.palette.grey[100],
   minWidth: '1%',
-  width: '100%',
   flexGrow: 1,
-  padding: 20,
-  marginRight: 20,
+  padding: 24,
+  marginRight: 24,
   borderRadius: `${borderRadius}px`,
   borderBottomLeftRadius: 0,
   borderBottomRightRadius: 0,
@@ -23,41 +22,29 @@ const MainContentStyled = styled('main', {
   marginTop: 24,
   minHeight: 'calc(100vh - 24px)',
 
-  ...(!open && {
-    transition: theme.transitions.create('margin', {
-      easing: theme.transitions.easing.sharp,
-      duration: theme.transitions.duration.shorter + 200
-    }),
-    [theme.breakpoints.up('md')]: {
-      marginLeft: -(drawerWidth - 72),
-      width: `calc(100% - ${drawerWidth}px)`,
-      marginTop: 24
-    }
+  transition: theme.transitions.create(['width', 'margin'], {
+    easing: theme.transitions.easing.sharp,
+    duration: theme.transitions.duration.shorter + 150
   }),
-  ...(open && {
-    transition: theme.transitions.create('margin', {
-      easing: theme.transitions.easing.easeOut,
-      duration: theme.transitions.duration.shorter + 200
-    }),
-    marginLeft: 0,
+
+  [theme.breakpoints.up('md')]: {
     marginTop: 24,
-    width: `calc(100% - ${drawerWidth}px)`,
-    [theme.breakpoints.up('md')]: {
-      marginTop: 24
-    }
-  }),
+    marginLeft: 0,
+    width: open ? `calc(100% - ${drawerWidth}px)` : 'calc(100% - 72px)'
+  },
   [theme.breakpoints.down('md')]: {
-    marginLeft: 20,
+    marginLeft: 16,
+    marginRight: 16,
     padding: 16,
     marginTop: 88,
-    minHeight: 'calc(100vh - 88px)',
-    ...(!open && {
-      width: `calc(100% - ${drawerWidth}px)`
-    })
+    width: 'calc(100% - 32px)',
+    minHeight: 'calc(100vh - 88px)'
   },
   [theme.breakpoints.down('sm')]: {
     marginLeft: 10,
-    marginRight: 10
+    marginRight: 10,
+    padding: 12,
+    width: 'calc(100% - 20px)'
   }
 }));
 

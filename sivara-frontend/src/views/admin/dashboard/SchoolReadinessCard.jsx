@@ -25,7 +25,7 @@ import {
 
 import useConfig from 'hooks/useConfig';
 
-export default function SchoolReadinessCard({ stats }) {
+export default function SchoolReadinessCard({ stats = {} }) {
   const theme = useTheme();
   const navigate = useNavigate();
   const {
@@ -34,23 +34,35 @@ export default function SchoolReadinessCard({ stats }) {
 
   const orangeColor = theme.palette.orange?.dark || '#ff6b35';
 
+  const s = stats || {};
+  const totalAllocations = s.totalAllocations || 0;
+  const mappedAllocations = s.mappedAllocations || 0;
+  const percentAllocated = s.percentAllocated || 0;
+  const totalClasses = s.totalClasses || 0;
+  const classesWithoutHomeroom = s.classesWithoutHomeroom || 0;
+  const totalStudents = s.totalStudents || 0;
+  const totalTeachers = s.totalTeachers || 0;
+  const totalStaff = s.totalStaff || 0;
+  const activePeriod = s.activePeriod || 'Tahun Ajaran Aktif • Semester Aktif';
+  const curriculum = s.curriculum || 'Kurikulum Merdeka (Fase D)';
+
   const readinessItems = [
     {
       title: 'Pemetaan Guru Pengampu KBM',
-      description: `${stats.mappedAllocations} dari ${stats.totalAllocations} alokasi terpetakan (${stats.percentAllocated}%)`,
-      status: stats.mappedAllocations === stats.totalAllocations ? 'Lengkap' : `${stats.totalAllocations - stats.mappedAllocations} Belum Diisi`,
-      statusSeverity: stats.mappedAllocations === stats.totalAllocations ? 'success' : 'secondary',
+      description: `${mappedAllocations} dari ${totalAllocations} alokasi terpetakan (${percentAllocated}%)`,
+      status: totalAllocations > 0 && mappedAllocations === totalAllocations ? 'Lengkap' : `${totalAllocations - mappedAllocations} Belum Diisi`,
+      statusSeverity: totalAllocations > 0 && mappedAllocations === totalAllocations ? 'success' : 'secondary',
       illustration: <TaskIllustration color={theme.palette.secondary} orangeColor={orangeColor} />,
       showProgress: true,
-      progressValue: stats.percentAllocated,
+      progressValue: percentAllocated,
       actionLabel: 'Buka Matriks',
       onAction: () => navigate('/admin/academic')
     },
     {
       title: 'Penetapan Wali Kelas Rombel',
-      description: `${stats.totalClasses - stats.classesWithoutHomeroom} dari ${stats.totalClasses} rombel telah memiliki wali kelas definitif`,
-      status: stats.classesWithoutHomeroom === 0 ? 'Lengkap' : `${stats.classesWithoutHomeroom} Rombel Perlu Wali`,
-      statusSeverity: stats.classesWithoutHomeroom === 0 ? 'success' : 'warning',
+      description: `${Math.max(0, totalClasses - classesWithoutHomeroom)} dari ${totalClasses} rombel telah memiliki wali kelas definitif`,
+      status: totalClasses > 0 && classesWithoutHomeroom === 0 ? 'Lengkap' : `${classesWithoutHomeroom} Rombel Perlu Wali`,
+      statusSeverity: totalClasses > 0 && classesWithoutHomeroom === 0 ? 'success' : 'warning',
       illustration: <BookIllustration color={theme.palette.primary} orangeColor={orangeColor} />,
       showProgress: false,
       actionLabel: 'Atur Rombel',
@@ -58,7 +70,7 @@ export default function SchoolReadinessCard({ stats }) {
     },
     {
       title: 'Direktori Civitas Sekolah',
-      description: `${stats.totalStudents} Siswa • ${stats.totalTeachers} Guru • ${stats.totalStaff} Tenaga Kependidikan`,
+      description: `${totalStudents} Siswa • ${totalTeachers} Guru • ${totalStaff} Tenaga Kependidikan`,
       status: 'Terverifikasi',
       statusSeverity: 'info',
       illustration: <StudentIllustration color={theme.palette.secondary} orangeColor={orangeColor} />,
@@ -68,7 +80,7 @@ export default function SchoolReadinessCard({ stats }) {
     },
     {
       title: 'Kalender & Periode Akademik',
-      description: 'Tahun Ajaran 2024/2025 Semester Ganjil • Kurikulum Merdeka (Fase D)',
+      description: `${activePeriod} • ${curriculum}`,
       status: 'Periode Aktif',
       statusSeverity: 'success',
       illustration: <AttendanceIllustration color={theme.palette.primary} orangeColor={orangeColor} />,

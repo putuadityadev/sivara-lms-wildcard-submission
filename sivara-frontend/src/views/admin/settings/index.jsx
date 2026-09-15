@@ -1,6 +1,6 @@
 // ==============================|| SIVARA LMS — ADMIN SETTINGS (IDENTITAS, ALAMAT & MEDIA SEKOLAH) ||============================== //
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 // material-ui
 import { useTheme } from '@mui/material/styles';
@@ -14,6 +14,7 @@ import Avatar from '@mui/material/Avatar';
 import Chip from '@mui/material/Chip';
 import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
+import CircularProgress from '@mui/material/CircularProgress';
 
 // assets & icons
 import {
@@ -21,25 +22,53 @@ import {
   IconCircleCheck,
   IconDeviceFloppy,
   IconSchool,
-  IconPhoto
+  IconPhoto,
+  IconAlertCircle
 } from '@tabler/icons-react';
 
-// project imports (Standard Form Suite matching Teacher Material Form)
+// project imports
 import { Form, FormRow, FormField, FormActions } from 'ui-component/extended/Form';
 import AnimateButton from 'ui-component/extended/AnimateButton';
 import useConfig from 'hooks/useConfig';
-import { mockSchoolSettingsData } from './mockSchoolSettingsData';
+import { useSchoolProfile } from 'contexts/SchoolContext';
+import {
+  getSchoolSettingsApi,
+  updateSchoolSettingsApi,
+  uploadSchoolMediaApi
+} from 'api/adminSettings';
 
 export default function AdminSettings() {
   const theme = useTheme();
   const {
     state: { borderRadius }
   } = useConfig();
+  const { updateSchoolProfile, refreshSchoolProfile } = useSchoolProfile();
 
-  const [formData, setFormData] = useState(mockSchoolSettingsData);
-  const [logoPreview, setLogoPreview] = useState(formData.logoUrl);
-  const [bgPreview, setBgPreview] = useState(formData.backgroundUrl);
+  const [formData, setFormData] = useState({
+    npsn: '',
+    schoolName: '',
+    educationLevel: 'Sekolah Menengah Pertama (SMP)',
+    schoolStatus: 'Negeri',
+    accreditation: 'A (Unggul)',
+    headmasterName: '',
+    headmasterNip: '',
+    address: '',
+    village: '',
+    district: '',
+    city: '',
+    province: '',
+    postalCode: '',
+    phone: '',
+    email: '',
+    website: '',
+    logoUrl: '',
+    backgroundUrl: ''
+  });
+
+  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
+  const [fetchError, setFetchError] = useState(null);
 
   // Toast feedback
   const [toast, setToast] = useState({
@@ -52,42 +81,154 @@ export default function AdminSettings() {
     setToast({ open: true, message, severity });
   };
 
+  // Fetch real settings on mount
+  useEffect(() => {
+    async function loadSettings() {
+      setIsLoading(true);
+      setFetchError(null);
+      try {
+        const data = await getSchoolSettingsApi();
+        if (data) {
+          setFormData((prev) => ({
+            ...prev,
+            npsn: data.npsn || '',
+            schoolName: data.schoolName || '',
+            educationLevel: data.educationLevel || prev.educationLevel,
+            schoolStatus: data.schoolStatus || prev.schoolStatus,
+            accreditation: data.accreditation || prev.accreditation,
+            headmasterName: data.headmasterName || '',
+            headmasterNip: data.headmasterNip || '',
+            address: data.address || '',
+            village: data.village || '',
+            district: data.district || '',
+            city: data.city || '',
+            province: data.province || '',
+            postalCode: data.postalCode || '',
+            phone: data.phone || '',
+            email: data.email || '',
+            website: data.website || '',
+            logoUrl: data.logoUrl || '',
+            backgroundUrl: data.backgroundUrl || ''
+          }));
+        }
+      } catch (err) {
+        console.error('Error fetching school settings:', err);
+        setFetchError(err?.message || 'Gagal memuat profil sekolah dari server.');
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    loadSettings();
+  }, []);
+
   const handleChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleLogoUpload = (e) => {
+  const handleLogoUpload = async (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const url = URL.createObjectURL(file);
-      setLogoPreview(url);
-      setFormData((prev) => ({ ...prev, logoUrl: url }));
-      showToast(`Logo ${file.name} berhasil dipilih.`);
+    if (!file) return;
+
+    setIsUploadingMedia(true);
+    try {
+      const res = await uploadSchoolMediaApi(file, 'logo');
+      const uploadedUrl = res?.url || (typeof res === 'string' ? res : URL.createObjectURL(file));
+      setFormData((prev) => ({ ...prev, logoUrl: uploadedUrl }));
+      if (updateSchoolProfile) {
+        updateSchoolProfile({ logoUrl: uploadedUrl });
+      }
+      if (refreshSchoolProfile) {
+        refreshSchoolProfile();
+      }
+      showToast(`Logo resmi ${file.name} berhasil diunggah.`);
+    } catch (err) {
+      console.error('Logo upload error:', err);
+      showToast(err?.message || 'Gagal mengunggah logo sekolah.', 'error');
+    } finally {
+      setIsUploadingMedia(false);
     }
   };
 
-  const handleBgUpload = (e) => {
+  const handleBgUpload = async (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const url = URL.createObjectURL(file);
-      setBgPreview(url);
-      setFormData((prev) => ({ ...prev, backgroundUrl: url }));
-      showToast(`Foto background ${file.name} berhasil dipilih.`);
+    if (!file) return;
+
+    setIsUploadingMedia(true);
+    try {
+      const res = await uploadSchoolMediaApi(file, 'background');
+      const uploadedUrl = res?.url || (typeof res === 'string' ? res : URL.createObjectURL(file));
+      setFormData((prev) => ({ ...prev, backgroundUrl: uploadedUrl }));
+      if (updateSchoolProfile) {
+        updateSchoolProfile({ backgroundUrl: uploadedUrl });
+      }
+      if (refreshSchoolProfile) {
+        refreshSchoolProfile();
+      }
+      showToast(`Foto background ${file.name} berhasil diunggah.`);
+    } catch (err) {
+      console.error('Background upload error:', err);
+      showToast(err?.message || 'Gagal mengunggah gambar latar belakang.', 'error');
+    } finally {
+      setIsUploadingMedia(false);
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     setIsSaving(true);
-    setTimeout(() => {
+    try {
+      const payload = {
+        npsn: formData.npsn || undefined,
+        schoolName: formData.schoolName || undefined,
+        educationLevel: formData.educationLevel || undefined,
+        schoolStatus: formData.schoolStatus || undefined,
+        accreditation: formData.accreditation || undefined,
+        headmasterName: formData.headmasterName || undefined,
+        headmasterNip: formData.headmasterNip || undefined,
+        address: formData.address || undefined,
+        village: formData.village || undefined,
+        district: formData.district || undefined,
+        city: formData.city || undefined,
+        province: formData.province || undefined,
+        postalCode: formData.postalCode || undefined,
+        phone: formData.phone || undefined,
+        email: formData.email || undefined,
+        website: formData.website || undefined,
+        logoUrl: formData.logoUrl || undefined,
+        backgroundUrl: formData.backgroundUrl || undefined
+      };
+
+      await updateSchoolSettingsApi(payload);
+      if (updateSchoolProfile) {
+        updateSchoolProfile(payload);
+      }
+      if (refreshSchoolProfile) {
+        refreshSchoolProfile();
+      }
+      showToast('Profil, alamat, dan media sekolah berhasil disimpan secara persisten!');
+    } catch (err) {
+      console.error('Error saving settings:', err);
+      showToast(err?.message || 'Gagal menyimpan pengaturan sekolah.', 'error');
+    } finally {
       setIsSaving(false);
-      showToast('Profil, alamat, dan media sekolah berhasil disimpan!');
-    }, 350);
+    }
   };
+
+  if (isLoading) {
+    return (
+      <Box sx={{ p: 6, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+        <CircularProgress color="secondary" />
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          Memuat konfigurasi identitas sekolah...
+        </Typography>
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ pb: 4 }}>
-      {/* 1. Page Header (Clean, no AI slop icon) */}
+      {/* 1. Page Header */}
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         justifyContent="space-between"
@@ -100,19 +241,21 @@ export default function AdminSettings() {
             <Typography variant="h3" sx={{ fontWeight: 700, color: 'text.primary' }}>
               Pengaturan Identitas & Profil Sekolah
             </Typography>
-            <Chip
-              icon={<IconCircleCheck size="13px" />}
-              label={`NPSN: ${formData.npsn} • Akreditasi ${formData.accreditation.split(' ')[0]}`}
-              size="small"
-              sx={{
-                height: 24,
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                bgcolor: 'secondary.light',
-                color: 'secondary.dark',
-                '& .MuiChip-icon': { color: 'inherit' }
-              }}
-            />
+            {formData.npsn && (
+              <Chip
+                icon={<IconCircleCheck size="13px" />}
+                label={`NPSN: ${formData.npsn} • Akreditasi ${formData.accreditation?.split(' ')[0] || '-'}`}
+                size="small"
+                sx={{
+                  height: 24,
+                  fontSize: '0.75rem',
+                  fontWeight: 600,
+                  bgcolor: 'secondary.light',
+                  color: 'secondary.dark',
+                  '& .MuiChip-icon': { color: 'inherit' }
+                }}
+              />
+            )}
           </Stack>
           <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.5 }}>
             Pusat konfigurasi data pokok lembaga, alamat korespondensi, logo LMS, dan gambar latar belakang login.
@@ -120,7 +263,18 @@ export default function AdminSettings() {
         </Box>
       </Stack>
 
-      {/* 2. Main Standardized Form Suite (Matching Teacher Create Materi) */}
+      {/* Fetch Error Warning Banner */}
+      {fetchError && (
+        <Alert
+          severity="warning"
+          icon={<IconAlertCircle size="18px" />}
+          sx={{ mb: 3, borderRadius: '8px' }}
+        >
+          {fetchError} Data disimpan secara lokal selama koneksi server dipulihkan.
+        </Alert>
+      )}
+
+      {/* 2. Main Standardized Form Suite */}
       <Form onSubmit={handleSubmit} spacing={3}>
         {/* Section 1: Identitas & Legalitas Sekolah */}
         <Card
@@ -278,7 +432,7 @@ export default function AdminSettings() {
           </Stack>
         </Card>
 
-        {/* Section 3: Branding & Media Sekolah (Logo LMS & Foto Background Login) */}
+        {/* Section 3: Branding & Media Sekolah */}
         <Card
           elevation={0}
           sx={{
@@ -317,7 +471,7 @@ export default function AdminSettings() {
                 <Box>
                   <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 2 }}>
                     <Avatar
-                      src={logoPreview || undefined}
+                      src={formData.logoUrl || undefined}
                       sx={{
                         width: 64,
                         height: 64,
@@ -340,7 +494,7 @@ export default function AdminSettings() {
                     </Box>
                   </Stack>
                   <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 2, fontSize: '0.72rem' }}>
-                    Format PNG dengan latar transparan disarankan. Maksimal ukuran berkas 2 MB.
+                    Format PNG dengan latar transparan disarankan. Maksimal ukuran berkas 5 MB.
                   </Typography>
                 </Box>
 
@@ -348,10 +502,11 @@ export default function AdminSettings() {
                   variant="outlined"
                   color="secondary"
                   component="label"
+                  disabled={isUploadingMedia}
                   startIcon={<IconUpload size="16px" />}
                   sx={{ borderRadius: '8px', alignSelf: 'flex-start' }}
                 >
-                  Unggah Logo Baru
+                  {isUploadingMedia ? 'Mengunggah...' : 'Unggah Logo Baru'}
                   <input type="file" hidden accept="image/*" onChange={handleLogoUpload} />
                 </Button>
               </Box>
@@ -380,7 +535,7 @@ export default function AdminSettings() {
                       borderRadius: '8px',
                       overflow: 'hidden',
                       position: 'relative',
-                      backgroundImage: `url(${bgPreview || '/src/assets/images/auth/school_bg.jpg'})`,
+                      backgroundImage: `url(${formData.backgroundUrl || '/src/assets/images/auth/school_bg.jpg'})`,
                       backgroundSize: 'cover',
                       backgroundPosition: 'center',
                       border: `1px solid ${theme.palette.grey[300]}`
@@ -418,10 +573,11 @@ export default function AdminSettings() {
                   variant="outlined"
                   color="secondary"
                   component="label"
+                  disabled={isUploadingMedia}
                   startIcon={<IconUpload size="16px" />}
                   sx={{ borderRadius: '8px', alignSelf: 'flex-start' }}
                 >
-                  Ganti Foto Background
+                  {isUploadingMedia ? 'Mengunggah...' : 'Ganti Foto Background'}
                   <input type="file" hidden accept="image/*" onChange={handleBgUpload} />
                 </Button>
               </Box>

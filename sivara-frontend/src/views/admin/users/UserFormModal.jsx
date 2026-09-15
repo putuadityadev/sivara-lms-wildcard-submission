@@ -6,25 +6,72 @@ import PropTypes from 'prop-types';
 // material-ui
 import { useTheme } from '@mui/material/styles';
 import Box from '@mui/material/Box';
+import Alert from '@mui/material/Alert';
 
 // project imports
 import Modal from 'ui-component/extended/Modal';
 import { Form, FormRow, FormField, FormActions } from 'ui-component/extended/Form';
 import useConfig from 'hooks/useConfig';
-import { AVAILABLE_CLASSES, AVAILABLE_SUBJECTS, AVAILABLE_DEPARTMENTS } from './mockUsersData';
+
+const DEFAULT_CLASSES = [
+  { id: '7-A', label: 'Kelas 7-A' },
+  { id: '7-B', label: 'Kelas 7-B' },
+  { id: '7-C', label: 'Kelas 7-C' },
+  { id: '8-A', label: 'Kelas 8-A' },
+  { id: '8-B', label: 'Kelas 8-B' },
+  { id: '8-C', label: 'Kelas 8-C' },
+  { id: '9-A', label: 'Kelas 9-A' },
+  { id: '9-B', label: 'Kelas 9-B' }
+];
+
+const DEFAULT_SUBJECTS = [
+  'Ilmu Pengetahuan Alam (IPA)',
+  'Matematika',
+  'Bahasa Indonesia',
+  'Bahasa Inggris',
+  'Informatika',
+  'Pendidikan Jasmani & Olahraga (PJOK)',
+  'Pendidikan Pancasila (PPKn)',
+  'Seni Budaya',
+  'Prakarya & Kewirausahaan',
+  'Pendidikan Agama & Budi Pekerti'
+];
+
+const DEFAULT_DEPARTMENTS = [
+  'Tata Usaha & Kepegawaian',
+  'IT & Operator Dapodik',
+  'Perpustakaan Sekolah',
+  'Keuangan & Administrasi BOS',
+  'Laboratorium & Sarpras'
+];
 
 export default function UserFormModal({
   open,
   onClose,
   onSaveUser,
   userToEdit = null,
-  userType = 'student' // 'student' | 'teacher' | 'staff'
+  userType = 'student', // 'student' | 'teacher' | 'staff'
+  classes = [],
+  subjects = [],
+  departments = []
 }) {
   const theme = useTheme();
   const {
     state: { borderRadius }
   } = useConfig();
   const isEdit = Boolean(userToEdit);
+
+  const classList = classes && classes.length > 0 
+    ? classes.map((c) => ({ id: c.id, label: c.name || c.label || `Kelas ${c.id}` }))
+    : DEFAULT_CLASSES;
+
+  const subjectList = subjects && subjects.length > 0
+    ? subjects.map((s) => (typeof s === 'string' ? s : s.name || s.code))
+    : DEFAULT_SUBJECTS;
+
+  const departmentList = departments && departments.length > 0
+    ? departments
+    : DEFAULT_DEPARTMENTS;
 
   // Form State
   const [formData, setFormData] = useState({
@@ -35,48 +82,49 @@ export default function UserFormModal({
     // Student
     nis: '',
     nisn: '',
-    rombelId: '7-A',
+    rombelId: classList[0]?.id || '7-A',
     parentName: '',
     parentPhone: '',
     address: '',
     // Teacher
     nip: '',
     nuptk: '',
-    subject: 'Ilmu Pengetahuan Alam (IPA)',
+    subject: subjectList[0] || 'Ilmu Pengetahuan Alam (IPA)',
     employmentType: 'PNS',
     teachingHours: 24,
     homeroomClass: '',
     // Staff
     roleTitle: '',
-    department: 'Tata Usaha & Kepegawaian',
+    department: departmentList[0] || 'Tata Usaha & Kepegawaian',
     accessLevel: 'Staff Admin'
   });
 
   const [errors, setErrors] = useState({});
+  const [apiError, setApiError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Sync state on open/edit
   useEffect(() => {
     if (userToEdit) {
       setFormData({
-        name: userToEdit.name || '',
+        name: userToEdit.name || userToEdit.fullName || '',
         gender: userToEdit.gender || 'L',
         email: userToEdit.email || '',
-        phone: userToEdit.phone || '',
-        nis: userToEdit.nis || '',
+        phone: userToEdit.phone || userToEdit.phoneNumber || '',
+        nis: userToEdit.nis || userToEdit.IDNumber || '',
         nisn: userToEdit.nisn || '',
-        rombelId: userToEdit.rombelId || '7-A',
+        rombelId: userToEdit.rombelId || userToEdit.classId || classList[0]?.id || '7-A',
         parentName: userToEdit.parentName || '',
         parentPhone: userToEdit.parentPhone || '',
         address: userToEdit.address || '',
-        nip: userToEdit.nip || '',
+        nip: userToEdit.nip || userToEdit.IDNumber || '',
         nuptk: userToEdit.nuptk || '',
-        subject: userToEdit.subject || 'Ilmu Pengetahuan Alam (IPA)',
+        subject: userToEdit.subject || (userToEdit.subjects?.[0]) || subjectList[0] || 'Ilmu Pengetahuan Alam (IPA)',
         employmentType: userToEdit.employmentType || 'PNS',
         teachingHours: userToEdit.teachingHours || 24,
         homeroomClass: userToEdit.homeroomClass ? userToEdit.homeroomClass.replace('Kelas ', '') : '',
         roleTitle: userToEdit.roleTitle || '',
-        department: userToEdit.department || 'Tata Usaha & Kepegawaian',
+        department: userToEdit.department || departmentList[0] || 'Tata Usaha & Kepegawaian',
         accessLevel: userToEdit.accessLevel || 'Staff Admin'
       });
     } else {
@@ -87,22 +135,23 @@ export default function UserFormModal({
         phone: '',
         nis: '',
         nisn: '',
-        rombelId: '7-A',
+        rombelId: classList[0]?.id || '7-A',
         parentName: '',
         parentPhone: '',
         address: '',
         nip: '',
         nuptk: '',
-        subject: 'Ilmu Pengetahuan Alam (IPA)',
+        subject: subjectList[0] || 'Ilmu Pengetahuan Alam (IPA)',
         employmentType: 'PNS',
         teachingHours: 24,
         homeroomClass: '',
         roleTitle: '',
-        department: 'Tata Usaha & Kepegawaian',
+        department: departmentList[0] || 'Tata Usaha & Kepegawaian',
         accessLevel: 'Staff Admin'
       });
     }
     setErrors({});
+    setApiError('');
   }, [userToEdit, open, userType]);
 
   const handleChange = (field, value) => {
@@ -133,39 +182,42 @@ export default function UserFormModal({
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     if (!validate()) return;
 
     setIsSubmitting(true);
+    setApiError('');
 
-    setTimeout(() => {
+    try {
       let className = '';
-      let homeroomTeacher = '';
       if (userType === 'student') {
-        const found = AVAILABLE_CLASSES.find((c) => c.id === formData.rombelId);
+        const found = classList.find((c) => c.id === formData.rombelId);
         className = found ? found.label : `Kelas ${formData.rombelId}`;
-        homeroomTeacher = formData.rombelId === '7-A' ? 'Aditya Pratama, S.Pd.' : 'Siti Rahmawati, M.Pd.';
       }
 
       const payload = {
         ...formData,
-        id: userToEdit ? userToEdit.id : `usr_${userType}_${Date.now().toString().slice(-4)}`,
+        fullName: formData.name,
         className: userType === 'student' ? className : undefined,
-        homeroomTeacher: userType === 'student' ? homeroomTeacher : undefined,
         homeroomClass:
           userType === 'teacher' && formData.homeroomClass ? `Kelas ${formData.homeroomClass}` : null,
         subjects: userType === 'teacher' ? [formData.subject] : undefined,
         classesTaught:
-          userType === 'teacher' ? userToEdit?.classesTaught || ['Kelas 7-A', 'Kelas 7-B'] : undefined,
-        attendanceRate: userToEdit?.attendanceRate || 100,
-        avgScore: userToEdit?.avgScore || 85.0
+          userType === 'teacher' ? userToEdit?.classesTaught || [] : undefined,
+        attendanceRate: userToEdit?.attendanceRate ?? 100,
+        avgScore: userToEdit?.avgScore ?? 85.0
       };
 
-      onSaveUser(payload);
+      if (onSaveUser) {
+        await onSaveUser(payload, userToEdit?.id);
+      }
       setIsSubmitting(false);
       onClose();
-    }, 300);
+    } catch (err) {
+      setIsSubmitting(false);
+      setApiError(err?.response?.data?.message || err?.message || 'Gagal menyimpan data pengguna');
+    }
   };
 
   const roleLabel =
@@ -177,12 +229,12 @@ export default function UserFormModal({
     { value: 'P', label: 'Perempuan' }
   ];
 
-  const classOptions = AVAILABLE_CLASSES.map((c) => ({
+  const classOptions = classList.map((c) => ({
     value: c.id,
     label: c.label
   }));
 
-  const subjectOptions = AVAILABLE_SUBJECTS.map((sub) => ({
+  const subjectOptions = subjectList.map((sub) => ({
     value: sub,
     label: sub
   }));
@@ -195,13 +247,13 @@ export default function UserFormModal({
 
   const homeroomOptions = [
     { value: '', label: 'Bukan Wali Kelas' },
-    ...AVAILABLE_CLASSES.map((c) => ({
+    ...classList.map((c) => ({
       value: c.id,
       label: `Wali ${c.label}`
     }))
   ];
 
-  const departmentOptions = AVAILABLE_DEPARTMENTS.map((dept) => ({
+  const departmentOptions = departmentList.map((dept) => ({
     value: dept,
     label: dept
   }));
@@ -222,6 +274,11 @@ export default function UserFormModal({
       sx={{ borderRadius: `${borderRadius}px` }}
     >
       <Box sx={{ pt: 1, pb: 1 }}>
+        {apiError && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {apiError}
+          </Alert>
+        )}
         <Form onSubmit={handleSubmit} spacing={2.5}>
           {/* Row 1: Nama & Gender */}
           <FormRow spacing={2}>

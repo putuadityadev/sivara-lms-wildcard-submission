@@ -1,6 +1,6 @@
 // ==============================|| SIVARA LMS — ADMIN ACADEMIC MANAGEMENT (UNIFIED GRID MATRIX) ||============================== //
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 
 // material-ui
 import { useTheme } from '@mui/material/styles';
@@ -9,6 +9,7 @@ import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
 import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
+import CircularProgress from '@mui/material/CircularProgress';
 
 // sub-components
 import AcademicPeriodBanner from './AcademicPeriodBanner';
@@ -21,23 +22,51 @@ import ClassFormModal from './ClassFormModal';
 import SubjectFormModal from './SubjectFormModal';
 import DeleteAcademicDialog from './DeleteAcademicDialog';
 
-// mock data
+// API services
 import {
-  INITIAL_ACADEMIC_PERIOD,
-  INITIAL_CLASSES,
-  INITIAL_SUBJECTS,
-  INITIAL_PLOTTING
-} from './mockAcademicData';
-import { INITIAL_TEACHERS } from '../users/mockUsersData';
+  getAcademicYearsApi,
+  getActiveAcademicYearApi,
+  createAcademicYearApi,
+  updateAcademicYearApi,
+  activateAcademicYearApi,
+  getClassesApi,
+  createClassApi,
+  updateClassApi,
+  deleteClassApi,
+  getSubjectsApi,
+  createSubjectApi,
+  updateSubjectApi,
+  deleteSubjectApi,
+  seedKurikulumMerdekaApi,
+  getCoursesByAcademicYearApi,
+  assignCoursePlottingApi,
+  batchAssignPlottingApi,
+  deleteCourseApi
+} from 'api/adminAcademic';
+import { getTeachersApi } from 'api/adminUsers';
 
 export default function AdminAcademic() {
   const theme = useTheme();
 
   // Core States
-  const [academicPeriod, setAcademicPeriod] = useState(INITIAL_ACADEMIC_PERIOD);
-  const [classes, setClasses] = useState(INITIAL_CLASSES);
-  const [subjects, setSubjects] = useState(INITIAL_SUBJECTS);
-  const [plottings, setPlottings] = useState(INITIAL_PLOTTING);
+  const [academicPeriod, setAcademicPeriod] = useState({
+    id: '',
+    year: '2026/2027',
+    semester: 'Ganjil',
+    status: 'active',
+    startDate: '',
+    endDate: '',
+    curriculumName: 'Kurikulum Merdeka (Fase D)'
+  });
+
+  const [classes, setClasses] = useState([]);
+  const [subjects, setSubjects] = useState([]);
+  const [teachers, setTeachers] = useState([]);
+  const [plottings, setPlottings] = useState([]);
+
+  // UI state
+  const [isLoading, setIsLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(null);
 
   // Modals state
   const [isPeriodModalOpen, setIsPeriodModalOpen] = useState(false);
@@ -76,10 +105,141 @@ export default function AdminAcademic() {
     setToast((prev) => ({ ...prev, open: false }));
   };
 
-  // 1. Period Handler
-  const handleSavePeriod = (updatedPeriod) => {
-    setAcademicPeriod(updatedPeriod);
-    showToast(`Periode aktif diperbarui: ${updatedPeriod.year} Semester ${updatedPeriod.semester}`);
+  // 0. Primary Data Loader
+  const loadAcademicData = useCallback(async () => {
+    setIsLoading(true);
+    setFetchError(null);
+    try {
+      // 1. Load active academic year
+      let activeYear = await getActiveAcademicYearApi();
+      if (!activeYear) {
+        const allYears = await getAcademicYearsApi();
+        activeYear = allYears?.[0] || null;
+      }
+
+      if (activeYear) {
+        setAcademicPeriod({
+          id: activeYear.id,
+          year: activeYear.year || '2026/2027',
+          semester: activeYear.semester === 2 ? 'Genap' : 'Ganjil',
+          status: activeYear.is_active ? 'active' : 'inactive',
+          startDate: activeYear.start_date || '',
+          endDate: activeYear.end_date || '',
+          curriculumName: 'Kurikulum Merdeka (Fase D)'
+        });
+      }
+
+      // 2. Load classes, subjects, teachers in parallel
+      const [rawClasses, rawSubjects, rawTeachers] = await Promise.all([
+        getClassesApi(),
+        getSubjectsApi(),
+        getTeachersApi()
+      ]);
+
+      // Normalize Classes
+      const normalizedClasses = (rawClasses || []).map((c) => {
+        const nameParts = (c.name || '').split('-');
+        const suffix = nameParts.length > 1 ? nameParts[1] : (c.name || '').replace(/[^A-Za-z]/g, '') || 'A';
+        return {
+          id: c.id,
+          name: c.name,
+          grade: Number(c.level) || 7,
+          suffix: suffix.toUpperCase(),
+          room: c.room || 'Ruang Kelas',
+          homeroomTeacher: c.homeroom_teacher?.fullName || 'Belum Ditugaskan',
+          homeroomTeacherId: c.homeroom_teacher_id || '',
+          studentCount: c.current_students || 0,
+          maxCapacity: c.max_students || 34
+        };
+      });
+
+      // Normalize Subjects
+      const normalizedSubjects = (rawSubjects || []).map((s) => ({
+        id: s.id,
+        code: s.code,
+        name: s.name,
+        category: s.type === 'CORE' ? 'Wajib Nasional' : s.type === 'ELECTIVE' ? 'Muatan Lokal' : 'Pilihan',
+        weeklyHours: s.weeklyHours || 4,
+        kktp: 75,
+        curriculum: 'Kurikulum Merdeka'
+      }));
+
+      // Normalize Teachers
+      const normalizedTeachers = (rawTeachers || []).map((t) => ({
+        id: t.id,
+        name: t.fullName || t.name,
+        subject: t.teacherProfile?.specialization || t.specialization || '',
+        nip: t.IDNumber || t.id_number || '-'
+      }));
+
+      setClasses(normalizedClasses);
+      setSubjects(normalizedSubjects);
+      setTeachers(normalizedTeachers);
+
+      // 3. Load plottings (courses) for this academic year
+      if (activeYear?.id) {
+        const rawCourses = await getCoursesByAcademicYearApi(activeYear.id);
+        const normalizedPlottings = (rawCourses || [])
+          .filter((course) => Boolean(course.teacher_id))
+          .map((course) => ({
+            id: course.id,
+            teacherId: course.teacher_id,
+            teacherName: course.teacher?.fullName || '',
+            subjectId: course.subject_id,
+            subjectName: course.subject?.name || '',
+            classId: course.class_id,
+            className: course.class?.name || '',
+            weeklyHours: 4
+          }));
+        setPlottings(normalizedPlottings);
+      }
+    } catch (err) {
+      console.error('Error loading academic data:', err);
+      setFetchError(err?.message || 'Gagal memuat konfigurasi akademik dari server.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAcademicData();
+  }, [loadAcademicData]);
+
+  // 1. Period Save Handler
+  const handleSavePeriod = async (updatedPeriod) => {
+    try {
+      const semesterNum = updatedPeriod.semester === 'Genap' ? 2 : 1;
+      let periodId = academicPeriod.id;
+
+      if (periodId) {
+        await updateAcademicYearApi(periodId, {
+          year: updatedPeriod.year,
+          semester: semesterNum,
+          name: `Tahun Ajaran ${updatedPeriod.year} Semester ${updatedPeriod.semester}`,
+          start_date: updatedPeriod.startDate,
+          end_date: updatedPeriod.endDate
+        });
+      } else {
+        const created = await createAcademicYearApi({
+          year: updatedPeriod.year,
+          semester: semesterNum,
+          name: `Tahun Ajaran ${updatedPeriod.year} Semester ${updatedPeriod.semester}`,
+          start_date: updatedPeriod.startDate,
+          end_date: updatedPeriod.endDate
+        });
+        periodId = created?.id;
+      }
+
+      if (periodId) {
+        await activateAcademicYearApi(periodId);
+      }
+
+      showToast(`Periode aktif diperbarui: ${updatedPeriod.year} Semester ${updatedPeriod.semester}`);
+      await loadAcademicData();
+    } catch (err) {
+      console.error('Error saving period:', err);
+      showToast(err?.message || 'Gagal menyimpan periode akademik.', 'error');
+    }
   };
 
   // 2. Cell Matrix Click: Open Quick Assign Modal
@@ -91,75 +251,110 @@ export default function AdminAcademic() {
     setIsCellModalOpen(true);
   };
 
-  // 3. Save Cell Assignment (with power option: apply to all classes in grade)
-  const handleSaveCellAssignment = ({ subjectId, classId, teacherId, applyToAllInGrade }) => {
-    const teacherObj = INITIAL_TEACHERS.find((t) => t.id === teacherId);
+  // 3. Save Cell Assignment (supports single cell and apply to all classes in grade)
+  const handleSaveCellAssignment = async ({ subjectId, classId, teacherId, applyToAllInGrade }) => {
+    if (!academicPeriod.id) {
+      showToast('Silakan pilih atau buat Tahun Ajaran aktif terlebih dahulu.', 'warning');
+      return;
+    }
+
+    const teacherObj = teachers.find((t) => t.id === teacherId);
     const subjectObj = subjects.find((s) => s.id === subjectId);
     const classObj = classes.find((c) => c.id === classId);
 
     if (!teacherObj || !subjectObj) return;
 
-    if (applyToAllInGrade && classObj) {
-      // Find all classes in this same grade level
-      const targetClasses = classes.filter((c) => c.grade === classObj.grade);
+    try {
+      if (applyToAllInGrade && classObj) {
+        const targetClasses = classes.filter((c) => c.grade === classObj.grade);
+        await batchAssignPlottingApi({
+          academic_year_id: academicPeriod.id,
+          subject_id: subjectId,
+          class_ids: targetClasses.map((c) => c.id),
+          teacher_id: teacherId
+        });
 
-      setPlottings((prev) => {
-        // Remove existing plottings for this subject in these classes
-        const filtered = prev.filter(
-          (p) => !(p.subjectId === subjectId && targetClasses.some((tc) => tc.id === p.classId))
+        showToast(
+          `Berhasil menugaskan ${teacherObj.name} untuk ${subjectObj.name} di seluruh Tingkat ${classObj.grade}.`
         );
+      } else {
+        await assignCoursePlottingApi({
+          academic_year_id: academicPeriod.id,
+          subject_id: subjectId,
+          class_id: classId,
+          teacher_id: teacherId
+        });
 
-        // Add new batch plottings
-        const newBatch = targetClasses.map((tc) => ({
-          id: `plt-${subjectId}-${tc.id}`,
-          teacherId: teacherObj.id,
-          teacherName: teacherObj.name,
-          subjectId: subjectObj.id,
-          subjectName: subjectObj.name,
-          classId: tc.id,
-          className: tc.name,
-          weeklyHours: subjectObj.weeklyHours || 4
+        showToast(`Penugasan ${teacherObj.name} pada ${classObj?.name} berhasil disimpan.`);
+      }
+
+      // Reload courses
+      const rawCourses = await getCoursesByAcademicYearApi(academicPeriod.id);
+      const normalizedPlottings = (rawCourses || [])
+        .filter((c) => Boolean(c.teacher_id))
+        .map((c) => ({
+          id: c.id,
+          teacherId: c.teacher_id,
+          teacherName: c.teacher?.fullName || '',
+          subjectId: c.subject_id,
+          subjectName: c.subject?.name || '',
+          classId: c.class_id,
+          className: c.class?.name || '',
+          weeklyHours: 4
         }));
-
-        return [...filtered, ...newBatch];
-      });
-
-      showToast(
-        `Berhasil menugaskan ${teacherObj.name} untuk ${subjectObj.name} di seluruh Tingkat ${classObj.grade} (${targetClasses.map((c) => c.name).join(', ')}).`
-      );
-    } else {
-      // Single class assign
-      setPlottings((prev) => {
-        const filtered = prev.filter((p) => !(p.subjectId === subjectId && p.classId === classId));
-        return [
-          ...filtered,
-          {
-            id: `plt-${subjectId}-${classId}`,
-            teacherId: teacherObj.id,
-            teacherName: teacherObj.name,
-            subjectId: subjectObj.id,
-            subjectName: subjectObj.name,
-            classId: classId,
-            className: classObj?.name || 'Kelas',
-            weeklyHours: subjectObj.weeklyHours || 4
-          }
-        ];
-      });
-
-      showToast(`Penugasan ${teacherObj.name} pada ${classObj?.name} berhasil disimpan.`);
+      setPlottings(normalizedPlottings);
+    } catch (err) {
+      console.error('Error saving cell assignment:', err);
+      showToast(err?.message || 'Gagal menyimpan penugasan guru.', 'error');
     }
   };
 
   // 4. Unassign Cell
-  const handleUnassignCell = ({ subjectId, classId }) => {
-    setPlottings((prev) => prev.filter((p) => !(p.subjectId === subjectId && p.classId === classId)));
-    showToast('Penugasan guru pada rombel ini berhasil dilepaskan.', 'info');
+  const handleUnassignCell = async ({ subjectId, classId }) => {
+    if (!academicPeriod.id) return;
+
+    try {
+      // Find course
+      const existingCourse = plottings.find((p) => p.subjectId === subjectId && p.classId === classId);
+      if (existingCourse?.id) {
+        await deleteCourseApi(existingCourse.id);
+      } else {
+        await assignCoursePlottingApi({
+          academic_year_id: academicPeriod.id,
+          subject_id: subjectId,
+          class_id: classId,
+          teacher_id: null
+        });
+      }
+
+      setPlottings((prev) => prev.filter((p) => !(p.subjectId === subjectId && p.classId === classId)));
+      showToast('Penugasan guru pada rombel ini berhasil dilepaskan.', 'info');
+    } catch (err) {
+      console.error('Error unassigning cell:', err);
+      showToast(err?.message || 'Gagal melepaskan penugasan guru.', 'error');
+    }
   };
 
   // 5. 1-Click Kurikulum Merdeka Starter Pack
-  const handleApplyKurikulumMerdeka = () => {
-    setSubjects(INITIAL_SUBJECTS);
-    showToast('10 Mata Pelajaran Standar Kurikulum Merdeka (Fase D) berhasil dimuat!');
+  const handleApplyKurikulumMerdeka = async () => {
+    try {
+      await seedKurikulumMerdekaApi();
+      const rawSubjects = await getSubjectsApi();
+      const normalizedSubjects = (rawSubjects || []).map((s) => ({
+        id: s.id,
+        code: s.code,
+        name: s.name,
+        category: s.type === 'CORE' ? 'Wajib Nasional' : s.type === 'ELECTIVE' ? 'Muatan Lokal' : 'Pilihan',
+        weeklyHours: s.weeklyHours || 4,
+        kktp: 75,
+        curriculum: 'Kurikulum Merdeka'
+      }));
+      setSubjects(normalizedSubjects);
+      showToast('10 Mata Pelajaran Standar Kurikulum Merdeka (Fase D) berhasil dimuat dan disimpan!');
+    } catch (err) {
+      console.error('Error seeding Kurikulum Merdeka:', err);
+      showToast(err?.message || 'Gagal memuat preset Kurikulum Merdeka.', 'error');
+    }
   };
 
   // 6. Class CRUD Handlers
@@ -179,17 +374,32 @@ export default function AdminAcademic() {
     setIsDeleteDialogOpen(true);
   };
 
-  const handleSaveClass = (savedClass) => {
-    setClasses((prev) => {
-      const idx = prev.findIndex((c) => c.id === savedClass.id);
-      if (idx >= 0) {
-        const updated = [...prev];
-        updated[idx] = savedClass;
-        return updated;
+  const handleSaveClass = async (payload) => {
+    try {
+      if (classToEdit?.id) {
+        await updateClassApi(classToEdit.id, {
+          name: payload.name,
+          level: payload.level,
+          max_students: payload.max_students,
+          homeroom_teacher_id: payload.homeroom_teacher_id || null
+        });
+        showToast(`Rombel ${payload.name} berhasil diperbarui.`);
+      } else {
+        await createClassApi({
+          name: payload.name,
+          level: payload.level,
+          academic_year_id: academicPeriod.id,
+          max_students: payload.max_students,
+          homeroom_teacher_id: payload.homeroom_teacher_id || null
+        });
+        showToast(`Rombel ${payload.name} berhasil ditambahkan.`);
       }
-      return [...prev, savedClass];
-    });
-    showToast(`Rombel ${savedClass.name} berhasil disimpan.`);
+
+      await loadAcademicData();
+    } catch (err) {
+      console.error('Error saving class:', err);
+      showToast(err?.message || 'Gagal menyimpan rombel kelas.', 'error');
+    }
   };
 
   // 7. Subject CRUD Handlers
@@ -209,31 +419,61 @@ export default function AdminAcademic() {
     setIsDeleteDialogOpen(true);
   };
 
-  const handleSaveSubject = (savedSubject) => {
-    setSubjects((prev) => {
-      const idx = prev.findIndex((s) => s.id === savedSubject.id);
-      if (idx >= 0) {
-        const updated = [...prev];
-        updated[idx] = savedSubject;
-        return updated;
+  const handleSaveSubject = async (payload) => {
+    try {
+      if (subjectToEdit?.id) {
+        await updateSubjectApi(subjectToEdit.id, {
+          name: payload.name,
+          code: payload.code,
+          description: payload.description,
+          type: payload.type
+        });
+        showToast(`Mata pelajaran ${payload.name} berhasil diperbarui.`);
+      } else {
+        await createSubjectApi({
+          name: payload.name,
+          code: payload.code,
+          description: payload.description,
+          type: payload.type
+        });
+        showToast(`Mata pelajaran ${payload.name} berhasil ditambahkan.`);
       }
-      return [...prev, savedSubject];
-    });
-    showToast(`Mata pelajaran ${savedSubject.name} berhasil disimpan.`);
+
+      await loadAcademicData();
+    } catch (err) {
+      console.error('Error saving subject:', err);
+      showToast(err?.message || 'Gagal menyimpan mata pelajaran.', 'error');
+    }
   };
 
   // 8. Delete Confirmation
-  const handleConfirmDelete = (item) => {
-    if (deleteType === 'class') {
-      setClasses((prev) => prev.filter((c) => c.id !== item.id));
-      setPlottings((prev) => prev.filter((p) => p.classId !== item.id));
-      showToast(`Rombel ${item.name} berhasil dihapus.`, 'info');
-    } else if (deleteType === 'subject') {
-      setSubjects((prev) => prev.filter((s) => s.id !== item.id));
-      setPlottings((prev) => prev.filter((p) => p.subjectId !== item.id));
-      showToast(`Mata pelajaran ${item.name} berhasil dihapus.`, 'info');
+  const handleConfirmDelete = async (item) => {
+    try {
+      if (deleteType === 'class') {
+        await deleteClassApi(item.id);
+        showToast(`Rombel ${item.name} berhasil dihapus.`, 'info');
+      } else if (deleteType === 'subject') {
+        await deleteSubjectApi(item.id);
+        showToast(`Mata pelajaran ${item.name} berhasil dihapus.`, 'info');
+      }
+
+      await loadAcademicData();
+    } catch (err) {
+      console.error('Error deleting item:', err);
+      showToast(err?.message || 'Gagal menghapus data.', 'error');
     }
   };
+
+  if (isLoading) {
+    return (
+      <Box sx={{ p: 6, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+        <CircularProgress color="secondary" />
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          Memuat matriks KBM, rombel, dan mata pelajaran...
+        </Typography>
+      </Box>
+    );
+  }
 
   return (
     <Box>
@@ -243,12 +483,19 @@ export default function AdminAcademic() {
         onOpenPeriodModal={() => setIsPeriodModalOpen(true)}
       />
 
+      {/* Fetch Error Warning Banner */}
+      {fetchError && (
+        <Alert severity="warning" sx={{ mb: 2.5, borderRadius: '8px' }}>
+          {fetchError} Data di bawah mungkin belum ter-sinkronisasi penuh dengan database.
+        </Alert>
+      )}
+
       {/* 2. Main Spreadsheet Matrix Grid View (Unified 1-Portal Experience) */}
       <AcademicMatrixView
         classes={classes}
         subjects={subjects}
         plottings={plottings}
-        teachers={INITIAL_TEACHERS}
+        teachers={teachers}
         onCellClick={handleCellClick}
         onApplyKurikulumMerdeka={handleApplyKurikulumMerdeka}
         onAddClass={handleOpenAddClass}
@@ -259,7 +506,7 @@ export default function AdminAcademic() {
         onDeleteSubject={handleOpenDeleteSubject}
       />
 
-      {/* 4. Modals & Dialogs */}
+      {/* 3. Modals & Dialogs */}
       <AcademicPeriodModal
         open={isPeriodModalOpen}
         onClose={() => setIsPeriodModalOpen(false)}
@@ -274,7 +521,7 @@ export default function AdminAcademic() {
           subject={cellSubject}
           classItem={cellClass}
           currentTeacherId={currentCellTeacherId}
-          teachers={INITIAL_TEACHERS}
+          teachers={teachers}
           availableClassesInGrade={
             classes.filter((c) => c.grade === cellClass.grade)
           }
@@ -287,6 +534,7 @@ export default function AdminAcademic() {
         open={isClassModalOpen}
         onClose={() => setIsClassModalOpen(false)}
         classToEdit={classToEdit}
+        teachers={teachers}
         onSaveClass={handleSaveClass}
       />
 

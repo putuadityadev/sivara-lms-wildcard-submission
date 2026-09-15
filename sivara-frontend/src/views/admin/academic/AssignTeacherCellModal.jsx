@@ -102,21 +102,24 @@ export default function AssignTeacherCellModal({
   // Early return only AFTER all hooks are called
   if (!open || !subject || !classItem) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     if (!selectedTeacherId || !subject || !classItem) return;
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      onSave({
+    try {
+      await onSave({
         subjectId: subject.id,
         classId: classItem.id,
         teacherId: selectedTeacherId,
         applyToAllInGrade
       });
-      setIsSubmitting(false);
       onClose();
-    }, 200);
+    } catch (err) {
+      console.error('Error assigning teacher cell:', err);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleRemove = () => {

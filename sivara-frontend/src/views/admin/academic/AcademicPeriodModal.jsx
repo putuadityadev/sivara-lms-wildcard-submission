@@ -42,18 +42,20 @@ export default function AcademicPeriodModal({ open, onClose, period, onSavePerio
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     setIsSubmitting(true);
-
-    setTimeout(() => {
-      onSavePeriod({
+    try {
+      await onSavePeriod({
         ...period,
         ...formData
       });
-      setIsSubmitting(false);
       onClose();
-    }, 300);
+    } catch (err) {
+      console.error('Error saving academic period:', err);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const yearOptions = [
