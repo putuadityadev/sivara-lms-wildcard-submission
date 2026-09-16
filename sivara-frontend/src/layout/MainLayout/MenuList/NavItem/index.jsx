@@ -165,16 +165,17 @@ export default function NavItem({ item, level, isParents = false, setSelectedID 
         {(drawerOpen || (!drawerOpen && level !== 1)) && (
           <Tooltip title={item.title} disableHoverListener={!hoverStatus}>
             <ListItemText
+              sx={{ my: 0 }}
               primary={
                 <Typography
                   ref={ref}
                   noWrap
                   variant={isSelected ? 'h5' : 'body1'}
                   sx={{
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
                     color: 'inherit',
-                    fontSize: '0.85rem'
+                    fontSize: '0.84rem',
+                    fontWeight: isSelected ? 600 : 500,
+                    lineHeight: 1.3
                   }}
                 >
                   {item.title}
