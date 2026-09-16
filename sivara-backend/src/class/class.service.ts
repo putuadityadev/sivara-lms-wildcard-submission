@@ -114,9 +114,7 @@ export class ClassService {
       console.log('Academic year context not set, returning all classes');
     }
 
-    const relations = includeRelations
-      ? ['academic_year', 'homeroom_teacher']
-      : [];
+    const relations = ['academic_year', 'homeroom_teacher'];
 
     // Filter by academic year if context is available
     const whereCondition = academicYearId

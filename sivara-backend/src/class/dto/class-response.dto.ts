@@ -59,6 +59,16 @@ export class ClassResponseDto {
   })
   academic_year?: AcademicYearResponseDto;
 
+  @ApiPropertyOptional({
+    description: 'Data Guru Wali Kelas',
+  })
+  homeroom_teacher?: {
+    id: string;
+    fullName: string;
+    email?: string;
+    id_number?: string;
+  } | null;
+
   @ApiProperty({
     description: 'Tanggal dibuat',
     example: '2024-01-15T10:30:00Z',
@@ -88,6 +98,15 @@ export class ClassResponseDto {
       this.academic_year = new AcademicYearResponseDto(
         classEntity.academic_year,
       );
+    }
+
+    if (classEntity.homeroom_teacher) {
+      this.homeroom_teacher = {
+        id: classEntity.homeroom_teacher.id,
+        fullName: classEntity.homeroom_teacher.fullName,
+        email: classEntity.homeroom_teacher.email,
+        id_number: classEntity.homeroom_teacher.id_number,
+      };
     }
   }
 }

@@ -798,7 +798,7 @@ export class DashboardService {
         category: 'academic',
         priority: 'high',
         dueDate: 'Segera',
-        actionUrl: '/admin/academic',
+        actionUrl: '/admin/classes',
         actionLabel: 'Atur Rombel',
         isCompleted: false,
       });
