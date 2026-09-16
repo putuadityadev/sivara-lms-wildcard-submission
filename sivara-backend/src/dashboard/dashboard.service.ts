@@ -85,6 +85,7 @@ export class DashboardService {
   private getLocalDateInIndonesia(timeZone = 'Asia/Makassar'): {
     todayDay: DayOfWeek;
     todayStr: string;
+    currentTimeStr: string;
   } {
     const now = new Date();
     const formatterDate = new Intl.DateTimeFormat('en-CA', {
@@ -102,7 +103,15 @@ export class DashboardService {
     const dayName = formatterDay.format(now).toUpperCase();
     const todayDay = (DayOfWeek as any)[dayName] || DayOfWeek.MONDAY;
 
-    return { todayDay, todayStr };
+    const formatterTime = new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+    const currentTimeStr = formatterTime.format(now);
+
+    return { todayDay, todayStr, currentTimeStr };
   }
 
   private getTodayDayOfWeek(): DayOfWeek {
@@ -568,41 +577,90 @@ export class DashboardService {
         };
       });
 
-    const averageScore = gradedCount > 0 ? Math.round((totalScore / gradedCount) * 10) / 10 : 85.0;
+    const averageScore = gradedCount > 0 ? Math.round((totalScore / gradedCount) * 10) / 10 : null;
 
-    // Today's schedule
-    const todayDay = this.getTodayDayOfWeek();
+    // Today's schedule computed in school timezone (Asia/Makassar)
+    const { todayDay, todayStr, currentTimeStr } = this.getLocalDateInIndonesia();
     const todaySchedule: any[] = [];
     for (const course of courses) {
-      const matchingSchedule = course.schedules?.find((s) => s.dayOfWeek === todayDay && s.isActive);
+      const matchingSchedule = course.schedules?.find((s) => s.dayOfWeek === todayDay && s.isActive !== false);
       if (matchingSchedule) {
+        const todaySession = await this.sessionRepository.findOne({
+          where: { courseId: course.id, date: todayStr as any },
+        });
+
+        const startTime = matchingSchedule.startTime?.substring(0, 5) || '07:30';
+        const endTime = matchingSchedule.endTime?.substring(0, 5) || '09:00';
+        const isTimeMatch = currentTimeStr >= startTime && currentTimeStr <= endTime;
+        const isLive = todaySession?.status === SessionStatus.IN_PROGRESS || (isTimeMatch && todaySession?.status !== SessionStatus.COMPLETED);
+
         todaySchedule.push({
           courseId: course.id,
           courseName: course.name,
           subjectName: course.subject?.name || 'Mata Pelajaran',
-          teacherName: course.teacher?.fullName || 'Guru',
+          teacherName: course.teacher?.fullName || 'Guru Pengampu',
+          topic: todaySession?.title || 'KBM Tatap Muka Kurikulum Merdeka',
           schedule: {
-            startTime: matchingSchedule.startTime?.substring(0, 5) || '07:30',
-            endTime: matchingSchedule.endTime?.substring(0, 5) || '09:00',
+            startTime,
+            endTime,
             room: matchingSchedule.room || enrollment?.class?.name || 'R. Kelas',
           },
+          currentSession: todaySession
+            ? {
+                id: todaySession.id,
+                sessionNumber: todaySession.sessionNumber,
+                title: todaySession.title || `Pertemuan ${todaySession.sessionNumber}`,
+                status: todaySession.status,
+              }
+            : null,
+          isLive,
         });
       }
+    }
+
+    // Sort today's schedules chronologically by startTime
+    todaySchedule.sort((a, b) => a.schedule.startTime.localeCompare(b.schedule.startTime));
+
+    // Dynamic School Name and Academic Year
+    let schoolName = 'SMP Negeri 6 Denpasar';
+    try {
+      const schoolSetting = await this.schoolSettingRepository.findOne({ where: {} });
+      if (schoolSetting?.schoolName) {
+        schoolName = schoolSetting.schoolName;
+      }
+    } catch {
+      // Non-blocking
+    }
+
+    let academicYearLabel = 'Semester Genap 2025/2026';
+    try {
+      const activeAcademicYear = await this.academicYearRepository.findOne({
+        where: { is_active: true },
+      });
+      if (activeAcademicYear) {
+        academicYearLabel = `${activeAcademicYear.name} (${activeAcademicYear.semester})`;
+      }
+    } catch {
+      // Non-blocking
     }
 
     return {
       student: {
         id: user.id,
         fullName: user.fullName,
-        className: enrollment?.class?.name || 'Kelas Belum Ditentukan',
+        className: enrollment?.class?.name || 'Belum Terdaftar Kelas',
         studentNumber: user.IDNumber || '-',
+        avatarUrl: user.avatarUrl || null,
       },
+      schoolName,
+      academicYear: academicYearLabel,
       stats: {
         totalCourses: courses.length,
         attendanceRate,
         pendingAssignments,
         upcomingExams,
         averageScore,
+        gradedCount,
       },
       todaySchedule,
       upcomingDeadlines: upcomingDeadlines.slice(0, 5),

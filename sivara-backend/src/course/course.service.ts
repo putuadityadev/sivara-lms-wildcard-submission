@@ -16,7 +16,7 @@ import { AcademicYear } from '../academic-year/entities/academic-year.entity';
 import { Subject } from '../subject/entities/subject.entity';
 import { Class } from '../class/entities/class.entity';
 import { User, UserRole } from '../user/entities/user.entity';
-import { ClassEnrollment } from '../class-enrollment/entities/class-enrollment.entity';
+import { ClassEnrollment, EnrollmentStatus } from '../class-enrollment/entities/class-enrollment.entity';
 import {
   CourseWithStudentsResponseDto,
   EnrolledStudentDto,
@@ -281,7 +281,7 @@ export class CourseService {
       .where('course.is_active = :isActive', { isActive: true })
       .andWhere('enrollment.student_id = :studentId', { studentId })
       .andWhere('enrollment.status = :enrollmentStatus', {
-        enrollmentStatus: 'active',
+        enrollmentStatus: EnrollmentStatus.ACTIVE,
       })
       .orderBy('course.name', 'ASC')
       .getMany();
