@@ -219,7 +219,7 @@ export default function AdminDashboard() {
           {/* 1. Header Greeting & Summary Banner */}
           <AdminDashboardHeader
             admin={dashboardData.admin}
-            todoCount={dashboardData.adminTodos.filter((t) => !t.isCompleted).length}
+            todoCount={dashboardData.adminTodos.length}
           />
 
           {/* 2. Main Two-Column Layout */}

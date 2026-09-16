@@ -439,7 +439,7 @@ export default function AdminUsers() {
             sx={{ mb: 3 }}
           >
             <Box>
-              <Typography variant="h3" sx={{ fontWeight: 700, color: 'text.primary', mb: 0.5 }}>
+              <Typography variant="h3" sx={{ fontWeight: 600, color: 'text.primary', mb: 0.5 }}>
                 Manajemen Pengguna
               </Typography>
               <Typography variant="body2" sx={{ color: 'text.secondary' }}>
@@ -471,7 +471,7 @@ export default function AdminUsers() {
                   borderRadius: '8px',
                   minHeight: '40px',
                   px: 2,
-                  fontWeight: 600
+                  fontWeight: 500
                 }}
               >
                 Import CSV
@@ -487,7 +487,7 @@ export default function AdminUsers() {
                     borderRadius: '8px',
                     minHeight: '40px',
                     px: 2.5,
-                    fontWeight: 600,
+                    fontWeight: 500,
                     boxShadow: 'none'
                   }}
                 >
@@ -510,7 +510,7 @@ export default function AdminUsers() {
               indicatorColor="secondary"
               sx={{
                 '& .MuiTab-root': {
-                  fontWeight: 600,
+                  fontWeight: 500,
                   fontSize: '0.875rem',
                   textTransform: 'none',
                   minHeight: '48px',
@@ -531,7 +531,7 @@ export default function AdminUsers() {
                       sx={{
                         height: '20px',
                         fontSize: '0.72rem',
-                        fontWeight: 700,
+                        fontWeight: 500,
                         bgcolor: activeTab === 0 ? 'primary.light' : 'grey.100',
                         color: activeTab === 0 ? 'primary.dark' : 'text.secondary'
                       }}
@@ -553,7 +553,7 @@ export default function AdminUsers() {
                       sx={{
                         height: '20px',
                         fontSize: '0.72rem',
-                        fontWeight: 700,
+                        fontWeight: 500,
                         bgcolor: activeTab === 1 ? 'primary.light' : 'grey.100',
                         color: activeTab === 1 ? 'primary.dark' : 'text.secondary'
                       }}
@@ -575,7 +575,7 @@ export default function AdminUsers() {
                       sx={{
                         height: '20px',
                         fontSize: '0.72rem',
-                        fontWeight: 700,
+                        fontWeight: 500,
                         bgcolor: activeTab === 2 ? 'primary.light' : 'grey.100',
                         color: activeTab === 2 ? 'primary.dark' : 'text.secondary'
                       }}

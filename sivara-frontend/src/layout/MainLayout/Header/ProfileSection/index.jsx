@@ -110,7 +110,7 @@ export default function ProfileSection() {
               height: 32,
               bgcolor: 'primary.main',
               color: 'white',
-              fontWeight: 700,
+              fontWeight: 600,
               fontSize: '0.8rem',
               margin: '0 0 0 4px !important',
               cursor: 'pointer'
@@ -123,7 +123,7 @@ export default function ProfileSection() {
           </Avatar>
         }
         label={
-          <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'primary.main', px: 0.5 }}>
+          <Typography variant="subtitle2" sx={{ fontWeight: 500, color: 'primary.main', px: 0.5 }}>
             {user?.roleLabel || 'Profil'}
           </Typography>
         }
@@ -163,34 +163,34 @@ export default function ProfileSection() {
                     shadow={theme.shadows[16]}
                     sx={{ width: 280, borderRadius: `${borderRadius}px` }}
                   >
-                    <Box sx={{ p: 2, pb: 1.5 }}>
-                      <Stack direction="row" spacing={1.5} alignItems="center">
-                        <Avatar
-                          sx={{
-                            width: 42,
-                            height: 42,
-                            bgcolor: 'primary.main',
-                            color: 'white',
-                            fontWeight: 700,
-                            borderRadius: '10px'
-                          }}
-                        >
-                          {initials}
-                        </Avatar>
-                        <Box sx={{ minWidth: 0, flex: 1 }}>
-                          <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'grey.900' }} noWrap>
-                            {user?.name || 'Pengguna'}
-                          </Typography>
-                          <Typography variant="caption" sx={{ color: 'grey.600', display: 'block' }} noWrap>
-                            {user?.roleTitle || 'Civitas Sekolah'}
-                          </Typography>
-                          <Chip
-                            label={user?.roleLabel}
-                            size="small"
-                            color="primary"
-                            variant="outlined"
-                            sx={{ height: 20, fontSize: '0.675rem', fontWeight: 700, mt: 0.5 }}
-                          />
+                  <Box sx={{ p: 2, pb: 1.5 }}>
+                    <Stack direction="row" spacing={1.5} alignItems="center">
+                      <Avatar
+                        sx={{
+                          width: 42,
+                          height: 42,
+                          bgcolor: 'primary.main',
+                          color: 'white',
+                          fontWeight: 600,
+                          borderRadius: '10px'
+                        }}
+                      >
+                        {initials}
+                      </Avatar>
+                      <Box sx={{ minWidth: 0, flex: 1 }}>
+                        <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'grey.900' }} noWrap>
+                          {user?.name || 'Pengguna'}
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: 'grey.600', display: 'block' }} noWrap>
+                          {user?.roleTitle || 'Civitas Sekolah'}
+                        </Typography>
+                        <Chip
+                          label={user?.roleLabel}
+                          size="small"
+                          color="primary"
+                          variant="outlined"
+                          sx={{ height: 20, fontSize: '0.675rem', fontWeight: 500, mt: 0.5 }}
+                        />
                         </Box>
                       </Stack>
                     </Box>

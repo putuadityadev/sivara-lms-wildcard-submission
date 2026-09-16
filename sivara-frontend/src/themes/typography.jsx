@@ -7,16 +7,16 @@ export default function Typography(fontFamily) {
     // Display — Hero dashboard titles, welcome banners (34px / 2.125rem)
     h1: {
       fontSize: '2.125rem',
-      fontWeight: 700,
+      fontWeight: 600,
       letterSpacing: '-0.02em',
-      lineHeight: 1.1
+      lineHeight: 1.15
     },
     // Section opener headlines (28px / 1.75rem)
     h2: {
       fontSize: '1.75rem',
-      fontWeight: 700,
+      fontWeight: 600,
       letterSpacing: '-0.015em',
-      lineHeight: 1.15
+      lineHeight: 1.2
     },
     // Major card titles, course titles (22px / 1.375rem)
     h3: {

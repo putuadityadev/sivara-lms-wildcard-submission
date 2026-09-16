@@ -159,7 +159,7 @@ export default function AssignTeacherCellModal({
         >
           <Stack direction="row" justifyContent="space-between" alignItems="center">
             <Box>
-              <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'text.primary', fontSize: '0.9375rem' }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'text.primary', fontSize: '0.9375rem' }}>
                 {subject.name}
               </Typography>
               <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.25 }}>
@@ -280,7 +280,7 @@ export default function AssignTeacherCellModal({
                         width: 36,
                         height: 36,
                         fontSize: '0.8125rem',
-                        fontWeight: 700,
+                        fontWeight: 600,
                         bgcolor: isSelected ? 'secondary.main' : 'primary.light',
                         color: isSelected ? '#ffffff' : 'primary.dark'
                       }}
@@ -293,7 +293,7 @@ export default function AssignTeacherCellModal({
                         <Typography
                           variant="subtitle2"
                           sx={{
-                            fontWeight: 700,
+                            fontWeight: 600,
                             color: 'text.primary',
                             fontSize: '0.84rem',
                             whiteSpace: 'nowrap',
@@ -310,7 +310,7 @@ export default function AssignTeacherCellModal({
                             sx={{
                               height: 18,
                               fontSize: '0.625rem',
-                              fontWeight: 700,
+                              fontWeight: 500,
                               bgcolor: 'success.light',
                               color: 'success.dark'
                             }}

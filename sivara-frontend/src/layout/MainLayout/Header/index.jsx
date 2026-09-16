@@ -72,7 +72,7 @@ export default function Header() {
           sx={{
             bgcolor: 'grey.100',
             color: 'grey.800',
-            fontWeight: 700,
+            fontWeight: 500,
             fontSize: '0.75rem',
             border: '1px solid',
             borderColor: 'grey.200',

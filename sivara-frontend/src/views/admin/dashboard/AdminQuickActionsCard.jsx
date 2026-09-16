@@ -85,7 +85,7 @@ export default function AdminQuickActionsCard({ onOpenAddStudent, onOpenAddTeach
     >
       {/* Clean Header Typography (Strictly NO AI slop mini-icon) */}
       <Box sx={{ mb: 2.5 }}>
-        <Typography variant="h3" sx={{ fontWeight: 700, color: 'text.primary', fontSize: '1.1rem' }}>
+        <Typography variant="h3" sx={{ fontWeight: 600, color: 'text.primary', fontSize: '1.1rem' }}>
           Aksi Cepat Administrator
         </Typography>
         <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.25 }}>
@@ -127,7 +127,7 @@ export default function AdminQuickActionsCard({ onOpenAddStudent, onOpenAddTeach
                   {act.illustration}
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0, pt: 0.5 }}>
-                  <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'text.primary', fontSize: '0.875rem' }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'text.primary', fontSize: '0.875rem' }}>
                     {act.title}
                   </Typography>
                   <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.25, lineHeight: 1.5 }}>
@@ -140,7 +140,7 @@ export default function AdminQuickActionsCard({ onOpenAddStudent, onOpenAddTeach
                 <Stack direction="row" spacing={0.5} alignItems="center">
                   <Typography
                     variant="caption"
-                    sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.72rem' }}
+                    sx={{ fontWeight: 500, color: 'text.secondary', fontSize: '0.72rem' }}
                   >
                     Buka
                   </Typography>

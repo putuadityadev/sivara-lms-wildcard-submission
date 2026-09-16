@@ -375,28 +375,41 @@ export default function UserListTable({
       >
         <TableContainer>
           <Table sx={{ minWidth: 700 }}>
-            <TableHead>
-              <TableRow sx={{ bgcolor: 'grey.50' }}>
-                <TableCell sx={{ fontWeight: 600, color: 'text.primary', py: 1.5, fontSize: '0.8125rem' }}>
+            <TableHead sx={{ bgcolor: 'grey.50' }}>
+              <TableRow
+                sx={{
+                  '& th': {
+                    borderBottom: `1px solid ${theme.palette.grey[300]}`,
+                    py: 1.5,
+                    fontWeight: 500,
+                    color: 'grey.700',
+                    fontSize: '0.8125rem'
+                  },
+                  '& th:not(:last-of-type)': {
+                    borderRight: `1px solid ${theme.palette.grey[200]}`
+                  }
+                }}
+              >
+                <TableCell sx={{ fontWeight: 500, color: 'grey.700', py: 1.5, fontSize: '0.8125rem' }}>
                   {userType === 'student' ? 'Nama Siswa' : userType === 'teacher' ? 'Nama Guru' : 'Nama Staf'}
                 </TableCell>
 
-                <TableCell sx={{ fontWeight: 600, color: 'text.primary', py: 1.5, fontSize: '0.8125rem' }}>
+                <TableCell sx={{ fontWeight: 500, color: 'grey.700', py: 1.5, fontSize: '0.8125rem' }}>
                   {userType === 'student' ? 'NIS / NISN' : 'NIP'}
                 </TableCell>
 
                 {userType === 'student' && (
-                  <TableCell sx={{ fontWeight: 600, color: 'text.primary', py: 1.5, fontSize: '0.8125rem' }}>
+                  <TableCell sx={{ fontWeight: 500, color: 'grey.700', py: 1.5, fontSize: '0.8125rem' }}>
                     Kelas
                   </TableCell>
                 )}
 
                 {userType === 'teacher' && (
                   <>
-                    <TableCell sx={{ fontWeight: 600, color: 'text.primary', py: 1.5, fontSize: '0.8125rem' }}>
+                    <TableCell sx={{ fontWeight: 500, color: 'grey.700', py: 1.5, fontSize: '0.8125rem' }}>
                       Mata Pelajaran
                     </TableCell>
-                    <TableCell sx={{ fontWeight: 600, color: 'text.primary', py: 1.5, fontSize: '0.8125rem' }}>
+                    <TableCell sx={{ fontWeight: 500, color: 'grey.700', py: 1.5, fontSize: '0.8125rem' }}>
                       Status
                     </TableCell>
                   </>
@@ -404,20 +417,20 @@ export default function UserListTable({
 
                 {userType === 'staff' && (
                   <>
-                    <TableCell sx={{ fontWeight: 600, color: 'text.primary', py: 1.5, fontSize: '0.8125rem' }}>
+                    <TableCell sx={{ fontWeight: 500, color: 'grey.700', py: 1.5, fontSize: '0.8125rem' }}>
                       Jabatan & Unit Kerja
                     </TableCell>
-                    <TableCell sx={{ fontWeight: 600, color: 'text.primary', py: 1.5, fontSize: '0.8125rem' }}>
+                    <TableCell sx={{ fontWeight: 500, color: 'grey.700', py: 1.5, fontSize: '0.8125rem' }}>
                       Hak Akses
                     </TableCell>
                   </>
                 )}
 
-                <TableCell sx={{ fontWeight: 600, color: 'text.primary', py: 1.5, fontSize: '0.8125rem' }}>
+                <TableCell sx={{ fontWeight: 500, color: 'grey.700', py: 1.5, fontSize: '0.8125rem' }}>
                   Email
                 </TableCell>
 
-                <TableCell align="right" sx={{ fontWeight: 600, color: 'text.primary', py: 1.5, fontSize: '0.8125rem' }}>
+                <TableCell align="right" sx={{ fontWeight: 500, color: 'grey.700', py: 1.5, fontSize: '0.8125rem' }}>
                   Aksi
                 </TableCell>
               </TableRow>
@@ -484,7 +497,17 @@ export default function UserListTable({
                       hover
                       sx={{
                         '&:hover': { bgcolor: 'grey.50' },
-                        transition: 'background-color 0.15s ease'
+                        transition: 'background-color 0.15s ease',
+                        '& td, & th': {
+                          borderBottom: `1px solid ${theme.palette.grey[200]}`,
+                          py: 1.5
+                        },
+                        '& td:not(:last-of-type), & th:not(:last-of-type)': {
+                          borderRight: `1px solid ${theme.palette.grey[200]}`
+                        },
+                        '&:last-child td, &:last-child th': {
+                          borderBottom: 0
+                        }
                       }}
                     >
                       {/* ================= COLUMN: NAMA ================= */}
@@ -495,7 +518,7 @@ export default function UserListTable({
                               width: 36,
                               height: 36,
                               fontSize: '0.8125rem',
-                              fontWeight: 700,
+                              fontWeight: 600,
                               bgcolor: isMale ? 'primary.light' : 'secondary.light',
                               color: isMale ? 'primary.dark' : 'secondary.dark'
                             }}
@@ -525,7 +548,7 @@ export default function UserListTable({
                       {/* ================= COLUMN: NIS / NIP ================= */}
                       <TableCell sx={{ py: 1.5 }}>
                         <Stack spacing={0.25}>
-                          <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary', fontSize: '0.8125rem' }}>
+                          <Typography variant="body2" sx={{ fontWeight: 500, color: 'text.primary', fontSize: '0.8125rem' }}>
                             {userType === 'student' ? user.nis : user.nip}
                           </Typography>
                           {userType === 'student' && user.nisn && user.nisn !== user.nis && (
@@ -545,7 +568,7 @@ export default function UserListTable({
                             sx={{
                               bgcolor: 'primary.light',
                               color: 'primary.dark',
-                              fontWeight: 600,
+                              fontWeight: 500,
                               fontSize: '0.75rem',
                               height: '24px'
                             }}
@@ -570,7 +593,7 @@ export default function UserListTable({
                                     sx={{
                                       height: '20px',
                                       fontSize: '0.68rem',
-                                      fontWeight: 600,
+                                      fontWeight: 500,
                                       borderColor: theme.palette.grey[300],
                                       color: 'text.secondary',
                                       cursor: 'help'
@@ -624,7 +647,7 @@ export default function UserListTable({
                               label={user.accessLevel || 'Staff Admin'}
                               size="small"
                               sx={{
-                                fontWeight: 600,
+                                fontWeight: 500,
                                 fontSize: '0.75rem',
                                 height: '24px',
                                 bgcolor: user.accessLevel === 'Super Admin' ? 'error.light' : 'secondary.light',

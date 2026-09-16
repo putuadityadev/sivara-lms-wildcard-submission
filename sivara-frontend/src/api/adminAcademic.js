@@ -36,7 +36,7 @@ export async function deleteAcademicYearApi(id) {
 // ==============================|| 2. CLASSES / ROMBEL ||============================== //
 
 export async function getClassesApi() {
-  const res = await httpClient.get('/classes');
+  const res = await httpClient.get('/classes?include_relations=true');
   return Array.isArray(res) ? res : res?.data || [];
 }
 

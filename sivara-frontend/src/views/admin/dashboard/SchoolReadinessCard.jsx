@@ -120,7 +120,7 @@ export default function SchoolReadinessCard({ stats = {} }) {
       <Box sx={{ p: 2.5, pb: 1.5 }}>
         <Stack direction="row" justifyContent="space-between" alignItems="center">
           <Box>
-            <Typography variant="h3" sx={{ fontWeight: 700, color: 'text.primary', fontSize: '1.1rem' }}>
+            <Typography variant="h3" sx={{ fontWeight: 600, color: 'text.primary', fontSize: '1.1rem' }}>
               Status Kesiapan Operasional Sekolah
             </Typography>
             <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.25 }}>
@@ -134,7 +134,7 @@ export default function SchoolReadinessCard({ stats = {} }) {
             size="small"
             endIcon={<IconArrowRight size="14px" />}
             onClick={() => navigate('/admin/academic')}
-            sx={{ fontWeight: 600, fontSize: '0.8125rem' }}
+            sx={{ fontWeight: 500, fontSize: '0.8125rem' }}
           >
             Pusat Akademik
           </Button>
@@ -170,7 +170,7 @@ export default function SchoolReadinessCard({ stats = {} }) {
                     </Box>
                     <Box sx={{ minWidth: 0, flex: 1 }}>
                       <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-                        <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'text.primary', fontSize: '0.86rem' }}>
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'text.primary', fontSize: '0.86rem' }}>
                           {item.title}
                         </Typography>
                         <Chip
@@ -179,7 +179,7 @@ export default function SchoolReadinessCard({ stats = {} }) {
                           sx={{
                             height: 20,
                             fontSize: '0.68rem',
-                            fontWeight: 600,
+                            fontWeight: 500,
                             bgcolor: badgeStyle.bg,
                             color: badgeStyle.color
                           }}
@@ -211,7 +211,7 @@ export default function SchoolReadinessCard({ stats = {} }) {
                       minHeight: 32,
                       px: 1.75,
                       fontSize: '0.75rem',
-                      fontWeight: 600,
+                      fontWeight: 500,
                       borderColor: theme.palette.grey[300],
                       color: 'text.primary',
                       whiteSpace: 'nowrap',

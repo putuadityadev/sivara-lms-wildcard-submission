@@ -325,10 +325,10 @@ export default function MaterialsTab({
         <Table sx={{ minWidth: 700 }} aria-label="class materials table">
           <TableHead sx={{ bgcolor: 'grey.50' }}>
             <TableRow>
-              <TableCell sx={{ fontWeight: 700, color: 'grey.700', py: 2, width: '40%' }}>Judul Materi & Format</TableCell>
-              <TableCell sx={{ fontWeight: 700, color: 'grey.700', py: 2, width: '28%' }}>Sesi Pertemuan</TableCell>
-              <TableCell sx={{ fontWeight: 700, color: 'grey.700', py: 2, width: '17%' }}>Ukuran & Tanggal</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 700, color: 'grey.700', py: 2, width: '15%' }}>Aksi</TableCell>
+              <TableCell sx={{ fontWeight: 500, color: 'grey.700', py: 2, width: '40%' }}>Judul Materi & Format</TableCell>
+              <TableCell sx={{ fontWeight: 500, color: 'grey.700', py: 2, width: '28%' }}>Sesi Pertemuan</TableCell>
+              <TableCell sx={{ fontWeight: 500, color: 'grey.700', py: 2, width: '17%' }}>Ukuran & Tanggal</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 500, color: 'grey.700', py: 2, width: '15%' }}>Aksi</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>

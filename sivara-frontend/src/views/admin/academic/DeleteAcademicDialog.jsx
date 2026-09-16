@@ -68,7 +68,7 @@ export default function DeleteAcademicDialog({
           <IconAlertTriangle size="26px" />
         </Avatar>
 
-        <Typography variant="h4" sx={{ fontWeight: 700, color: 'grey.900', mb: 1 }}>
+        <Typography variant="h4" sx={{ fontWeight: 600, color: 'grey.900', mb: 1 }}>
           Hapus {titleText}?
         </Typography>
 

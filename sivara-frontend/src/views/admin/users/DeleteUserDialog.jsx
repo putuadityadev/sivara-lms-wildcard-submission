@@ -57,7 +57,7 @@ export default function DeleteUserDialog({
           <IconAlertTriangle size="28px" />
         </Avatar>
 
-        <Typography variant="h4" sx={{ fontWeight: 700, color: 'grey.900', mb: 1 }}>
+        <Typography variant="h4" sx={{ fontWeight: 600, color: 'grey.900', mb: 1 }}>
           Hapus Data {user.name}?
         </Typography>
 

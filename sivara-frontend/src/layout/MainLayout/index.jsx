@@ -60,7 +60,7 @@ export default function MainLayout() {
   }
 
   return (
-    <Box sx={{ display: 'flex' }}>
+    <Box sx={{ display: 'flex', width: '100%', minHeight: '100vh', overflowX: 'hidden' }}>
       <AppBar
         enableColorOnDark
         position="fixed"

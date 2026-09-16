@@ -238,7 +238,7 @@ export default function AdminSettings() {
       >
         <Box>
           <Stack direction="row" spacing={1.25} alignItems="center" flexWrap="wrap">
-            <Typography variant="h3" sx={{ fontWeight: 700, color: 'text.primary' }}>
+            <Typography variant="h3" sx={{ fontWeight: 600, color: 'text.primary' }}>
               Pengaturan Identitas & Profil Sekolah
             </Typography>
             {formData.npsn && (
@@ -249,7 +249,7 @@ export default function AdminSettings() {
                 sx={{
                   height: 24,
                   fontSize: '0.75rem',
-                  fontWeight: 600,
+                  fontWeight: 500,
                   bgcolor: 'secondary.light',
                   color: 'secondary.dark',
                   '& .MuiChip-icon': { color: 'inherit' }
@@ -288,7 +288,7 @@ export default function AdminSettings() {
           }}
         >
           <Box sx={{ mb: 2.5 }}>
-            <Typography variant="h4" sx={{ fontWeight: 700, color: 'text.primary', fontSize: '1.05rem' }}>
+            <Typography variant="h4" sx={{ fontWeight: 600, color: 'text.primary', fontSize: '1.05rem' }}>
               Identitas & Legalitas Sekolah
             </Typography>
             <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.25 }}>
@@ -372,7 +372,7 @@ export default function AdminSettings() {
           }}
         >
           <Box sx={{ mb: 2.5 }}>
-            <Typography variant="h4" sx={{ fontWeight: 700, color: 'text.primary', fontSize: '1.05rem' }}>
+            <Typography variant="h4" sx={{ fontWeight: 600, color: 'text.primary', fontSize: '1.05rem' }}>
               Alamat & Kontak Operasional
             </Typography>
             <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.25 }}>
@@ -444,7 +444,7 @@ export default function AdminSettings() {
           }}
         >
           <Box sx={{ mb: 2.5 }}>
-            <Typography variant="h4" sx={{ fontWeight: 700, color: 'text.primary', fontSize: '1.05rem' }}>
+            <Typography variant="h4" sx={{ fontWeight: 600, color: 'text.primary', fontSize: '1.05rem' }}>
               Branding & Media Sekolah
             </Typography>
             <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.25 }}>
@@ -477,7 +477,7 @@ export default function AdminSettings() {
                         height: 64,
                         bgcolor: 'secondary.main',
                         color: '#ffffff',
-                        fontWeight: 700,
+                        fontWeight: 600,
                         fontSize: '1.3rem',
                         boxShadow: '0 4px 12px rgba(103, 58, 183, 0.2)'
                       }}
@@ -485,7 +485,7 @@ export default function AdminSettings() {
                       <IconSchool size="34px" />
                     </Avatar>
                     <Box>
-                      <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'text.primary' }}>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'text.primary' }}>
                         Logo Resmi Sekolah
                       </Typography>
                       <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.25 }}>
@@ -554,14 +554,14 @@ export default function AdminSettings() {
                     >
                       <Stack direction="row" spacing={0.75} alignItems="center">
                         <IconPhoto size="16px" />
-                        <Typography variant="caption" sx={{ color: '#ffffff', fontWeight: 600, fontSize: '0.75rem' }}>
+                        <Typography variant="caption" sx={{ color: '#ffffff', fontWeight: 500, fontSize: '0.75rem' }}>
                           Pratinjau Background Login
                         </Typography>
                       </Stack>
                     </Box>
                   </Box>
 
-                  <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'text.primary' }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'text.primary' }}>
                     Foto Gedung / Kampus Sekolah
                   </Typography>
                   <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.25, mb: 2, fontSize: '0.72rem' }}>

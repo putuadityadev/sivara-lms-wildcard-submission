@@ -136,17 +136,29 @@ export default function AdminAcademic() {
         getTeachersApi()
       ]);
 
+      // Teacher Map for fallback lookup
+      const teacherMap = {};
+      (rawTeachers || []).forEach((t) => {
+        teacherMap[t.id] = t;
+      });
+
       // Normalize Classes
       const normalizedClasses = (rawClasses || []).map((c) => {
         const nameParts = (c.name || '').split('-');
         const suffix = nameParts.length > 1 ? nameParts[1] : (c.name || '').replace(/[^A-Za-z]/g, '') || 'A';
+        const matchedTeacher = c.homeroom_teacher?.fullName
+          ? c.homeroom_teacher
+          : c.homeroom_teacher_id
+          ? teacherMap[c.homeroom_teacher_id]
+          : null;
+
         return {
           id: c.id,
           name: c.name,
           grade: Number(c.level) || 7,
           suffix: suffix.toUpperCase(),
           room: c.room || 'Ruang Kelas',
-          homeroomTeacher: c.homeroom_teacher?.fullName || 'Belum Ditugaskan',
+          homeroomTeacher: matchedTeacher?.fullName || matchedTeacher?.name || null,
           homeroomTeacherId: c.homeroom_teacher_id || '',
           studentCount: c.current_students || 0,
           maxCapacity: c.max_students || 34

@@ -3,7 +3,6 @@
 import PropTypes from 'prop-types';
 
 // material-ui
-import { useTheme } from '@mui/material/styles';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
@@ -14,8 +13,6 @@ import Chip from '@mui/material/Chip';
 import { IconCalendarTime, IconCircleCheck } from '@tabler/icons-react';
 
 export default function AcademicPeriodBanner({ period, onOpenPeriodModal }) {
-  const theme = useTheme();
-
   if (!period) return null;
 
   return (
@@ -29,8 +26,8 @@ export default function AcademicPeriodBanner({ period, onOpenPeriodModal }) {
       {/* Title & Active Period Info */}
       <Box>
         <Stack direction="row" spacing={1.25} alignItems="center" flexWrap="wrap">
-          <Typography variant="h3" sx={{ fontWeight: 700, color: 'text.primary' }}>
-            Matriks Penugasan Guru
+          <Typography variant="h3" sx={{ fontWeight: 600, color: 'text.primary' }}>
+            Penetapan Tugas Guru (KBM)
           </Typography>
           <Chip
             icon={<IconCircleCheck size="13px" />}
@@ -39,16 +36,13 @@ export default function AcademicPeriodBanner({ period, onOpenPeriodModal }) {
             sx={{
               height: 24,
               fontSize: '0.75rem',
-              fontWeight: 600,
+              fontWeight: 500,
               bgcolor: 'secondary.light',
               color: 'secondary.dark',
               '& .MuiChip-icon': { color: 'inherit' }
             }}
           />
         </Stack>
-        <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.5 }}>
-          Kurikulum: <strong>{period.curriculumName}</strong> • Kalender: {period.startDate} s/d {period.endDate}
-        </Typography>
       </Box>
 
       {/* Action: Edit Period Modal */}
@@ -62,7 +56,7 @@ export default function AcademicPeriodBanner({ period, onOpenPeriodModal }) {
           borderRadius: '8px',
           minHeight: 36,
           px: 2,
-          fontWeight: 600,
+          fontWeight: 500,
           fontSize: '0.8125rem',
           whiteSpace: 'nowrap'
         }}
@@ -77,4 +71,3 @@ AcademicPeriodBanner.propTypes = {
   period: PropTypes.object.isRequired,
   onOpenPeriodModal: PropTypes.func.isRequired
 };
-

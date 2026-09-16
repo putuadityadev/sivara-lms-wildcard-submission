@@ -43,7 +43,7 @@ export default function AdminDashboardHeader({ admin, todoCount }) {
             <Typography
               variant="h2"
               sx={{
-                fontWeight: 700,
+                fontWeight: 600,
                 color: 'grey.900',
                 fontSize: { xs: '1.25rem', sm: '1.5rem' }
               }}
@@ -56,13 +56,13 @@ export default function AdminDashboardHeader({ admin, todoCount }) {
               sx={{
                 height: 22,
                 fontSize: '0.68rem',
-                fontWeight: 700,
+                fontWeight: 500,
                 bgcolor: 'secondary.light',
                 color: 'secondary.dark'
               }}
             />
           </Stack>
-          <Typography variant="body2" sx={{ color: 'grey.600', fontWeight: 500 }}>
+          <Typography variant="body2" sx={{ color: 'grey.600', fontWeight: 400 }}>
             {admin.currentDate} • {admin.school} (NPSN: {admin.npsn})
           </Typography>
         </Box>
@@ -73,7 +73,7 @@ export default function AdminDashboardHeader({ admin, todoCount }) {
             label={admin.activePeriod}
             size="small"
             sx={{
-              fontWeight: 600,
+              fontWeight: 500,
               fontSize: '0.78rem',
               bgcolor: 'secondary.light',
               color: 'secondary.dark',
@@ -88,7 +88,7 @@ export default function AdminDashboardHeader({ admin, todoCount }) {
             label={`${todoCount} Agenda Penting`}
             size="small"
             sx={{
-              fontWeight: 600,
+              fontWeight: 500,
               fontSize: '0.78rem',
               bgcolor: 'orange.light',
               color: 'orange.dark',

@@ -4,7 +4,9 @@ import {
   IconUsers,
   IconBuildingArch,
   IconLayoutDashboard,
-  IconShieldLock
+  IconSchool,
+  IconBooks,
+  IconBriefcase
 } from '@tabler/icons-react';
 
 // ==============================|| SIVARA LMS — ADMIN MENU ITEMS ||============================== //
@@ -16,7 +18,7 @@ const adminMenu = {
   children: [
     {
       id: 'admin-dashboard',
-      title: 'Dashboard Admin',
+      title: 'Dashboard',
       type: 'item',
       url: '/admin/dashboard',
       icon: IconLayoutDashboard,
@@ -24,23 +26,39 @@ const adminMenu = {
     },
     {
       id: 'admin-users',
-      title: 'Manajemen Pengguna',
+      title: 'Data Pengguna',
       type: 'item',
       url: '/admin/users',
       icon: IconUsers,
       breadcrumbs: false
     },
     {
+      id: 'admin-classes',
+      title: 'Rombel & Kelas',
+      type: 'item',
+      url: '/admin/classes',
+      icon: IconSchool,
+      breadcrumbs: false
+    },
+    {
+      id: 'admin-subjects',
+      title: 'Mata Pelajaran',
+      type: 'item',
+      url: '/admin/subjects',
+      icon: IconBooks,
+      breadcrumbs: false
+    },
+    {
       id: 'admin-academic',
-      title: 'Akademik & Mapel',
+      title: 'Penugasan KBM',
       type: 'item',
       url: '/admin/academic',
-      icon: IconBuildingArch,
+      icon: IconBriefcase,
       breadcrumbs: false
     },
     {
       id: 'admin-settings',
-      title: 'Pengaturan Sekolah',
+      title: 'Pengaturan',
       type: 'item',
       url: '/admin/settings',
       icon: IconSettings,

@@ -131,7 +131,7 @@ export default function UserDetailView({
                   width: { xs: 60, sm: 76 },
                   height: { xs: 60, sm: 76 },
                   fontSize: { xs: '1.2rem', sm: '1.5rem' },
-                  fontWeight: 700,
+                  fontWeight: 600,
                   bgcolor:
                     userType === 'student'
                       ? theme.palette.success.light
@@ -151,7 +151,7 @@ export default function UserDetailView({
 
               <Box sx={{ flex: 1 }}>
                 <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" sx={{ mb: 0.75, gap: 0.75 }}>
-                  <Typography variant="h3" sx={{ fontWeight: 700, color: 'text.primary' }}>
+                  <Typography variant="h3" sx={{ fontWeight: 600, color: 'text.primary' }}>
                     {user.name}
                   </Typography>
                   {userType === 'student' && (
@@ -161,7 +161,7 @@ export default function UserDetailView({
                       sx={{
                         bgcolor: 'primary.light',
                         color: 'primary.dark',
-                        fontWeight: 600,
+                        fontWeight: 500,
                         height: '24px',
                         fontSize: '0.75rem'
                       }}
@@ -266,7 +266,7 @@ export default function UserDetailView({
                         Tingkat Presensi Semester Ini
                       </Typography>
                       <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 0.5 }}>
-                        <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'success.dark' }}>
+                        <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'success.dark' }}>
                           {user.attendanceRate}%
                         </Typography>
                         <Box sx={{ flex: 1 }}>

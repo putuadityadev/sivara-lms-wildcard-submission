@@ -33,6 +33,8 @@ const PrincipalReportsPage = Loadable(lazy(() => import('views/principal/reports
 // 4. Admin Views
 const AdminDashboardPage = Loadable(lazy(() => import('views/admin/dashboard')));
 const AdminUsersPage = Loadable(lazy(() => import('views/admin/users')));
+const AdminClassesPage = Loadable(lazy(() => import('views/admin/classes')));
+const AdminSubjectsPage = Loadable(lazy(() => import('views/admin/subjects')));
 const AdminAcademicPage = Loadable(lazy(() => import('views/admin/academic')));
 const AdminSettingsPage = Loadable(lazy(() => import('views/admin/settings')));
 
@@ -190,6 +192,14 @@ const MainRoutes = {
     {
       path: 'admin/users',
       element: <AdminUsersPage />
+    },
+    {
+      path: 'admin/classes',
+      element: <AdminClassesPage />
+    },
+    {
+      path: 'admin/subjects',
+      element: <AdminSubjectsPage />
     },
     {
       path: 'admin/academic',

@@ -65,33 +65,13 @@ function Sidebar() {
       sx={{
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'space-between',
+        justifyContent: 'flex-start',
         p: 2,
         pb: 1.5,
         minHeight: 68
       }}
     >
       <LogoSection />
-      {!downMD && (
-        <Tooltip title="Ciutkan Sidebar" placement="right" arrow>
-          <IconButton
-            size="small"
-            onClick={() => handlerDrawerOpen(false)}
-            sx={{
-              borderRadius: '8px',
-              color: 'grey.500',
-              p: 0.75,
-              transition: 'all 0.2s ease-in-out',
-              '&:hover': {
-                bgcolor: 'primary.light',
-                color: 'primary.main'
-              }
-            }}
-          >
-            <IconLayoutSidebarLeftCollapse size="19px" />
-          </IconButton>
-        </Tooltip>
-      )}
     </Box>
   );
 
@@ -99,33 +79,13 @@ function Sidebar() {
     <Box
       sx={{
         display: 'flex',
-        flexDirection: 'column',
         alignItems: 'center',
-        py: 1.75,
+        justifyContent: 'center',
+        py: 2,
         px: 1,
-        gap: 1.25,
         minHeight: 68
       }}
     >
-      <Tooltip title="Perluas Sidebar" placement="right" arrow>
-        <IconButton
-          size="small"
-          onClick={() => handlerDrawerOpen(true)}
-          sx={{
-            borderRadius: '8px',
-            color: 'primary.main',
-            bgcolor: 'primary.light',
-            p: 0.75,
-            transition: 'all 0.2s ease-in-out',
-            '&:hover': {
-              bgcolor: 'primary.main',
-              color: 'white'
-            }
-          }}
-        >
-          <IconLayoutSidebarLeftExpand size="19px" />
-        </IconButton>
-      </Tooltip>
       <Tooltip title={schoolTitle} placement="right" arrow>
         <Box component={RouterLink} to="/dashboard" sx={{ display: 'flex', textDecoration: 'none' }}>
           <Logo iconOnly size={36} />
@@ -146,16 +106,69 @@ function Sidebar() {
     navigate('/profile');
   };
 
-  // Bottom section: Clean My Profile trigger and Logout button
+  // Bottom section: Collapse/Expand toggle button placed above profile section
   const bottomSection = (
     <Box
       sx={{
-        p: drawerOpen ? 1.75 : 1,
+        p: drawerOpen ? 1.5 : 1,
         borderTop: `1px solid ${theme.palette.grey[200]}`,
         bgcolor: 'background.default',
+        flexShrink: 0,
         transition: 'all 0.2s ease-in-out'
       }}
     >
+      {/* 1. Tombol Ciutkan / Perluas Sidebar di atas Section Profil */}
+      {!downMD && (
+        drawerOpen ? (
+          <Box
+            onClick={() => handlerDrawerOpen(false)}
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.25,
+              px: 1.25,
+              py: 0.75,
+              mb: 1.25,
+              borderRadius: '8px',
+              cursor: 'pointer',
+              color: 'grey.600',
+              transition: 'all 0.15s ease-in-out',
+              '&:hover': {
+                bgcolor: 'grey.100',
+                color: 'primary.main'
+              }
+            }}
+          >
+            <IconLayoutSidebarLeftCollapse size="18px" />
+            <Typography variant="caption" sx={{ fontWeight: 500, fontSize: '0.78rem', color: 'inherit' }}>
+              Ciutkan Sidebar
+            </Typography>
+          </Box>
+        ) : (
+          <Box sx={{ display: 'flex', justifyContent: 'center', mb: 1.25 }}>
+            <Tooltip title="Perluas Sidebar" placement="right" arrow>
+              <IconButton
+                size="small"
+                onClick={() => handlerDrawerOpen(true)}
+                sx={{
+                  borderRadius: '8px',
+                  color: 'grey.600',
+                  p: 0.75,
+                  transition: 'all 0.15s ease-in-out',
+                  '&:hover': {
+                    bgcolor: 'primary.light',
+                    color: 'primary.main'
+                  }
+                }}
+              >
+                <IconLayoutSidebarLeftExpand size="19px" />
+              </IconButton>
+            </Tooltip>
+          </Box>
+        )
+      )}
+
+      {/* 2. Profil Section */}
       {drawerOpen ? (
         <Box
           sx={{
@@ -194,7 +207,7 @@ function Sidebar() {
                 height: 36,
                 bgcolor: 'primary.main',
                 color: 'white',
-                fontWeight: 700,
+                fontWeight: 600,
                 fontSize: '0.85rem'
               }}
             >
@@ -205,7 +218,7 @@ function Sidebar() {
                 variant="subtitle2"
                 noWrap
                 sx={{
-                  fontWeight: 700,
+                  fontWeight: 600,
                   color: 'grey.900',
                   fontSize: '0.85rem',
                   lineHeight: 1.2,
@@ -249,7 +262,7 @@ function Sidebar() {
         </Box>
       ) : (
         /* Collapsed Mini Drawer view */
-        <Stack spacing={1.5} alignItems="center">
+        <Stack spacing={1.25} alignItems="center">
           <Tooltip title="Profil Saya" placement="right" arrow>
             <IconButton
               onClick={handleNavigateProfile}
@@ -267,7 +280,7 @@ function Sidebar() {
                   height: 36,
                   bgcolor: 'primary.main',
                   color: 'white',
-                  fontWeight: 700,
+                  fontWeight: 600,
                   fontSize: '0.85rem'
                 }}
               >
@@ -283,6 +296,7 @@ function Sidebar() {
               sx={{
                 color: 'grey.500',
                 borderRadius: '8px',
+                p: 0.75,
                 '&:hover': {
                   color: 'error.main',
                   bgcolor: 'error.light'
@@ -298,17 +312,29 @@ function Sidebar() {
   );
 
   return (
-    <Box component="nav" sx={{ flexShrink: { md: 0 }, width: { xs: 'auto', md: drawerWidth } }} aria-label="mailbox folders">
-      {downMD || (miniDrawer && drawerOpen) ? (
+    <Box
+      component="nav"
+      sx={{
+        flexShrink: { md: 0 },
+        width: { xs: 'auto', md: drawerOpen ? drawerWidth : 72 },
+        transition: theme.transitions.create('width', {
+          easing: theme.transitions.easing.sharp,
+          duration: drawerOpen
+            ? theme.transitions.duration.enteringScreen + 200
+            : theme.transitions.duration.leavingScreen + 200
+        })
+      }}
+      aria-label="mailbox folders"
+    >
+      {downMD ? (
         <Drawer
-          variant={downMD ? 'temporary' : 'persistent'}
+          variant="temporary"
           anchor="left"
           open={drawerOpen}
           onClose={() => handlerDrawerOpen(!drawerOpen)}
           slotProps={{
             paper: {
               sx: {
-                mt: downMD ? 0 : 11,
                 zIndex: 1099,
                 width: drawerWidth,
                 bgcolor: 'background.default',
@@ -321,8 +347,8 @@ function Sidebar() {
           color="inherit"
         >
           <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
-            {downMD && expandedHeader}
-            <SimpleBar sx={{ flexGrow: 1, height: 'calc(100vh - 150px)', px: drawerOpen ? 2 : 0 }}>
+            {expandedHeader}
+            <SimpleBar sx={{ flexGrow: 1, height: 'calc(100vh - 170px)', px: 2 }}>
               <MenuList />
             </SimpleBar>
             {bottomSection}
@@ -332,7 +358,7 @@ function Sidebar() {
         <MiniDrawerStyled variant="permanent" open={drawerOpen}>
           <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
             {drawerOpen ? expandedHeader : collapsedHeader}
-            <SimpleBar sx={{ flexGrow: 1, height: 'calc(100vh - 150px)', px: drawerOpen ? 2 : 0 }}>
+            <SimpleBar sx={{ flexGrow: 1, height: 'calc(100vh - 170px)', px: drawerOpen ? 2 : 0 }}>
               <MenuList />
             </SimpleBar>
             {bottomSection}

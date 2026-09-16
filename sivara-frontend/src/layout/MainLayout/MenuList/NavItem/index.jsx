@@ -173,8 +173,8 @@ export default function NavItem({ item, level, isParents = false, setSelectedID 
                   sx={{
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
-                    width: 102,
-                    color: 'inherit'
+                    color: 'inherit',
+                    fontSize: '0.85rem'
                   }}
                 >
                   {item.title}

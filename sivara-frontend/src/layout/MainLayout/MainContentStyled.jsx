@@ -24,13 +24,15 @@ const MainContentStyled = styled('main', {
 
   transition: theme.transitions.create(['width', 'margin'], {
     easing: theme.transitions.easing.sharp,
-    duration: theme.transitions.duration.shorter + 150
+    duration: open
+      ? theme.transitions.duration.enteringScreen + 200
+      : theme.transitions.duration.leavingScreen + 200
   }),
 
   [theme.breakpoints.up('md')]: {
     marginTop: 24,
     marginLeft: 0,
-    width: open ? `calc(100% - ${drawerWidth}px)` : 'calc(100% - 72px)'
+    width: open ? `calc(100% - ${drawerWidth + 24}px)` : 'calc(100% - 96px)'
   },
   [theme.breakpoints.down('md')]: {
     marginLeft: 16,

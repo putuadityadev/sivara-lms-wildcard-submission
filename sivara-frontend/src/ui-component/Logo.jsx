@@ -69,7 +69,7 @@ export default function Logo({ showSchoolName = true, iconOnly = false, size = 3
                   variant="subtitle1"
                   sx={{
                     color: 'grey.900',
-                    fontWeight: 700,
+                    fontWeight: 600,
                     lineHeight: 1.25,
                     fontSize: '0.85rem',
                     letterSpacing: '-0.01em',
@@ -86,7 +86,7 @@ export default function Logo({ showSchoolName = true, iconOnly = false, size = 3
                 variant="caption"
                 sx={{
                   color: 'primary.main',
-                  fontWeight: 700,
+                  fontWeight: 500,
                   fontSize: '0.625rem',
                   letterSpacing: '0.06em',
                   textTransform: 'uppercase',
@@ -102,7 +102,7 @@ export default function Logo({ showSchoolName = true, iconOnly = false, size = 3
               variant="h3"
               sx={{
                 color: theme.vars.palette.primary.main,
-                fontWeight: 700,
+                fontWeight: 600,
                 letterSpacing: '-0.02em',
                 lineHeight: 1.15
               }}

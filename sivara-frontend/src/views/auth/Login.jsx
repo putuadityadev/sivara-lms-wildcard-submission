@@ -86,7 +86,7 @@ export default function Login() {
                   <Typography
                     variant="h3"
                     sx={{
-                      fontWeight: 800,
+                      fontWeight: 600,
                       color: 'grey.900',
                       fontSize: { xs: '1.2rem', sm: '1.35rem' },
                       textAlign: 'center',
@@ -103,7 +103,7 @@ export default function Login() {
                     variant="caption"
                     sx={{
                       color: 'primary.main',
-                      fontWeight: 700,
+                      fontWeight: 500,
                       fontSize: '0.7rem',
                       letterSpacing: '0.08em',
                       textTransform: 'uppercase',
@@ -120,7 +120,7 @@ export default function Login() {
 
                 {/* 2. Greeting & Subtitle */}
                 <Stack sx={{ alignItems: 'center', textAlign: 'center', gap: 0.5, mb: 0.5 }}>
-                  <Typography variant={downMD ? 'h4' : 'h3'} sx={{ fontWeight: 700, color: 'grey.900' }}>
+                  <Typography variant={downMD ? 'h4' : 'h3'} sx={{ fontWeight: 600, color: 'grey.900' }}>
                     Selamat Datang Kembali
                   </Typography>
                   <Typography variant="body2" sx={{ color: 'grey.500', fontSize: '0.85rem' }}>
@@ -136,7 +136,7 @@ export default function Login() {
                 <Divider sx={{ width: '100%', my: 0.5 }} />
 
                 {/* 4. Simple Footer Note */}
-                <Typography variant="caption" sx={{ color: 'grey.500', textAlign: 'center', fontWeight: 500 }}>
+                <Typography variant="caption" sx={{ color: 'grey.500', textAlign: 'center', fontWeight: 400 }}>
                   Platform Sivara LMS • Terintegrasi Pembelajaran Digital
                 </Typography>
               </Stack>

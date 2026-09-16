@@ -224,7 +224,7 @@ export default function AuthLogin() {
           disabled={submitting}
           startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : <IconLogin size="19px" />}
           sx={{
-            fontWeight: 700,
+            fontWeight: 500,
             py: 1.25,
             fontSize: '0.95rem',
             boxShadow: '0 6px 16px rgba(103, 58, 183, 0.25)'

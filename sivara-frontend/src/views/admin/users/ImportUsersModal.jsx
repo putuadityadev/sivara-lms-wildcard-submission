@@ -640,7 +640,7 @@ export default function ImportUsersModal({
             icon={resultSummary.failed === 0 ? <IconCircleCheck size="20px" /> : <IconAlertCircle size="20px" />}
             sx={{ borderRadius: `${borderRadius}px` }}
           >
-            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
               {resultSummary.failed === 0
                 ? `Berhasil mengimpor ${resultSummary.success} data ${roleLabel}!`
                 : `Selesai dengan catatan: ${resultSummary.success} berhasil, ${resultSummary.failed} gagal.`}
