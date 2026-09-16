@@ -34,11 +34,13 @@ import {
 } from '@tabler/icons-react';
 
 import useConfig from 'hooks/useConfig';
+import { useSchoolProfile } from 'contexts/SchoolContext';
 import { getStudentExamsApi, startExamByTokenApi } from 'api/exams';
 import ExamRunnerModal from './ExamRunnerModal';
 
 export default function StudentExams() {
   const theme = useTheme();
+  const { schoolProfile } = useSchoolProfile();
   const {
     state: { borderRadius }
   } = useConfig();
@@ -144,7 +146,7 @@ export default function StudentExams() {
               Ruang Ujian & Kuis Online (CBT)
             </Typography>
             <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-              Portal pelaksanaan evaluasi mandiri, penilaian formatif, kuis harian, dan ujian semester SMP Negeri 6 Singaraja.
+              Portal pelaksanaan evaluasi mandiri, penilaian formatif, kuis harian, dan ujian semester {schoolProfile?.schoolName || 'SMP Negeri 6 Denpasar'}.
             </Typography>
           </Box>
         </Stack>

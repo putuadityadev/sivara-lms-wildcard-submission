@@ -12,7 +12,9 @@ import {
   IconFileText,
   IconPresentation,
   IconPlayerPlay,
-  IconChevronRight
+  IconChevronRight,
+  IconCheck,
+  IconClockPlay
 } from '@tabler/icons-react';
 
 const TYPE_ICONS = {
@@ -21,15 +23,13 @@ const TYPE_ICONS = {
   video: IconPlayerPlay
 };
 
-// ==============================|| SIVARA STUDENT MOBILE — BEST PRACTICE MATERIAL CARD ||============================== //
-// Follows Google Classroom & iOS HIG mobile task card patterns:
-// 1. One Card, One Concept.
-// 2. Strict Typographic Restraint: ONLY the title is fontWeight 600; all metadata is 400 or 500.
-// 3. Leading Icon Container: Instant format anchor (PDF, PPT, Video).
-// 4. Scannable vertical alignment and generous whitespace.
+// ==============================|| SIVARA STUDENT MOBILE — MATERIAL CARD ||============================== //
 
 export default function MaterialCard({ material, onClick }) {
   const FormatIcon = TYPE_ICONS[material.type] || IconFileText;
+
+  const isCompleted = material.learningStatus === 'COMPLETED' || material.isCompleted;
+  const isInProgress = material.learningStatus === 'IN_PROGRESS';
 
   return (
     <Card
@@ -39,11 +39,17 @@ export default function MaterialCard({ material, onClick }) {
         borderRadius: '16px',
         bgcolor: 'background.paper',
         border: '1px solid',
-        borderColor: material.isCompleted ? 'rgba(46, 125, 50, 0.35)' : 'grey.200',
+        borderColor: isCompleted
+          ? 'rgba(46, 125, 50, 0.35)'
+          : isInProgress
+          ? 'rgba(230, 81, 0, 0.35)'
+          : 'grey.200',
         p: 2,
         cursor: 'pointer',
-        boxShadow: material.isCompleted
+        boxShadow: isCompleted
           ? '0 2px 10px rgba(46, 125, 50, 0.05)'
+          : isInProgress
+          ? '0 2px 10px rgba(230, 81, 0, 0.05)'
           : '0 1px 4px rgba(0, 0, 0, 0.02)',
         transition: 'all 0.16s ease',
         '&:hover': {
@@ -63,8 +69,16 @@ export default function MaterialCard({ material, onClick }) {
             width: 42,
             height: 42,
             borderRadius: '12px',
-            bgcolor: material.isCompleted ? 'success.light' : 'primary.light',
-            color: material.isCompleted ? 'success.dark' : 'primary.main',
+            bgcolor: isCompleted
+              ? 'success.light'
+              : isInProgress
+              ? '#fff3e0'
+              : 'primary.light',
+            color: isCompleted
+              ? 'success.dark'
+              : isInProgress
+              ? '#e65100'
+              : 'primary.main',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -107,7 +121,7 @@ export default function MaterialCard({ material, onClick }) {
             </Typography>
           </Stack>
 
-          {/* Row 2: Title (The ONLY bold/semibold entity name) */}
+          {/* Row 2: Title */}
           <Typography
             variant="subtitle1"
             sx={{
@@ -138,17 +152,32 @@ export default function MaterialCard({ material, onClick }) {
               {material.fileSize} {material.pages ? `• ${material.pages}` : ''}
             </Typography>
 
-            {material.isCompleted ? (
+            {isCompleted ? (
               <Chip
-                label="Dipelajari"
+                icon={<IconCheck size="11px" color="#2e7d32" />}
+                label="Selesai"
                 size="small"
                 sx={{
-                  height: 20,
-                  fontSize: '0.66rem',
-                  fontWeight: 500,
+                  height: 22,
+                  fontSize: '0.67rem',
+                  fontWeight: 600,
                   bgcolor: 'success.light',
                   color: 'success.dark',
-                  borderRadius: '5px'
+                  borderRadius: '6px'
+                }}
+              />
+            ) : isInProgress ? (
+              <Chip
+                icon={<IconClockPlay size="11px" color="#e65100" />}
+                label="Diputar"
+                size="small"
+                sx={{
+                  height: 22,
+                  fontSize: '0.67rem',
+                  fontWeight: 600,
+                  bgcolor: '#fff3e0',
+                  color: '#e65100',
+                  borderRadius: '6px'
                 }}
               />
             ) : (
@@ -171,7 +200,8 @@ MaterialCard.propTypes = {
     typeLabel: PropTypes.string,
     fileSize: PropTypes.string,
     pages: PropTypes.string,
-    isCompleted: PropTypes.bool
+    isCompleted: PropTypes.bool,
+    learningStatus: PropTypes.string
   }).isRequired,
   onClick: PropTypes.func
 };

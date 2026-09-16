@@ -82,6 +82,16 @@ export async function deleteMaterialApi(id) {
 }
 
 /**
+ * Toggle material completion status
+ * @param {string} id - Material UUID
+ * @returns {Promise<object>}
+ */
+export async function toggleMaterialCompletionApi(id) {
+  const response = await httpClient.patch(`/materials/${id}/toggle-completion`);
+  return response;
+}
+
+/**
  * Link material to a specific course session
  * @param {string} sessionId - Course session UUID
  * @param {string} materialId - Material UUID

@@ -15,10 +15,6 @@ import Divider from '@mui/material/Divider';
 
 // assets
 import {
-  IconFlame,
-  IconUser,
-  IconSchool,
-  IconSwitchHorizontal,
   IconLogout
 } from '@tabler/icons-react';
 
@@ -36,6 +32,13 @@ export default function StudentMobileHeader() {
 
   const handleOpenMenu = (e) => setAnchorEl(e.currentTarget);
   const handleCloseMenu = () => setAnchorEl(null);
+
+  const studentInitial = (user?.fullName || user?.name || 'S').charAt(0).toUpperCase();
+  const studentFullName = user?.fullName || user?.name || 'Siswa';
+  const studentSubtitle = [
+    user?.identifierValue ? `${user.identifierLabel || 'NIS'}: ${user.identifierValue}` : null,
+    user?.className ? user.className : null
+  ].filter(Boolean).join(' • ') || 'Siswa Sivara';
 
   return (
     <Box
@@ -80,12 +83,12 @@ export default function StudentMobileHeader() {
               boxShadow: '0 2px 8px rgba(103, 58, 183, 0.25)'
             }}
           >
-            {user?.name?.[0] || 'B'}
+            {studentInitial}
           </Avatar>
         </Box>
       </Stack>
 
-      {/* Profile & Fast Dev Role Switcher Popover */}
+      {/* Profile & Logout Popover */}
       <Menu
         anchorEl={anchorEl}
         open={isMenuOpen}
@@ -103,10 +106,10 @@ export default function StudentMobileHeader() {
       >
         <Box sx={{ px: 2, py: 1.25 }}>
           <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-            {user?.name || 'Budi Santoso'}
+            {studentFullName}
           </Typography>
           <Typography variant="caption" sx={{ color: 'grey.500', display: 'block' }}>
-            NIS: 10294 • Kelas 7-A
+            {studentSubtitle}
           </Typography>
         </Box>
         <Divider />

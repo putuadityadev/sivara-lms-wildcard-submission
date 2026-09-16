@@ -78,14 +78,15 @@ export default function AssignmentDetailModal({ open, onClose, assignment, onAss
   const isGraded = assignment.status === 'graded';
   const isUrgent = assignment.isUrgent;
 
-  // Handle simulated file pick
+  // Handle real file pick
   const handleFileChange = (e) => {
     const files = Array.from(e.target.files || []);
     if (files.length > 0) {
       const newItems = files.map((f) => ({
         name: f.name,
         size: `${(f.size / (1024 * 1024)).toFixed(1)} MB`,
-        type: f.name.split('.').pop()?.toLowerCase() || 'doc'
+        type: f.name.split('.').pop()?.toLowerCase() || 'doc',
+        fileObj: f
       }));
       setAttachedFiles((prev) => [...prev, ...newItems]);
     }
@@ -95,17 +96,20 @@ export default function AssignmentDetailModal({ open, onClose, assignment, onAss
     setAttachedFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleSubmit = () => {
-    if (attachedFiles.length === 0) return;
+  const handleSubmit = async () => {
+    if (attachedFiles.length === 0 && !studentNote.trim()) return;
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
+    try {
+      if (onAssignmentSubmitted) {
+        await onAssignmentSubmitted(assignment.id, attachedFiles[0]?.fileObj || attachedFiles[0], studentNote);
+      }
       setIsSubmittedSuccess(true);
       setIsEditingSubmission(false);
-      if (onAssignmentSubmitted) {
-        onAssignmentSubmitted(assignment.id, attachedFiles[0], studentNote);
-      }
-    }, 800);
+    } catch (err) {
+      console.error('Submission error in modal:', err);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -488,7 +492,18 @@ export default function AssignmentDetailModal({ open, onClose, assignment, onAss
                           variant="outlined"
                           size="small"
                           startIcon={<IconDownload size="14px" />}
-                          onClick={() => alert(`Mengunduh berkas: ${att.name}`)}
+                          onClick={() => {
+                            if (att.url && att.url !== '#') {
+                              window.open(att.url, '_blank', 'noopener,noreferrer');
+                            } else if (att.file) {
+                              const blobUrl = URL.createObjectURL(att.file);
+                              const a = document.createElement('a');
+                              a.href = blobUrl;
+                              a.download = att.name || 'lampiran';
+                              a.click();
+                              URL.revokeObjectURL(blobUrl);
+                            }
+                          }}
                           sx={{
                             borderRadius: '8px',
                             textTransform: 'none',
@@ -793,7 +808,7 @@ export default function AssignmentDetailModal({ open, onClose, assignment, onAss
                   <Button
                     fullWidth
                     variant="contained"
-                    disabled={attachedFiles.length === 0 || isSubmitting}
+                    disabled={(attachedFiles.length === 0 && !studentNote.trim()) || isSubmitting}
                     onClick={handleSubmit}
                     startIcon={isSubmitting ? null : <IconCheck size="18px" />}
                     sx={{

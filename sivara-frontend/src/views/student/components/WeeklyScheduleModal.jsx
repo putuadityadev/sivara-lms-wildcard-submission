@@ -19,7 +19,7 @@ import {
   IconCalendarEvent
 } from '@tabler/icons-react';
 
-import { mockWeeklyDays, mockScheduleByDay } from './mockStudentData';
+import { getWeeklyDays } from '../utils/scheduleUtils';
 
 const Transition = forwardRef(function Transition(props, ref) {
   return <Slide direction="up" ref={ref} {...props} />;
@@ -27,8 +27,15 @@ const Transition = forwardRef(function Transition(props, ref) {
 
 // ==============================|| SIVARA STUDENT MOBILE — FULL WEEKLY TIMETABLE MODAL ||============================== //
 
-export default function WeeklyScheduleModal({ open, onClose }) {
-  const activeDays = mockWeeklyDays.filter((d) => d.key !== 'sabtu');
+export default function WeeklyScheduleModal({
+  open,
+  onClose,
+  days = [],
+  schedules = {},
+  className = '',
+  academicYear = ''
+}) {
+  const activeDays = (days.length > 0 ? days : getWeeklyDays()).filter((d) => d.key !== 'sabtu' && d.key !== 'minggu');
 
   return (
     <Dialog
@@ -90,7 +97,7 @@ export default function WeeklyScheduleModal({ open, onClose }) {
                 Jadwal Lengkap Siswa
               </Typography>
               <Typography variant="caption" sx={{ color: 'grey.500', fontWeight: 500 }}>
-                Kelas 7-A • Semester Ganjil 2026/2027
+                {className || 'Kelas Siswa'} • {academicYear || 'Tahun Ajaran Aktif'}
               </Typography>
             </Box>
           </Stack>
@@ -112,7 +119,7 @@ export default function WeeklyScheduleModal({ open, onClose }) {
       >
         <Stack spacing={2.5} sx={{ pb: 3 }}>
           {activeDays.map((day) => {
-            const daySchedules = (mockScheduleByDay[day.key] || []).filter((s) => !s.isBreak);
+            const daySchedules = (schedules[day.key] || []).filter((s) => !s.isBreak);
 
             return (
               <Box key={day.key}>
@@ -136,42 +143,50 @@ export default function WeeklyScheduleModal({ open, onClose }) {
                 </Stack>
 
                 {/* Day Schedules Cards */}
-                <Box
-                  sx={{
-                    borderRadius: '14px',
-                    border: '1px solid',
-                    borderColor: 'grey.200',
-                    overflow: 'hidden',
-                    bgcolor: 'background.paper'
-                  }}
-                >
-                  {daySchedules.map((item, idx) => (
-                    <Box key={item.id}>
-                      <Box sx={{ p: 1.5 }}>
-                        <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'grey.900', fontSize: '0.86rem', mb: 0.5 }}>
-                          {item.subject}
-                        </Typography>
+                {daySchedules.length > 0 ? (
+                  <Box
+                    sx={{
+                      borderRadius: '14px',
+                      border: '1px solid',
+                      borderColor: 'grey.200',
+                      overflow: 'hidden',
+                      bgcolor: 'background.paper'
+                    }}
+                  >
+                    {daySchedules.map((item, idx) => (
+                      <Box key={item.id}>
+                        <Box sx={{ p: 1.5 }}>
+                          <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'grey.900', fontSize: '0.86rem', mb: 0.5 }}>
+                            {item.subject}
+                          </Typography>
 
-                        <Stack direction="row" justifyContent="space-between" alignItems="center">
-                          <Stack direction="row" spacing={0.6} alignItems="center">
-                            <IconClock size="13px" color="#64748b" />
-                            <Typography variant="caption" sx={{ color: 'grey.600', fontWeight: 500, fontSize: '0.74rem' }}>
-                              {item.timeSlot}
-                            </Typography>
-                          </Stack>
+                          <Stack direction="row" justifyContent="space-between" alignItems="center">
+                            <Stack direction="row" spacing={0.6} alignItems="center">
+                              <IconClock size="13px" color="#64748b" />
+                              <Typography variant="caption" sx={{ color: 'grey.600', fontWeight: 500, fontSize: '0.74rem' }}>
+                                {item.timeSlot}
+                              </Typography>
+                            </Stack>
 
-                          <Stack direction="row" spacing={0.5} alignItems="center">
-                            <IconMapPin size="13px" color="#94a3b8" />
-                            <Typography variant="caption" sx={{ color: 'grey.500', fontSize: '0.72rem' }}>
-                              {item.room}
-                            </Typography>
+                            <Stack direction="row" spacing={0.5} alignItems="center">
+                              <IconMapPin size="13px" color="#94a3b8" />
+                              <Typography variant="caption" sx={{ color: 'grey.500', fontSize: '0.72rem' }}>
+                                {item.room}
+                              </Typography>
+                            </Stack>
                           </Stack>
-                        </Stack>
+                        </Box>
+                        {idx < daySchedules.length - 1 && <Divider sx={{ borderColor: 'grey.100' }} />}
                       </Box>
-                      {idx < daySchedules.length - 1 && <Divider sx={{ borderColor: 'grey.100' }} />}
-                    </Box>
-                  ))}
-                </Box>
+                    ))}
+                  </Box>
+                ) : (
+                  <Box sx={{ p: 2, textAlign: 'center', bgcolor: 'grey.50', borderRadius: '14px', border: '1px dashed', borderColor: 'grey.300' }}>
+                    <Typography variant="caption" sx={{ color: 'grey.500', fontWeight: 500 }}>
+                      Tidak ada jadwal KBM
+                    </Typography>
+                  </Box>
+                )}
               </Box>
             );
           })}
@@ -183,5 +198,9 @@ export default function WeeklyScheduleModal({ open, onClose }) {
 
 WeeklyScheduleModal.propTypes = {
   open: PropTypes.bool.isRequired,
-  onClose: PropTypes.func.isRequired
+  onClose: PropTypes.func.isRequired,
+  days: PropTypes.array,
+  schedules: PropTypes.object,
+  className: PropTypes.string,
+  academicYear: PropTypes.string
 };

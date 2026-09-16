@@ -31,6 +31,7 @@ import {
 } from 'ui-component/illustrations/MetricIllustrations';
 
 import useAuth from 'hooks/useAuth';
+import { useSchoolProfile } from 'contexts/SchoolContext';
 import { getStudentDashboardApi } from 'api/dashboard';
 import ClassScheduleCard from '../components/ClassScheduleCard';
 import ClassDetailModal from '../components/ClassDetailModal';
@@ -38,6 +39,7 @@ import ClassDetailModal from '../components/ClassDetailModal';
 export default function StudentDashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { schoolProfile } = useSchoolProfile();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [detailItem, setDetailItem] = useState(null);
@@ -81,9 +83,11 @@ export default function StudentDashboard() {
       subject: s.subjectName || s.courseName || 'Mata Pelajaran',
       topic: s.topic || 'KBM Tatap Muka Kurikulum Merdeka',
       teacher: s.teacherName || 'Guru Pengampu',
-      room: s.schedule?.room || 'Kelas 7A',
+      teacherAvatar: s.teacherName ? s.teacherName.charAt(0).toUpperCase() : 'G',
+      className: dashboardData?.student?.className || user?.className || 'Kelas Siswa',
+      room: s.schedule?.room || 'R. Kelas',
       timeSlot: `${s.schedule?.startTime || '07:30'} - ${s.schedule?.endTime || '09:00'} WITA`,
-      status: idx === 0 ? 'active' : 'upcoming'
+      status: s.isLive ? 'active' : 'upcoming'
     }));
   } else {
     todaySchedules = [];
@@ -92,8 +96,9 @@ export default function StudentDashboard() {
   // Find currently active live session
   const activeClass = todaySchedules.find((s) => s.status === 'active');
 
-  const pendingCount = dashboardData?.stats?.pendingAssignments ?? 2;
-  const avgScore = dashboardData?.stats?.averageScore ?? 85;
+  const pendingCount = Number(dashboardData?.stats?.pendingAssignments || 0);
+  const rawAvg = dashboardData?.stats?.averageScore;
+  const avgScore = rawAvg !== null && rawAvg !== undefined ? rawAvg : '-';
 
   const quickMenus = [
     {
@@ -117,7 +122,7 @@ export default function StudentDashboard() {
     },
     {
       label: 'Nilai & Rapor',
-      desc: `Rata-rata: ${avgScore}`,
+      desc: avgScore !== '-' ? `Rata-rata: ${avgScore}` : 'Belum Ada Nilai',
       illustration: <GradeIllustration color={{ main: '#673ab7', light: '#ede7f6' }} orangeColor="#ff6b35" />,
       path: '/student/grades'
     }
@@ -125,21 +130,28 @@ export default function StudentDashboard() {
 
   const currentDayName = new Intl.DateTimeFormat('id-ID', { weekday: 'long' }).format(new Date());
 
+  const studentName = dashboardData?.student?.fullName || user?.name || 'Siswa';
+  const studentClass = dashboardData?.student?.className || user?.className || 'Siswa Sivara';
+  const studentNis = dashboardData?.student?.studentNumber && dashboardData.student.studentNumber !== '-' 
+    ? dashboardData.student.studentNumber 
+    : user?.identifierValue || null;
+  const schoolName = dashboardData?.schoolName || schoolProfile?.schoolName || 'SMP Negeri 6 Denpasar';
+
   return (
     <Stack spacing={2.5}>
       {error && (
         <Alert severity="warning" sx={{ mb: 1 }}>
-          {error} (Menampilkan jadwal prototipe)
+          {error}
         </Alert>
       )}
 
       {/* 1. Greeting Banner */}
       <Box sx={{ px: 0.5 }}>
         <Typography variant="h2" sx={{ fontWeight: 700, fontSize: '1.35rem', color: 'grey.900' }}>
-          Hai, {dashboardData?.student?.fullName?.split(' ')[0] || user?.name?.split(' ')[0] || 'Siswa'}! 👋
+          Hai, {studentName.split(' ')[0]}! 👋
         </Typography>
         <Typography variant="body2" sx={{ color: 'grey.600', mt: 0.25, fontSize: '0.82rem' }}>
-          {dashboardData?.student?.className || user?.className || 'Kelas 7A'} • {dashboardData?.student?.studentNumber ? `NIS: ${dashboardData.student.studentNumber} • ` : ''}SMP Negeri 6 Denpasar
+          {studentClass} • {studentNis ? `NIS: ${studentNis} • ` : ''}{schoolName}
         </Typography>
       </Box>
 
@@ -377,13 +389,31 @@ export default function StudentDashboard() {
             </Stack>
 
             <Stack spacing={1.5}>
-              {todaySchedules.map((item) => (
-                <ClassScheduleCard
-                  key={item.id}
-                  schedule={item}
-                  onClick={(sched) => setDetailItem(sched)}
-                />
-              ))}
+              {todaySchedules.length > 0 ? (
+                todaySchedules.map((item) => (
+                  <ClassScheduleCard
+                    key={item.id}
+                    schedule={item}
+                    onClick={(sched) => setDetailItem(sched)}
+                  />
+                ))
+              ) : (
+                <Card
+                  elevation={0}
+                  sx={{
+                    p: 2.5,
+                    borderRadius: '16px',
+                    bgcolor: 'grey.50',
+                    border: '1px dashed',
+                    borderColor: 'grey.300',
+                    textAlign: 'center'
+                  }}
+                >
+                  <Typography variant="body2" sx={{ color: 'grey.600', fontWeight: 500, fontSize: '0.84rem' }}>
+                    Tidak ada jadwal KBM untuk hari {currentDayName}.
+                  </Typography>
+                </Card>
+              )}
             </Stack>
           </Box>
         </>

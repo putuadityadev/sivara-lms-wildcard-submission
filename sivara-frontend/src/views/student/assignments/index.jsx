@@ -35,6 +35,7 @@ import {
   getMySubmissionsApi,
   submitAssignmentApi
 } from 'api/assignments';
+import useAuth from 'hooks/useAuth';
 
 // Helper: Format Date
 function formatIndoDate(dateStr) {
@@ -53,6 +54,8 @@ function formatIndoDate(dateStr) {
 }
 
 export default function StudentAssignments() {
+  const { user } = useAuth();
+
   // Assignments state
   const [assignments, setAssignments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -88,8 +91,8 @@ export default function StudentAssignments() {
             (s) => s.assignment?.id === a.id || s.assignmentId === a.id
           );
 
-          const isGraded = matchSub && (matchSub.status === 'graded' || matchSub.grade !== null);
-          const isSubmitted = matchSub && !isGraded;
+          const isGraded = matchSub && (matchSub.status === 'graded' || (matchSub.score !== null && matchSub.score !== undefined));
+          const isSubmitted = matchSub && !isGraded && matchSub.status !== 'not_submitted';
 
           let status = 'pending';
           let statusLabel = 'Perlu Dikerjakan';
@@ -107,21 +110,24 @@ export default function StudentAssignments() {
           return {
             id: a.id,
             title: a.title,
-            subject: a.course?.subject?.name || 'PJOK',
-            teacher: 'Pak Dodi Hendra Cipta',
+            subject: a.course?.subject?.name || a.course?.name || 'Mata Pelajaran',
+            teacher: a.course?.teacher?.fullName || a.teacher?.fullName || 'Guru Pengampu',
             dueDate: a.dueDate,
             deadline: formatIndoDate(a.dueDate),
             status: status,
             statusLabel: statusLabel,
             isUrgent: isUrgent,
-            topic: a.description ? a.description.substring(0, 60) : 'Tugas Praktik Mandiri',
+            topic: a.description ? a.description.substring(0, 60) : (a.title || 'Penugasan Pembelajaran'),
             instructions: a.instructions || a.description || 'Lakukan tugas sesuai arahan guru pengampu.',
             maxScore: a.maxScore || 100,
-            grade: matchSub?.grade || null,
+            grade: matchSub?.score ?? matchSub?.grade ?? null,
             feedback: matchSub?.feedback || null,
-            submittedAt: matchSub ? formatIndoDate(matchSub.submissionDate || matchSub.createdAt) : null,
+            submittedAt: matchSub?.submittedAt ? formatIndoDate(matchSub.submittedAt) : matchSub?.createdAt ? formatIndoDate(matchSub.createdAt) : null,
             submittedFile: matchSub?.filePath
-              ? { name: matchSub.filePath.split('/').pop() || 'tugas_praktik.mp4', size: '12.4 MB', type: 'video' }
+              ? {
+                  name: matchSub.fileName || matchSub.filePath.split('/').pop() || 'berkas_tugas',
+                  url: matchSub.filePath
+                }
               : null,
             studentNote: matchSub?.submissionText || ''
           };
@@ -170,33 +176,29 @@ export default function StudentAssignments() {
   // Submit Assignment to Backend
   const handleAssignmentSubmitted = async (id, file, note) => {
     try {
-      await submitAssignmentApi({
-        assignmentId: id,
-        content: note || 'Pengumpulan tugas oleh siswa.',
-        submissionText: note || ''
-      });
+      const actualFile = file instanceof File ? file : file?.fileObj instanceof File ? file.fileObj : null;
+      let payload;
+      if (actualFile) {
+        payload = new FormData();
+        payload.append('assignmentId', id);
+        payload.append('submissionText', note || '');
+        payload.append('file', actualFile);
+      } else {
+        payload = {
+          assignmentId: id,
+          submissionText: note || ''
+        };
+      }
+
+      await submitAssignmentApi(payload);
 
       setToastMessage('Tugas berhasil dikumpulkan ke guru pengampu! 🎉');
       setToastSeverity('success');
       await loadStudentAssignments();
     } catch (err) {
-      console.warn('Fallback local submission:', err);
-      setAssignments((prev) =>
-        prev.map((a) =>
-          a.id === id
-            ? {
-                ...a,
-                status: 'submitted',
-                statusLabel: 'Sudah Dikumpulkan',
-                submittedAt: 'Baru saja',
-                submittedFile: file,
-                studentNote: note
-              }
-            : a
-        )
-      );
-      setToastMessage('Tugas berhasil dikumpulkan ke guru pengampu!');
-      setToastSeverity('success');
+      console.error('Error submitting assignment:', err);
+      setToastMessage(err.message || 'Gagal mengumpulkan tugas. Silakan coba kembali.');
+      setToastSeverity('error');
     }
   };
 
@@ -209,7 +211,7 @@ export default function StudentAssignments() {
             Tugas & Penugasan
           </Typography>
           <Typography variant="caption" sx={{ color: 'grey.500', fontWeight: 400 }}>
-            Kelas 7-A • Semester Genap
+            {user?.className || 'Siswa Sivara'} • Penugasan Belajar
           </Typography>
         </Box>
 
