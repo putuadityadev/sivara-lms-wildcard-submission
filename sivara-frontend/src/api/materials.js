@@ -92,6 +92,26 @@ export async function toggleMaterialCompletionApi(id) {
 }
 
 /**
+ * Get current student's material learning progress from database (ISS-011)
+ * @returns {Promise<Record<string, string>>}
+ */
+export async function getStudentMaterialProgressApi() {
+  const response = await httpClient.get('/materials/progress/my');
+  return response;
+}
+
+/**
+ * Persist student's material learning progress to database (ISS-011)
+ * @param {string} id - Material UUID
+ * @param {'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED'} status
+ * @returns {Promise<object>}
+ */
+export async function updateMaterialProgressApi(id, status) {
+  const response = await httpClient.post(`/materials/${id}/progress`, { status });
+  return response;
+}
+
+/**
  * Link material to a specific course session
  * @param {string} sessionId - Course session UUID
  * @param {string} materialId - Material UUID

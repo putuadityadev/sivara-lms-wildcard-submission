@@ -78,6 +78,11 @@ export default function AssignmentDetailModal({ open, onClose, assignment, onAss
   const isGraded = assignment.status === 'graded';
   const isUrgent = assignment.isUrgent;
 
+  // Deadline & Grace Period calculation (7 days max late window - ISS-019)
+  const dueDate = assignment.dueDate ? new Date(assignment.dueDate) : null;
+  const maxLateDate = dueDate ? new Date(dueDate.getTime() + 7 * 24 * 60 * 60 * 1000) : null;
+  const isExpired = maxLateDate && new Date() > maxLateDate;
+
   // Handle real file pick
   const handleFileChange = (e) => {
     const files = Array.from(e.target.files || []);
@@ -638,6 +643,12 @@ export default function AssignmentDetailModal({ open, onClose, assignment, onAss
 
               {/* Submitted File List or Attached Files */}
               <Box>
+                {isExpired && !isSubmitted && !isGraded && (
+                  <Alert severity="error" sx={{ borderRadius: '12px', mb: 1.5, fontSize: '0.82rem', fontWeight: 500 }}>
+                    Waktu pengumpulan tugas telah ditutup karena telah melewati batas waktu toleransi keterlambatan (grace period).
+                  </Alert>
+                )}
+
                 <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'grey.900', fontSize: '0.85rem', mb: 1 }}>
                   {isSubmitted || isGraded ? 'Berkas Jawaban Terkumpul' : 'Berkas Tugas Siswa'}
                 </Typography>
@@ -645,19 +656,23 @@ export default function AssignmentDetailModal({ open, onClose, assignment, onAss
                 {attachedFiles.length === 0 ? (
                   /* Drag & Drop simulated dropzone */
                   <Box
-                    onClick={() => fileInputRef.current?.click()}
+                    onClick={() => {
+                      if (!isExpired) {
+                        fileInputRef.current?.click();
+                      }
+                    }}
                     sx={{
                       p: 3,
                       borderRadius: '16px',
                       border: '2px dashed',
-                      borderColor: 'primary.200',
-                      bgcolor: 'grey.50',
+                      borderColor: isExpired ? 'grey.300' : 'primary.200',
+                      bgcolor: isExpired ? 'grey.100' : 'grey.50',
                       textAlign: 'center',
-                      cursor: 'pointer',
+                      cursor: isExpired ? 'not-allowed' : 'pointer',
                       transition: 'all 0.16s ease',
                       '&:hover': {
-                        borderColor: 'primary.main',
-                        bgcolor: 'primary.light'
+                        borderColor: isExpired ? 'grey.300' : 'primary.main',
+                        bgcolor: isExpired ? 'grey.100' : 'primary.light'
                       }
                     }}
                   >
@@ -808,21 +823,25 @@ export default function AssignmentDetailModal({ open, onClose, assignment, onAss
                   <Button
                     fullWidth
                     variant="contained"
-                    disabled={(attachedFiles.length === 0 && !studentNote.trim()) || isSubmitting}
+                    disabled={isExpired || (attachedFiles.length === 0 && !studentNote.trim()) || isSubmitting}
                     onClick={handleSubmit}
-                    startIcon={isSubmitting ? null : <IconCheck size="18px" />}
+                    startIcon={isSubmitting ? null : isExpired ? null : <IconCheck size="18px" />}
                     sx={{
                       borderRadius: '12px',
                       textTransform: 'none',
                       fontWeight: 600,
                       fontSize: '0.88rem',
                       py: 1.1,
-                      bgcolor: 'primary.main',
-                      boxShadow: '0 4px 14px rgba(103, 58, 183, 0.25)',
-                      '&:hover': { bgcolor: 'primary.dark' }
+                      bgcolor: isExpired ? 'grey.400' : 'primary.main',
+                      boxShadow: isExpired ? 'none' : '0 4px 14px rgba(103, 58, 183, 0.25)',
+                      '&:hover': { bgcolor: isExpired ? 'grey.400' : 'primary.dark' }
                     }}
                   >
-                    {isSubmitting ? 'Mengunggah Jawaban...' : 'Kumpulkan Tugas Sekarang'}
+                    {isSubmitting
+                      ? 'Mengunggah Jawaban...'
+                      : isExpired
+                        ? 'Waktu Pengumpulan Telah Ditutup'
+                        : 'Kumpulkan Tugas Sekarang'}
                   </Button>
                 )}
 

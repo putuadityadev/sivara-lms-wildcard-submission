@@ -11,7 +11,8 @@ import Chip from '@mui/material/Chip';
 import {
   IconClock,
   IconMapPin,
-  IconCoffee
+  IconCoffee,
+  IconAlertTriangle
 } from '@tabler/icons-react';
 
 import { getSubjectIllustration } from 'ui-component/illustrations/SubjectIllustrations';
@@ -33,13 +34,15 @@ export default function ClassScheduleCard({ schedule, onClick }) {
         borderRadius: '16px',
         bgcolor: 'background.paper',
         border: '1.5px solid',
-        borderColor: isActive ? 'orange.main' : 'grey.200',
+        borderColor: schedule.hasConflict ? '#fca5a5' : (isActive ? 'orange.main' : 'grey.200'),
         overflow: 'hidden',
         cursor: 'pointer',
-        boxShadow: isActive ? '0 4px 18px rgba(255, 107, 53, 0.14)' : '0 2px 8px rgba(0,0,0,0.02)',
+        boxShadow: schedule.hasConflict
+          ? '0 4px 14px rgba(220, 38, 38, 0.12)'
+          : (isActive ? '0 4px 18px rgba(255, 107, 53, 0.14)' : '0 2px 8px rgba(0,0,0,0.02)'),
         transition: 'all 0.18s cubic-bezier(0.4, 0, 0.2, 1)',
         '&:hover': {
-          borderColor: isActive ? 'orange.dark' : 'primary.light',
+          borderColor: schedule.hasConflict ? '#ef4444' : (isActive ? 'orange.dark' : 'primary.light'),
           transform: 'translateY(-2px)',
           boxShadow: '0 6px 20px rgba(0,0,0,0.05)'
         },
@@ -54,51 +57,70 @@ export default function ClassScheduleCard({ schedule, onClick }) {
 
         {/* Floating Minimalist Status Pill on Top Right */}
         <Box sx={{ position: 'absolute', top: 8, right: 8, zIndex: 2 }}>
-          {isActive ? (
-            <Chip
-              label="● Sedang Berlangsung"
-              size="small"
-              sx={{
-                bgcolor: 'rgba(255, 255, 255, 0.94)',
-                backdropFilter: 'blur(8px)',
-                color: '#c2410c',
-                fontWeight: 700,
-                fontSize: '0.66rem',
-                height: '22px',
-                borderRadius: '6px',
-                boxShadow: '0 2px 6px rgba(0,0,0,0.12)'
-              }}
-            />
-          ) : isAttended ? (
-            <Chip
-              label="✓ Selesai KBM"
-              size="small"
-              sx={{
-                bgcolor: 'rgba(255, 255, 255, 0.92)',
-                backdropFilter: 'blur(8px)',
-                color: '#15803d',
-                fontWeight: 600,
-                fontSize: '0.66rem',
-                height: '22px',
-                borderRadius: '6px',
-                boxShadow: '0 2px 6px rgba(0,0,0,0.08)'
-              }}
-            />
-          ) : (
-            <Chip
-              label="Jadwal Nanti"
-              size="small"
-              sx={{
-                bgcolor: 'rgba(255, 255, 255, 0.9)',
-                backdropFilter: 'blur(8px)',
-                color: 'grey.700',
-                fontWeight: 500,
-                fontSize: '0.66rem',
-                height: '22px',
-                borderRadius: '6px'
-              }}
-            />
-          )}
+          <Stack direction="row" spacing={0.6} alignItems="center">
+            {schedule.hasConflict && (
+              <Chip
+                icon={<IconAlertTriangle size="12px" color="#b91c1c" />}
+                label="Jadwal Bentrok"
+                size="small"
+                sx={{
+                  bgcolor: 'rgba(254, 226, 226, 0.95)',
+                  backdropFilter: 'blur(8px)',
+                  color: '#b91c1c',
+                  fontWeight: 700,
+                  fontSize: '0.64rem',
+                  height: '22px',
+                  borderRadius: '6px',
+                  boxShadow: '0 2px 6px rgba(185, 28, 28, 0.15)'
+                }}
+              />
+            )}
+            {isActive ? (
+              <Chip
+                label="● Sedang Berlangsung"
+                size="small"
+                sx={{
+                  bgcolor: 'rgba(255, 255, 255, 0.94)',
+                  backdropFilter: 'blur(8px)',
+                  color: '#c2410c',
+                  fontWeight: 700,
+                  fontSize: '0.66rem',
+                  height: '22px',
+                  borderRadius: '6px',
+                  boxShadow: '0 2px 6px rgba(0,0,0,0.12)'
+                }}
+              />
+            ) : isAttended ? (
+              <Chip
+                label="✓ Selesai KBM"
+                size="small"
+                sx={{
+                  bgcolor: 'rgba(255, 255, 255, 0.92)',
+                  backdropFilter: 'blur(8px)',
+                  color: '#15803d',
+                  fontWeight: 600,
+                  fontSize: '0.66rem',
+                  height: '22px',
+                  borderRadius: '6px',
+                  boxShadow: '0 2px 6px rgba(0,0,0,0.08)'
+                }}
+              />
+            ) : (
+              <Chip
+                label="Jadwal Nanti"
+                size="small"
+                sx={{
+                  bgcolor: 'rgba(255, 255, 255, 0.9)',
+                  backdropFilter: 'blur(8px)',
+                  color: 'grey.700',
+                  fontWeight: 500,
+                  fontSize: '0.66rem',
+                  height: '22px',
+                  borderRadius: '6px'
+                }}
+              />
+            )}
+          </Stack>
         </Box>
       </Box>
 
@@ -117,6 +139,32 @@ export default function ClassScheduleCard({ schedule, onClick }) {
         >
           {schedule.subject}
         </Typography>
+
+        {schedule.hasConflict && (
+          <Box
+            sx={{
+              mt: 0.25,
+              mb: 1,
+              px: 1,
+              py: 0.5,
+              borderRadius: '8px',
+              bgcolor: '#fef2f2',
+              border: '1px solid #fecaca'
+            }}
+          >
+            <Typography
+              variant="caption"
+              sx={{
+                color: '#dc2626',
+                fontWeight: 600,
+                fontSize: '0.7rem',
+                display: 'block'
+              }}
+            >
+              ⚠️ Jam bentrok dengan: {schedule.conflictWith ? schedule.conflictWith.join(', ') : 'mapel lain'}
+            </Typography>
+          </Box>
+        )}
 
         {/* Clean Meta: Time Slot (Left) & Room (Right) */}
         <Stack direction="row" justifyContent="space-between" alignItems="center">

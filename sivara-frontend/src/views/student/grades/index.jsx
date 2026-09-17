@@ -28,6 +28,7 @@ import { GradeIllustration } from 'ui-component/illustrations/MetricIllustration
 import useAuth from 'hooks/useAuth';
 import { getMySubmissionsApi } from 'api/assignments';
 import { getStudentDashboardApi } from 'api/dashboard';
+import { getStudentExamsApi } from 'api/exams';
 
 // Helper: Format Indo Date
 function formatIndoDate(dateStr) {
@@ -59,6 +60,7 @@ export default function StudentGrades() {
   const [error, setError] = useState(null);
   const [gradedItems, setGradedItems] = useState([]);
   const [dashboardStats, setDashboardStats] = useState(null);
+  const [activeFilter, setActiveFilter] = useState('ALL'); // 'ALL' | 'ASSIGNMENT' | 'EXAM'
 
   useEffect(() => {
     let isMounted = true;
@@ -68,9 +70,10 @@ export default function StudentGrades() {
         setLoading(true);
         setError(null);
 
-        const [submissionsRes, dashboardRes] = await Promise.all([
+        const [submissionsRes, dashboardRes, examsRes] = await Promise.all([
           getMySubmissionsApi(),
-          getStudentDashboardApi()
+          getStudentDashboardApi(),
+          getStudentExamsApi().catch(() => [])
         ]);
 
         if (!isMounted) return;
@@ -78,12 +81,15 @@ export default function StudentGrades() {
         setDashboardStats(dashboardRes);
 
         const subList = Array.isArray(submissionsRes) ? submissionsRes : (submissionsRes?.data || []);
-        
+        const examList = Array.isArray(examsRes) ? examsRes : (examsRes?.data || []);
+
         // Filter submissions that have received a score
-        const scored = subList
+        const scoredSubmissions = subList
           .filter((s) => s.score !== null && s.score !== undefined)
           .map((s) => ({
-            id: s.id,
+            id: `sub-${s.id}`,
+            type: 'ASSIGNMENT',
+            typeLabel: 'Tugas',
             title: s.assignment?.title || 'Tugas Pembelajaran',
             subject: s.assignment?.course?.name || s.assignment?.course?.subject?.name || 'Mata Pelajaran',
             score: Number(s.score),
@@ -92,7 +98,28 @@ export default function StudentGrades() {
             gradedAt: s.gradedAt || s.updatedAt || s.submittedAt
           }));
 
-        setGradedItems(scored);
+        // Filter CBT exams that have received a final score
+        const scoredExams = examList
+          .filter((e) => e.session?.final_score !== null && e.session?.final_score !== undefined)
+          .map((e) => ({
+            id: `exam-${e.id}`,
+            type: 'EXAM',
+            typeLabel: 'Ujian CBT',
+            title: e.title || 'Ujian CBT',
+            subject: e.subject?.name || 'Mata Pelajaran',
+            score: Number(e.session.final_score),
+            maxScore: 100,
+            feedback: e.session?.is_late_submission ? 'Dikumpulkan melewati batas reguler (late submission)' : null,
+            gradedAt: e.session?.submitted_at || e.date
+          }));
+
+        const combined = [...scoredSubmissions, ...scoredExams].sort((a, b) => {
+          const timeA = a.gradedAt ? new Date(a.gradedAt).getTime() : 0;
+          const timeB = b.gradedAt ? new Date(b.gradedAt).getTime() : 0;
+          return timeB - timeA;
+        });
+
+        setGradedItems(combined);
       } catch (err) {
         console.error('Error loading student grades:', err);
         if (isMounted) {
@@ -210,7 +237,7 @@ export default function StudentGrades() {
                   {stats.avgScore !== null ? stats.avgScore : '-'}
                 </Typography>
                 <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.9)', fontSize: '0.74rem' }}>
-                  Dari {stats.totalGraded} penugasan yang telah dinilai
+                  Dari {stats.totalGraded} penilaian tugas & ujian CBT
                 </Typography>
               </Grid>
 
@@ -238,11 +265,45 @@ export default function StudentGrades() {
             </Grid>
           </Card>
 
-          {/* 3. Detailed List of Graded Submissions */}
+          {/* 3. Filter Chips & Detailed List */}
           <Box>
-            <Typography variant="subtitle1" sx={{ fontWeight: 700, fontSize: '0.92rem', color: 'grey.900', px: 0.5, mb: 1.25 }}>
-              Riwayat Penilaian Tugas ({gradedItems.length})
-            </Typography>
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              justifyContent="space-between"
+              alignItems={{ xs: 'flex-start', sm: 'center' }}
+              spacing={1}
+              sx={{ px: 0.5, mb: 1.5 }}
+            >
+              <Typography variant="subtitle1" sx={{ fontWeight: 700, fontSize: '0.92rem', color: 'grey.900' }}>
+                Riwayat Penilaian ({gradedItems.filter((i) => activeFilter === 'ALL' || i.type === activeFilter).length})
+              </Typography>
+              <Stack direction="row" spacing={0.75}>
+                <Chip
+                  label={`Semua (${gradedItems.length})`}
+                  size="small"
+                  onClick={() => setActiveFilter('ALL')}
+                  color={activeFilter === 'ALL' ? 'primary' : 'default'}
+                  variant={activeFilter === 'ALL' ? 'filled' : 'outlined'}
+                  sx={{ fontWeight: 600, fontSize: '0.72rem', cursor: 'pointer' }}
+                />
+                <Chip
+                  label={`Tugas (${gradedItems.filter((i) => i.type === 'ASSIGNMENT').length})`}
+                  size="small"
+                  onClick={() => setActiveFilter('ASSIGNMENT')}
+                  color={activeFilter === 'ASSIGNMENT' ? 'primary' : 'default'}
+                  variant={activeFilter === 'ASSIGNMENT' ? 'filled' : 'outlined'}
+                  sx={{ fontWeight: 600, fontSize: '0.72rem', cursor: 'pointer' }}
+                />
+                <Chip
+                  label={`Ujian CBT (${gradedItems.filter((i) => i.type === 'EXAM').length})`}
+                  size="small"
+                  onClick={() => setActiveFilter('EXAM')}
+                  color={activeFilter === 'EXAM' ? 'primary' : 'default'}
+                  variant={activeFilter === 'EXAM' ? 'filled' : 'outlined'}
+                  sx={{ fontWeight: 600, fontSize: '0.72rem', cursor: 'pointer' }}
+                />
+              </Stack>
+            </Stack>
 
             {gradedItems.length === 0 ? (
               <Card
@@ -268,90 +329,107 @@ export default function StudentGrades() {
                   <GradeIllustration color={{ main: '#673ab7', light: '#ede7f6' }} orangeColor="#ff6b35" />
                 </Box>
                 <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'grey.900', fontSize: '0.92rem', mb: 0.25 }}>
-                  Belum Ada Nilai Tugas
+                  Belum Ada Nilai Tugas & Ujian
                 </Typography>
                 <Typography variant="caption" sx={{ color: 'grey.500', display: 'block', maxWidth: 280, mx: 'auto' }}>
-                  Nilai akan otomatis muncul setelah guru memeriksa dan memberikan feedback pada tugas yang kamu kumpulkan.
+                  Nilai akan otomatis muncul setelah guru memeriksa tugas atau kamu menyelesaikan ujian CBT yang telah dinilai.
                 </Typography>
               </Card>
             ) : (
               <Stack spacing={1.5}>
-                {gradedItems.map((item) => {
-                  const isGood = item.score >= 75;
+                {gradedItems
+                  .filter((item) => activeFilter === 'ALL' || item.type === activeFilter)
+                  .map((item) => {
+                    const isGood = item.score >= 75;
 
-                  return (
-                    <Card
-                      key={item.id}
-                      elevation={0}
-                      sx={{
-                        p: 1.75,
-                        borderRadius: '16px',
-                        border: '1px solid',
-                        borderColor: 'grey.200',
-                        bgcolor: 'background.paper',
-                        transition: 'all 0.16s ease',
-                        '&:hover': {
-                          borderColor: 'primary.light',
-                          boxShadow: '0 4px 12px rgba(0,0,0,0.04)'
-                        }
-                      }}
-                    >
-                      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 1 }}>
-                        <Box sx={{ pr: 1 }}>
-                          <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 700, fontSize: '0.72rem', textTransform: 'uppercase' }}>
-                            {item.subject}
-                          </Typography>
-                          <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'grey.900', fontSize: '0.88rem', mt: 0.25 }}>
-                            {item.title}
-                          </Typography>
-                        </Box>
-
-                        <Chip
-                          label={`${item.score} / ${item.maxScore}`}
-                          size="small"
-                          sx={{
-                            fontWeight: 800,
-                            fontSize: '0.78rem',
-                            height: '26px',
-                            borderRadius: '8px',
-                            bgcolor: isGood ? 'success.light' : 'orange.light',
-                            color: isGood ? 'success.dark' : 'orange.dark'
-                          }}
-                        />
-                      </Stack>
-
-                      {item.feedback && (
-                        <Box
-                          sx={{
-                            p: 1.2,
-                            borderRadius: '10px',
-                            bgcolor: 'grey.50',
-                            borderLeft: '3px solid',
-                            borderColor: 'primary.main',
-                            mb: 1
-                          }}
-                        >
-                          <Stack direction="row" spacing={0.6} alignItems="center" sx={{ mb: 0.25 }}>
-                            <IconMessageCircle size="13px" color="#673ab7" />
-                            <Typography variant="caption" sx={{ color: 'grey.700', fontWeight: 600, fontSize: '0.72rem' }}>
-                              Catatan Guru:
+                    return (
+                      <Card
+                        key={item.id}
+                        elevation={0}
+                        sx={{
+                          p: 1.75,
+                          borderRadius: '16px',
+                          border: '1px solid',
+                          borderColor: 'grey.200',
+                          bgcolor: 'background.paper',
+                          transition: 'all 0.16s ease',
+                          '&:hover': {
+                            borderColor: 'primary.light',
+                            boxShadow: '0 4px 12px rgba(0,0,0,0.04)'
+                          }
+                        }}
+                      >
+                        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 1 }}>
+                          <Box sx={{ pr: 1 }}>
+                            <Stack direction="row" spacing={0.75} alignItems="center">
+                              <Chip
+                                label={item.typeLabel}
+                                size="small"
+                                sx={{
+                                  fontWeight: 700,
+                                  fontSize: '0.65rem',
+                                  height: '20px',
+                                  borderRadius: '6px',
+                                  bgcolor: item.type === 'EXAM' ? '#ede7f6' : '#e3f2fd',
+                                  color: item.type === 'EXAM' ? '#5e35b1' : '#1565c0'
+                                }}
+                              />
+                              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.72rem', textTransform: 'uppercase' }}>
+                                {item.subject}
+                              </Typography>
+                            </Stack>
+                            <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'grey.900', fontSize: '0.88rem', mt: 0.5 }}>
+                              {item.title}
                             </Typography>
-                          </Stack>
-                          <Typography variant="caption" sx={{ color: 'grey.600', fontSize: '0.74rem', fontStyle: 'italic', display: 'block' }}>
-                            &ldquo;{item.feedback}&rdquo;
-                          </Typography>
-                        </Box>
-                      )}
+                          </Box>
 
-                      <Stack direction="row" spacing={0.6} alignItems="center">
-                        <IconClock size="12px" color="#9e9e9e" />
-                        <Typography variant="caption" sx={{ color: 'grey.500', fontSize: '0.72rem' }}>
-                          Dinilai pada: {formatIndoDate(item.gradedAt)}
-                        </Typography>
-                      </Stack>
-                    </Card>
-                  );
-                })}
+                          <Chip
+                            label={`${item.score} / ${item.maxScore}`}
+                            size="small"
+                            sx={{
+                              fontWeight: 800,
+                              fontSize: '0.78rem',
+                              height: '26px',
+                              borderRadius: '8px',
+                              bgcolor: isGood ? 'success.light' : 'orange.light',
+                              color: isGood ? 'success.dark' : 'orange.dark'
+                            }}
+                          />
+                        </Stack>
+
+                        {item.feedback && (
+                          <Box
+                            sx={{
+                              p: 1.2,
+                              borderRadius: '10px',
+                              bgcolor: 'grey.50',
+                              borderLeft: '3px solid',
+                              borderColor: item.type === 'EXAM' ? '#5e35b1' : 'primary.main',
+                              mb: 1
+                            }}
+                          >
+                            <Stack direction="row" spacing={0.6} alignItems="center" sx={{ mb: 0.25 }}>
+                              <IconMessageCircle size="13px" color={item.type === 'EXAM' ? '#5e35b1' : '#673ab7'} />
+                              <Typography variant="caption" sx={{ color: 'grey.700', fontWeight: 600, fontSize: '0.72rem' }}>
+                                {item.type === 'EXAM' ? 'Status Pengerjaan:' : 'Catatan Guru:'}
+                              </Typography>
+                            </Stack>
+                            <Typography variant="caption" sx={{ color: 'grey.600', fontSize: '0.74rem', fontStyle: 'italic', display: 'block' }}>
+                              &ldquo;{item.feedback}&rdquo;
+                            </Typography>
+                          </Box>
+                        )}
+
+                        <Stack direction="row" spacing={0.6} alignItems="center">
+                          <IconClock size="12px" color="#9e9e9e" />
+                          <Typography variant="caption" sx={{ color: 'grey.500', fontSize: '0.72rem' }}>
+                            {item.type === 'EXAM' ? 'Diselesaikan pada: ' : 'Dinilai pada: '}
+                            {formatIndoDate(item.gradedAt)}
+                          </Typography>
+                        </Stack>
+                      </Card>
+                    );
+                  })}
               </Stack>
             )}
           </Box>

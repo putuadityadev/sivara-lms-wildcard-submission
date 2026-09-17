@@ -27,7 +27,12 @@ import MaterialCard from '../components/MaterialCard';
 import MaterialDetailModal from '../components/MaterialDetailModal';
 
 // API
-import { getAllMaterialsApi, toggleMaterialCompletionApi } from 'api/materials';
+import {
+  getAllMaterialsApi,
+  toggleMaterialCompletionApi,
+  getStudentMaterialProgressApi,
+  updateMaterialProgressApi
+} from 'api/materials';
 import { getMyCoursesApi } from 'api/courses';
 
 export default function StudentMaterials() {
@@ -70,10 +75,11 @@ export default function StudentMaterials() {
       setLoading(true);
       setError(null);
       try {
-        // Fetch enrolled courses and all materials in parallel
-        const [coursesRes, materialsRes] = await Promise.allSettled([
+        // Fetch enrolled courses, all materials, and student DB progress in parallel
+        const [coursesRes, materialsRes, progressRes] = await Promise.allSettled([
           getMyCoursesApi(),
-          getAllMaterialsApi()
+          getAllMaterialsApi(),
+          getStudentMaterialProgressApi()
         ]);
 
         if (!isMounted) return;
@@ -145,7 +151,7 @@ export default function StudentMaterials() {
           return enrolledSubjectIds.size === 0;
         });
 
-        // Load personal student progress
+        // Load personal student progress from database (with localStorage fallback)
         let savedProgress = {};
         try {
           const raw = localStorage.getItem(`sivara_student_mat_progress_${user?.id || 'guest'}`);
@@ -153,6 +159,20 @@ export default function StudentMaterials() {
         } catch {
           savedProgress = {};
         }
+
+        let dbProgress = {};
+        if (progressRes.status === 'fulfilled' && progressRes.value) {
+          dbProgress = progressRes.value?.data || progressRes.value || {};
+        }
+
+        // Merge: DB is authoritative, local cache fills offline gaps
+        const mergedProgress = { ...savedProgress, ...dbProgress };
+        try {
+          localStorage.setItem(progressStorageKey, JSON.stringify(mergedProgress));
+        } catch {
+          // ignore
+        }
+        setStudentProgress(mergedProgress);
 
         // Map materials into clean UI-compatible structure
         const mapped = scopedMaterials.map((m) => {
@@ -301,6 +321,11 @@ export default function StudentMaterials() {
         console.warn('Could not save progress to localStorage:', err);
       }
       return updated;
+    });
+
+    // Synchronize to Database (ISS-011)
+    updateMaterialProgressApi(materialId, newStatus).catch((err) => {
+      console.warn('Failed to sync progress to database:', err);
     });
 
     setMaterials((prev) =>

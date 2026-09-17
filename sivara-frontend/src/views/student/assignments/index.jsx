@@ -197,7 +197,8 @@ export default function StudentAssignments() {
       await loadStudentAssignments();
     } catch (err) {
       console.error('Error submitting assignment:', err);
-      setToastMessage(err.message || 'Gagal mengumpulkan tugas. Silakan coba kembali.');
+      const msg = err?.response?.data?.message || err?.message || 'Gagal mengumpulkan tugas. Silakan coba kembali.';
+      setToastMessage(Array.isArray(msg) ? msg.join(', ') : msg);
       setToastSeverity('error');
     }
   };

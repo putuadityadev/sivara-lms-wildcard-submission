@@ -12,6 +12,7 @@ import Grid from '@mui/material/Grid';
 import Card from '@mui/material/Card';
 import IconButton from '@mui/material/IconButton';
 import Slide from '@mui/material/Slide';
+import Alert from '@mui/material/Alert';
 
 // assets
 import {
@@ -174,6 +175,17 @@ export default function ClassDetailModal({ open, onClose, schedule, onOpenMateri
         <Typography variant="body2" sx={{ color: 'grey.500', mt: 0.35, fontSize: '0.8rem', fontWeight: 500 }}>
           {schedule.className || 'Kelas 7-A'} • {schedule.period || 'Jam Pelajaran Reguler'}
         </Typography>
+
+        {schedule.hasConflict && (
+          <Alert severity="error" sx={{ my: 1.5, borderRadius: '12px' }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.82rem' }}>
+              Jadwal Bertabrakan (Konflik Jam KBM)
+            </Typography>
+            <Typography variant="caption" sx={{ fontSize: '0.74rem', display: 'block' }}>
+              Mata pelajaran ini memiliki jadwal yang bentrok dengan: <strong>{schedule.conflictWith ? schedule.conflictWith.join(', ') : 'mapel lain'}</strong>. Silakan hubungi bagian kurikulum atau wali kelas.
+            </Typography>
+          </Alert>
+        )}
 
         {/* Rich Topic / Materi Card */}
         <Box

@@ -136,5 +136,22 @@ export function mapCoursesToSchedulesByDay(courses = []) {
     scheduleByDay[key].sort((a, b) => a.startTime.localeCompare(b.startTime));
   });
 
+  // Detect time slot conflicts between schedules on the same day (ISS-023)
+  Object.keys(scheduleByDay).forEach((key) => {
+    const list = scheduleByDay[key];
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const a = list[i];
+        const b = list[j];
+        if (a.startTime < b.endTime && b.startTime < a.endTime) {
+          a.hasConflict = true;
+          a.conflictWith = a.conflictWith ? [...a.conflictWith, b.subject] : [b.subject];
+          b.hasConflict = true;
+          b.conflictWith = b.conflictWith ? [...b.conflictWith, a.subject] : [a.subject];
+        }
+      }
+    }
+  });
+
   return scheduleByDay;
 }
