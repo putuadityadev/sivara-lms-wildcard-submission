@@ -34,6 +34,8 @@ import { CreateClassDto } from './dto/create-class.dto';
 import { UpdateClassDto } from './dto/update-class.dto';
 import { ClassResponseDto } from './dto/class-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard, Roles } from '../auth/guards/roles.guard';
+import { UserRole } from '../user/entities/user.entity';
 import { TenantGuard } from '../multi-tenant/guards';
 import { ClassQueryDto } from './dto/class-query.dto';
 import { PaginatedResponse } from '../common/dto/pagination.dto';
@@ -148,6 +150,8 @@ export class ClassController {
       },
     },
   })
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.PRINCIPAL)
   async create(
     @Body() createClassDto: CreateClassDto,
   ): Promise<ClassResponseDto> {
@@ -455,6 +459,8 @@ export class ClassController {
       },
     },
   })
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.PRINCIPAL)
   async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateClassDto: UpdateClassDto,
@@ -464,6 +470,8 @@ export class ClassController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.PRINCIPAL)
   @ApiOperation({ summary: 'Delete class by ID' })
   @ApiParam({
     name: 'id',
@@ -507,6 +515,8 @@ export class ClassController {
 
   @Patch(':id/update-enrollment')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.PRINCIPAL)
   @ApiOperation({
     summary: 'Update enrollment count for class',
     description:

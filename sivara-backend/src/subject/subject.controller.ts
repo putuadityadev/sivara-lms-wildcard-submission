@@ -30,6 +30,8 @@ import { CreateSubjectDto } from './dto/create-subject.dto';
 import { UpdateSubjectDto } from './dto/update-subject.dto';
 import { SubjectResponseDto } from './dto/subject-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard, Roles } from '../auth/guards/roles.guard';
+import { UserRole } from '../user/entities/user.entity';
 import { TenantGuard } from '../multi-tenant/guards';
 
 /**
@@ -49,6 +51,8 @@ export class SubjectController {
   constructor(private readonly subjectService: SubjectService) {}
 
   @Post('seed-kurikulum-merdeka')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.PRINCIPAL)
   @ApiOperation({
     summary: 'Seed default Kurikulum Merdeka Phase D subjects',
     description: 'Populates standard 10 SMP subjects for Kurikulum Merdeka if not yet present.',
@@ -58,6 +62,8 @@ export class SubjectController {
   }
 
   @Post()
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.PRINCIPAL)
   @ApiOperation({
     summary: 'Create a new subject',
     description:
@@ -164,6 +170,8 @@ export class SubjectController {
   }
 
   @Patch(':id')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.PRINCIPAL)
   @ApiOperation({
     summary: 'Update subject by ID',
     description:
@@ -240,6 +248,8 @@ export class SubjectController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.PRINCIPAL)
   @ApiOperation({ summary: 'Delete subject by ID' })
   @ApiParam({
     name: 'id',

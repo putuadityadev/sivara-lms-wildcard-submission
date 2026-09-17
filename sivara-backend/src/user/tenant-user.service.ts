@@ -43,11 +43,43 @@ export class TenantUserService {
     });
   }
 
-  async findAll(role?: string): Promise<UserResponseDto[]> {
+  async findAll(
+    role?: string,
+    page?: number,
+    limit?: number,
+  ): Promise<{ items: UserResponseDto[]; total: number; page: number; limit: number; totalPages: number } | UserResponseDto[]> {
     const whereCondition = role ? { role: role as any } : {};
+
+    if (page || limit) {
+      const take = Math.min(Math.max(Number(limit) || 10, 1), 100);
+      const currentPage = Math.max(Number(page) || 1, 1);
+      const skip = (currentPage - 1) * take;
+
+      const [users, total] = await this.userRepository.findAndCount({
+        where: whereCondition,
+        order: { createdAt: 'DESC' },
+        skip,
+        take,
+      });
+
+      const items = users.map((user) =>
+        plainToClass(UserResponseDto, user, { excludeExtraneousValues: false }),
+      );
+
+      return {
+        items,
+        total,
+        page: currentPage,
+        limit: take,
+        totalPages: Math.ceil(total / take),
+      };
+    }
+
+    // Default bounded fetch (up to 200 items to prevent unconstrained OOM)
     const users = await this.userRepository.find({
       where: whereCondition,
       order: { createdAt: 'DESC' },
+      take: 200,
     });
     return users.map((user) =>
       plainToClass(UserResponseDto, user, { excludeExtraneousValues: false }),

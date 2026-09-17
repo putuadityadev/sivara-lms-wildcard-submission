@@ -69,10 +69,7 @@ async function bootstrap() {
     optionsSuccessStatus: 200,
   });
 
-  // Serve static files from uploads directory
-  app.useStaticAssets(join(__dirname, '..', 'uploads'), {
-    prefix: '/uploads/',
-  });
+  // Secure file access handled via StorageController (/api/storage/*) with directory traversal protection
 
   // Global prefix for API routes (exclude admin dashboard routes)
   app.setGlobalPrefix('api', {

@@ -9,6 +9,7 @@ import {
   UploadedFile,
   BadRequestException,
   Query,
+  Req,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
@@ -131,14 +132,33 @@ export class SchoolSettingController {
   async uploadMedia(
     @UploadedFile() file: Express.Multer.File,
     @Query('type') type: 'logo' | 'background',
+    @Req() req: any,
   ) {
     if (!file) {
       throw new BadRequestException('File is required');
     }
 
+    const tenantSlug = req?.tenantContext?.slug || 'default';
     const fileExt = extname(file.originalname).toLowerCase();
     const mediaType = type === 'background' ? 'background' : 'logo';
-    const key = `school-assets/${mediaType}-${Date.now()}${fileExt}`;
+    // Isolated key per tenant (ISS-013)
+    const key = `tenants/${tenantSlug}/branding/${mediaType}-${Date.now()}${fileExt}`;
+
+    // Check and cleanup old file to prevent orphan files in R2 (ISS-014)
+    try {
+      const currentSettings = await this.schoolSettingService.getSettings();
+      const oldUrl = mediaType === 'background' ? currentSettings?.backgroundUrl : currentSettings?.logoUrl;
+      if (oldUrl && !oldUrl.startsWith('data:')) {
+        const oldKey = oldUrl
+          .replace(/^(https?:\/\/[^\/]+)?\/?(api\/)?storage\/?/, '')
+          .split('?')[0];
+        if (oldKey) {
+          await this.storageService.deleteFile(oldKey).catch(() => {});
+        }
+      }
+    } catch {
+      // Non-blocking cleanup
+    }
 
     let url: string;
     try {

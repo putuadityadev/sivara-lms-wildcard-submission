@@ -32,7 +32,11 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../user/entities/user.entity';
 import { TenantGuard } from '../multi-tenant/guards';
 
-@ApiTags('Attendance')
+/**
+ * @deprecated Use CourseAttendanceController (/courses/:courseId/sessions/:sessionId/attendance) instead.
+ * This legacy controller is kept for backward compatibility only.
+ */
+@ApiTags('Attendance (Deprecated - Use CourseAttendanceController)')
 @ApiBearerAuth()
 @ApiHeader({
   name: 'X-Academic-Year-Id',
@@ -48,7 +52,11 @@ export class AttendanceController {
   @Post('bulk')
   @Roles(UserRole.TEACHER)
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Record bulk attendance for a course session' })
+  @ApiOperation({
+    summary: 'Record bulk attendance for a course session (Deprecated)',
+    deprecated: true,
+    description: 'Deprecated. Use POST /courses/:courseId/sessions/:sessionId/attendance/bulk instead.',
+  })
   @ApiResponse({
     status: 201,
     description: 'Attendance recorded successfully',

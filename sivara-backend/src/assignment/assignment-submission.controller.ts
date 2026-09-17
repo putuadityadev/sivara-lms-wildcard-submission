@@ -26,6 +26,43 @@ import { memoryStorage } from 'multer';
 import { extname } from 'path';
 import { StorageService } from '../storage/storage.service';
 
+const submissionMulterOptions = {
+  storage: memoryStorage(),
+  limits: {
+    fileSize: 25 * 1024 * 1024, // 25MB max limit to protect memory
+  },
+  fileFilter: (req: any, file: Express.Multer.File, cb: any) => {
+    const allowedMimes = [
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.ms-excel',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.ms-powerpoint',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'text/plain',
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'application/zip',
+      'application/x-zip-compressed',
+    ];
+    if (
+      allowedMimes.includes(file.mimetype) ||
+      Boolean(file.originalname.match(/\.(pdf|doc|docx|ppt|pptx|xls|xlsx|txt|zip|jpg|jpeg|png|webp)$/i))
+    ) {
+      cb(null, true);
+    } else {
+      cb(
+        new BadRequestException(
+          'Format berkas tidak didukung. Harap unggah berkas PDF, Word, Excel, PPT, Gambar, atau ZIP (maks. 25MB).',
+        ),
+        false,
+      );
+    }
+  },
+};
+
 @Controller('assignment-submissions')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
 export class AssignmentSubmissionController {
@@ -36,11 +73,7 @@ export class AssignmentSubmissionController {
 
   @Post()
   @Roles(UserRole.STUDENT)
-  @UseInterceptors(
-    FileInterceptor('file', {
-      storage: memoryStorage(),
-    }),
-  )
+  @UseInterceptors(FileInterceptor('file', submissionMulterOptions))
   async create(
     @Body() createAssignmentSubmissionDto: CreateAssignmentSubmissionDto,
     @CurrentUser() user: User,
@@ -149,11 +182,7 @@ export class AssignmentSubmissionController {
 
   @Patch(':id')
   @Roles(UserRole.TEACHER, UserRole.STUDENT)
-  @UseInterceptors(
-    FileInterceptor('file', {
-      storage: memoryStorage(),
-    }),
-  )
+  @UseInterceptors(FileInterceptor('file', submissionMulterOptions))
   async update(
     @Param('id') id: string,
     @Body() updateAssignmentSubmissionDto: UpdateAssignmentSubmissionDto,

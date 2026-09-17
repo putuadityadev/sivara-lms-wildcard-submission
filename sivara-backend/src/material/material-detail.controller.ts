@@ -36,6 +36,8 @@ import {
   MaterialDetailResponseDto,
 } from './dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard, Roles } from '../auth/guards/roles.guard';
+import { UserRole } from '../user/entities/user.entity';
 import { TenantGuard } from '../multi-tenant/guards';
 import { StorageService } from '../storage/storage.service';
 
@@ -50,6 +52,8 @@ export class MaterialDetailController {
   ) {}
 
   @Post()
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.TEACHER, UserRole.ADMIN, UserRole.PRINCIPAL)
   @ApiOperation({ summary: 'Create a new material detail' })
   @ApiResponse({
     status: 201,
@@ -65,6 +69,8 @@ export class MaterialDetailController {
   }
 
   @Post('upload-pdf')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.TEACHER, UserRole.ADMIN, UserRole.PRINCIPAL)
   @UseInterceptors(
     FileInterceptor('file', {
       storage: memoryStorage(),
@@ -193,6 +199,8 @@ export class MaterialDetailController {
   }
 
   @Patch(':id')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.TEACHER, UserRole.ADMIN, UserRole.PRINCIPAL)
   @ApiOperation({ summary: 'Update material detail by ID' })
   @ApiParam({ name: 'id', description: 'Material detail ID', type: 'string' })
   @ApiResponse({
@@ -210,6 +218,8 @@ export class MaterialDetailController {
   }
 
   @Delete(':id')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.TEACHER, UserRole.ADMIN, UserRole.PRINCIPAL)
   @ApiOperation({ summary: 'Delete material detail by ID' })
   @ApiParam({ name: 'id', description: 'Material detail ID', type: 'string' })
   @ApiResponse({
@@ -224,6 +234,8 @@ export class MaterialDetailController {
   }
 
   @Patch('reorder/:materialId')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.TEACHER, UserRole.ADMIN, UserRole.PRINCIPAL)
   @ApiOperation({ summary: 'Reorder material details for a material' })
   @ApiParam({ name: 'materialId', description: 'Material ID', type: 'string' })
   @ApiResponse({

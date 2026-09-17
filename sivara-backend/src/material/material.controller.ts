@@ -28,7 +28,10 @@ import {
   UpdateMaterialDto,
   MaterialResponseDto,
 } from './dto';
+import { StudentLearningStatus } from './entities/student-material-progress.entity';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard, Roles } from '../auth/guards/roles.guard';
+import { UserRole } from '../user/entities/user.entity';
 import { TenantGuard } from '../multi-tenant/guards';
 
 @ApiTags('Materials')
@@ -45,6 +48,8 @@ export class MaterialController {
   constructor(private readonly materialService: MaterialService) {}
 
   @Post()
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.TEACHER, UserRole.ADMIN, UserRole.PRINCIPAL)
   @ApiOperation({ summary: 'Create a new material' })
   @ApiResponse({
     status: 201,
@@ -118,6 +123,20 @@ export class MaterialController {
     return this.materialService.findForCourse(courseId);
   }
 
+  @Get('progress/my')
+  @ApiOperation({
+    summary: 'Get current student material learning progress map (ISS-011)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Map of material progress by material ID',
+  })
+  async getMyProgress(
+    @Request() req: any,
+  ): Promise<Record<string, StudentLearningStatus>> {
+    return this.materialService.getStudentProgress(req.user?.id);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get material by ID with details' })
   @ApiParam({ name: 'id', description: 'Material ID', type: 'string' })
@@ -134,6 +153,8 @@ export class MaterialController {
   }
 
   @Patch(':id')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.TEACHER, UserRole.ADMIN, UserRole.PRINCIPAL)
   @ApiOperation({ summary: 'Update material by ID' })
   @ApiParam({ name: 'id', description: 'Material ID', type: 'string' })
   @ApiResponse({
@@ -158,6 +179,8 @@ export class MaterialController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.TEACHER, UserRole.ADMIN, UserRole.PRINCIPAL)
   @ApiOperation({ summary: 'Delete material by ID' })
   @ApiParam({ name: 'id', description: 'Material ID', type: 'string' })
   @ApiResponse({
@@ -178,6 +201,8 @@ export class MaterialController {
   }
 
   @Patch(':id/toggle-status')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.TEACHER, UserRole.ADMIN, UserRole.PRINCIPAL)
   @ApiOperation({ summary: 'Toggle material active status' })
   @ApiParam({ name: 'id', description: 'Material ID', type: 'string' })
   @ApiResponse({
@@ -193,17 +218,48 @@ export class MaterialController {
   }
 
   @Patch(':id/toggle-completion')
-  @ApiOperation({ summary: 'Toggle material completion status' })
+  @ApiOperation({ summary: 'Toggle material completion status (student or teacher)' })
   @ApiParam({ name: 'id', description: 'Material ID', type: 'string' })
   @ApiResponse({
     status: 200,
     description: 'Material completion status toggled successfully',
-    type: MaterialResponseDto,
   })
   @ApiResponse({ status: 404, description: 'Material not found' })
   async toggleCompletionStatus(
     @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<MaterialResponseDto> {
+    @Request() req: any,
+  ): Promise<any> {
+    if (req.user?.role === UserRole.STUDENT) {
+      return this.materialService.toggleStudentCompletion(req.user.id, id);
+    }
     return this.materialService.toggleCompletionStatus(id);
+  }
+
+  @Post(':id/progress')
+  @ApiOperation({ summary: 'Update student material learning progress (ISS-011)' })
+  @ApiParam({ name: 'id', description: 'Material ID', type: 'string' })
+  @ApiResponse({
+    status: 200,
+    description: 'Progress recorded successfully',
+  })
+  async updateProgress(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body('status') status: StudentLearningStatus,
+    @Request() req: any,
+  ) {
+    return this.materialService.updateStudentProgress(
+      req.user?.id,
+      id,
+      status || StudentLearningStatus.IN_PROGRESS,
+    );
+  }
+
+  @Get(':id/analytics')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.TEACHER, UserRole.ADMIN, UserRole.PRINCIPAL)
+  @ApiOperation({ summary: 'Get student engagement analytics for a material' })
+  @ApiParam({ name: 'id', description: 'Material ID', type: 'string' })
+  async getAnalytics(@Param('id', ParseUUIDPipe) id: string) {
+    return this.materialService.getMaterialAnalytics(id);
   }
 }

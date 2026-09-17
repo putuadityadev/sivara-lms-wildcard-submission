@@ -41,6 +41,8 @@ export class CourseController {
   constructor(private readonly courseService: CourseService) {}
 
   @Post()
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.PRINCIPAL)
   @ApiOperation({ summary: 'Create a new course' })
   @ApiResponse({
     status: 201,
@@ -60,6 +62,8 @@ export class CourseController {
   }
 
   @Post('plotting')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.PRINCIPAL)
   @ApiOperation({ summary: 'Assign or update single cell course plotting' })
   async assignPlotting(
     @Body()
@@ -74,6 +78,8 @@ export class CourseController {
   }
 
   @Post('batch-assign')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.PRINCIPAL)
   @ApiOperation({
     summary: 'Batch assign teacher to multiple classes for a subject',
   })
@@ -247,6 +253,8 @@ export class CourseController {
   }
 
   @Patch(':id')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.PRINCIPAL)
   @ApiOperation({ summary: 'Update course by ID' })
   @ApiParam({ name: 'id', description: 'Course ID', type: 'string' })
   @ApiResponse({
@@ -277,6 +285,8 @@ export class CourseController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.PRINCIPAL)
   @ApiOperation({ summary: 'Delete course by ID' })
   @ApiParam({ name: 'id', description: 'Course ID', type: 'string' })
   @ApiResponse({ status: 204, description: 'Course deleted successfully' })
@@ -286,6 +296,8 @@ export class CourseController {
   }
 
   @Patch(':id/toggle-active')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.PRINCIPAL)
   @ApiOperation({ summary: 'Toggle course active status' })
   @ApiParam({ name: 'id', description: 'Course ID', type: 'string' })
   @ApiResponse({

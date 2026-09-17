@@ -52,7 +52,7 @@ type AuthenticatedRequest = ExpressRequest & { user: UserResponseDto };
  * Migration Date: 2024-01-17
  *
  * This controller enforces tenant context validation via TenantGuard.
- * All endpoints require valid tenant context except for public registration.
+ * All endpoints require valid tenant context and proper authentication/authorization.
  *
  * Requirements: 7.1 - Apply TenantGuard to tenant-scoped controllers
  */
@@ -63,13 +63,16 @@ type AuthenticatedRequest = ExpressRequest & { user: UserResponseDto };
 export class UserController {
   constructor(private readonly tenantUserService: TenantUserService) {}
 
-  // Public endpoint untuk register - TIDAK perlu authentication
+  // Restricted endpoint for user creation - requires ADMIN or PRINCIPAL role
   @Post()
   @HttpCode(HttpStatus.CREATED)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.PRINCIPAL)
+  @ApiBearerAuth('access-token')
   @ApiOperation({
     summary: 'Register user',
     description:
-      'Creates a new user account and stores a bcrypt-hashed password.',
+      'Creates a new user account and stores a bcrypt-hashed password. Requires ADMIN or PRINCIPAL role.',
   })
   @ApiConsumes('application/json')
   @ApiBody({
@@ -204,10 +207,14 @@ export class UserController {
       },
     },
   })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number (optional)' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page (optional, max 100)' })
   async findAll(
     @Query('role') role?: UserRole,
-  ): Promise<SuccessResponseDto<UserResponseDto[]>> {
-    const users = await this.tenantUserService.findAll(role);
+    @Query('page') page?: number,
+    @Query('limit') limit?: number,
+  ): Promise<SuccessResponseDto<any>> {
+    const users = await this.tenantUserService.findAll(role, page, limit);
     return new SuccessResponseDto('Users retrieved successfully', users);
   }
 

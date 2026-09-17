@@ -7,6 +7,10 @@ import {
 } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { Material, MaterialStatus } from './entities/material.entity';
+import {
+  StudentMaterialProgress,
+  StudentLearningStatus,
+} from './entities/student-material-progress.entity';
 import { Subject } from '../subject/entities/subject.entity';
 import { Course } from '../course/entities/course.entity';
 import {
@@ -30,6 +34,8 @@ export class MaterialService {
     private readonly subjectRepository: Repository<Subject>,
     @InjectTenantRepository(Course)
     private readonly courseRepository: Repository<Course>,
+    @InjectTenantRepository(StudentMaterialProgress)
+    private readonly progressRepository: Repository<StudentMaterialProgress>,
   ) {}
 
   async create(
@@ -321,5 +327,135 @@ export class MaterialService {
         'Failed to toggle material completion status',
       );
     }
+  }
+
+  /**
+   * Persist or update a student's learning progress for a specific material (ISS-011)
+   */
+  async updateStudentProgress(
+    studentId: string,
+    materialId: string,
+    status: StudentLearningStatus,
+  ): Promise<StudentMaterialProgress> {
+    const material = await this.materialRepository.findOne({
+      where: { id: materialId },
+    });
+    if (!material) {
+      throw new NotFoundException(`Material with ID '${materialId}' not found`);
+    }
+
+    let progress = await this.progressRepository.findOne({
+      where: { student_id: studentId, material_id: materialId },
+    });
+
+    if (progress) {
+      progress.status = status;
+      progress.last_accessed_at = new Date();
+      return this.progressRepository.save(progress);
+    }
+
+    progress = this.progressRepository.create({
+      student_id: studentId,
+      material_id: materialId,
+      status,
+      last_accessed_at: new Date(),
+    });
+
+    return this.progressRepository.save(progress);
+  }
+
+  /**
+   * Retrieve map of all material progress for the current student
+   */
+  async getStudentProgress(
+    studentId: string,
+  ): Promise<Record<string, StudentLearningStatus>> {
+    const records = await this.progressRepository.find({
+      where: { student_id: studentId },
+    });
+
+    const progressMap: Record<string, StudentLearningStatus> = {};
+    for (const r of records) {
+      progressMap[r.material_id] = r.status;
+    }
+    return progressMap;
+  }
+
+  /**
+   * Toggle student completion between COMPLETED and IN_PROGRESS
+   */
+  async toggleStudentCompletion(
+    studentId: string,
+    materialId: string,
+  ): Promise<{ materialId: string; status: StudentLearningStatus }> {
+    const material = await this.materialRepository.findOne({
+      where: { id: materialId },
+    });
+    if (!material) {
+      throw new NotFoundException(`Material with ID '${materialId}' not found`);
+    }
+
+    let progress = await this.progressRepository.findOne({
+      where: { student_id: studentId, material_id: materialId },
+    });
+
+    const nextStatus =
+      progress && progress.status === StudentLearningStatus.COMPLETED
+        ? StudentLearningStatus.IN_PROGRESS
+        : StudentLearningStatus.COMPLETED;
+
+    if (progress) {
+      progress.status = nextStatus;
+      progress.last_accessed_at = new Date();
+      await this.progressRepository.save(progress);
+    } else {
+      progress = this.progressRepository.create({
+        student_id: studentId,
+        material_id: materialId,
+        status: nextStatus,
+        last_accessed_at: new Date(),
+      });
+      await this.progressRepository.save(progress);
+    }
+
+    return { materialId, status: nextStatus };
+  }
+
+  /**
+   * Analytics: Teacher/Admin view of student engagement on a material
+   */
+  async getMaterialAnalytics(materialId: string) {
+    const material = await this.materialRepository.findOne({
+      where: { id: materialId },
+    });
+    if (!material) {
+      throw new NotFoundException(`Material with ID '${materialId}' not found`);
+    }
+
+    const records = await this.progressRepository.find({
+      where: { material_id: materialId },
+      relations: ['student'],
+      order: { last_accessed_at: 'DESC' },
+    });
+
+    const completed = records.filter(
+      (r) => r.status === StudentLearningStatus.COMPLETED,
+    ).length;
+    const inProgress = records.filter(
+      (r) => r.status === StudentLearningStatus.IN_PROGRESS,
+    ).length;
+
+    return {
+      materialId,
+      totalTracked: records.length,
+      completedCount: completed,
+      inProgressCount: inProgress,
+      students: records.map((r) => ({
+        studentId: r.student_id,
+        name: r.student?.fullName || 'Siswa',
+        status: r.status,
+        lastAccessedAt: r.last_accessed_at,
+      })),
+    };
   }
 }

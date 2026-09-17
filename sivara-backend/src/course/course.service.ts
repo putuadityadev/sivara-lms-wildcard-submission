@@ -302,7 +302,7 @@ export class CourseService {
     }
 
     const enrollments = await this.classEnrollmentRepository.find({
-      where: { class_id: course.class_id },
+      where: { class_id: course.class_id, status: EnrollmentStatus.ACTIVE },
       relations: ['student'],
     });
 

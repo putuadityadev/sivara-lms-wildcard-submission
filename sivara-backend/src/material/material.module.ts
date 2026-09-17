@@ -6,13 +6,20 @@ import { MaterialDetailService } from './material-detail.service';
 import { MaterialDetailController } from './material-detail.controller';
 import { Material } from './entities/material.entity';
 import { MaterialDetail } from './entities/material-detail.entity';
+import { StudentMaterialProgress } from './entities/student-material-progress.entity';
 import { Subject } from '../subject/entities/subject.entity';
 import { Course } from '../course/entities/course.entity';
 import { createTenantRepositoryProvider } from '../multi-tenant/providers';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Material, MaterialDetail, Subject, Course]),
+    TypeOrmModule.forFeature([
+      Material,
+      MaterialDetail,
+      StudentMaterialProgress,
+      Subject,
+      Course,
+    ]),
   ],
   controllers: [MaterialController, MaterialDetailController],
   providers: [
@@ -20,6 +27,7 @@ import { createTenantRepositoryProvider } from '../multi-tenant/providers';
     MaterialDetailService,
     createTenantRepositoryProvider(Material),
     createTenantRepositoryProvider(MaterialDetail),
+    createTenantRepositoryProvider(StudentMaterialProgress),
     createTenantRepositoryProvider(Subject),
     createTenantRepositoryProvider(Course),
   ],

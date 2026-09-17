@@ -12,7 +12,7 @@ import { AssignmentSubmission, SubmissionStatus } from '../assignment/entities/a
 import { LiveCourseAttendance } from '../attendance/entities/live-course-attendance.entity';
 import { Material } from '../material/entities/material.entity';
 import { Exam, ExamStatus } from '../exam/entities/exam.entity';
-import { ExamSession } from '../exam/entities/exam-session.entity';
+import { ExamSession, SessionStatus as ExamSessionStatus } from '../exam/entities/exam-session.entity';
 import { Supervision, SupervisionStatus } from '../supervision/entities/supervision.entity';
 import { LessonPlan } from '../supervision/entities/lesson-plan.entity';
 import { AcademicYear } from '../academic-year/entities/academic-year.entity';
@@ -193,12 +193,26 @@ export class DashboardService {
         order: { dueDate: 'ASC' },
       });
 
-      for (const asg of activeAssignments) {
-        const pendingForThisAsg = await this.submissionRepository
+      // Batch query pending grading counts across all active assignments (eliminates N+1 loop)
+      const asgIds = activeAssignments.map((a) => a.id);
+      const pendingAsgMap = new Map<string, number>();
+      if (asgIds.length > 0) {
+        const rawPendingCounts = await this.submissionRepository
           .createQueryBuilder('s')
-          .where('s.assignment_id = :asgId', { asgId: asg.id })
+          .select('s.assignment_id', 'asgId')
+          .addSelect('COUNT(s.id)', 'count')
+          .where('s.assignment_id IN (:...asgIds)', { asgIds })
           .andWhere("s.status::text IN ('submitted', 'late', 'resubmitted', 'SUBMITTED', 'LATE', 'RESUBMITTED')")
-          .getCount();
+          .groupBy('s.assignment_id')
+          .getRawMany();
+
+        for (const row of rawPendingCounts) {
+          pendingAsgMap.set(row.asgId, parseInt(row.count, 10) || 0);
+        }
+      }
+
+      for (const asg of activeAssignments) {
+        const pendingForThisAsg = pendingAsgMap.get(asg.id) || 0;
 
         if (pendingForThisAsg > 0) {
           assignmentsNeedingGrading += 1;
@@ -237,13 +251,23 @@ export class DashboardService {
     // Today's schedule computed in school timezone (Asia/Makassar)
     const { todayDay, todayStr } = this.getLocalDateInIndonesia();
 
+    // Batch query today's sessions for scheduled courses (eliminates N+1 query loop)
+    const scheduledCourseIds = courses
+      .filter((c) => c.schedules?.some((s) => s.dayOfWeek === todayDay && s.isActive !== false))
+      .map((c) => c.id);
+
+    const todaySessions = scheduledCourseIds.length > 0
+      ? await this.sessionRepository.find({
+          where: { courseId: In(scheduledCourseIds), date: todayStr as any },
+        })
+      : [];
+    const todaySessionsMap = new Map(todaySessions.map((s) => [s.courseId, s]));
+
     const todaySchedules: any[] = [];
     for (const course of courses) {
       const matchingSchedule = course.schedules?.find((s) => s.dayOfWeek === todayDay && s.isActive !== false);
       if (matchingSchedule) {
-        const todaySession = await this.sessionRepository.findOne({
-          where: { courseId: course.id, date: todayStr as any },
-        });
+        const todaySession = todaySessionsMap.get(course.id);
 
         todaySchedules.push({
           courseId: course.id,
@@ -344,15 +368,29 @@ export class DashboardService {
           relations: ['subject'],
         });
 
-        for (const exam of publishedExams) {
-          const pendingEssays = await this.examSessionRepository
+        // Batch query pending essays for all published exams (eliminates N+1 loop)
+        const examIds = publishedExams.map((e) => e.id);
+        const pendingEssaysMap = new Map<string, number>();
+        if (examIds.length > 0) {
+          const rawPendingEssays = await this.examSessionRepository
             .createQueryBuilder('es')
             .innerJoin('es.responses', 'er')
             .innerJoin('er.question', 'eq')
-            .where('es.exam_id = :examId', { examId: exam.id })
+            .select('es.exam_id', 'examId')
+            .addSelect('COUNT(er.id)', 'count')
+            .where('es.exam_id IN (:...examIds)', { examIds })
             .andWhere("eq.type = 'ESSAY'")
             .andWhere('er.score IS NULL')
-            .getCount();
+            .groupBy('es.exam_id')
+            .getRawMany();
+
+          for (const row of rawPendingEssays) {
+            pendingEssaysMap.set(row.examId, parseInt(row.count, 10) || 0);
+          }
+        }
+
+        for (const exam of publishedExams) {
+          const pendingEssays = pendingEssaysMap.get(exam.id) || 0;
 
           if (pendingEssays > 0) {
             examAgendas.push({
@@ -384,13 +422,36 @@ export class DashboardService {
       ...supervisionAgendas,
     ];
 
+    // Batch query session counts across all teacher courses (eliminates N+1 loop)
+    const courseIdsList = courses.map((c) => c.id);
+    const sessionCountsMap = new Map<string, { total: number; done: number }>();
+    if (courseIdsList.length > 0) {
+      const rawSessionCounts = await this.sessionRepository
+        .createQueryBuilder('sess')
+        .select('sess.course_id', 'courseId')
+        .addSelect('COUNT(sess.id)', 'total')
+        .addSelect(
+          `COUNT(CASE WHEN sess.status = '${SessionStatus.COMPLETED}' THEN 1 END)`,
+          'done',
+        )
+        .where('sess.course_id IN (:...courseIdsList)', { courseIdsList })
+        .groupBy('sess.course_id')
+        .getRawMany();
+
+      for (const row of rawSessionCounts) {
+        sessionCountsMap.set(row.courseId, {
+          total: parseInt(row.total, 10) || 0,
+          done: parseInt(row.done, 10) || 0,
+        });
+      }
+    }
+
     // Recent / Weekly courses with schedules and progress
     const recentCourses: any[] = [];
     for (const course of courses) {
-      const cSessionsTotal = await this.sessionRepository.count({ where: { courseId: course.id } });
-      const cSessionsDone = await this.sessionRepository.count({
-        where: { courseId: course.id, status: SessionStatus.COMPLETED },
-      });
+      const sessionCounts = sessionCountsMap.get(course.id) || { total: 0, done: 0 };
+      const cSessionsTotal = sessionCounts.total;
+      const cSessionsDone = sessionCounts.done;
 
       const primarySchedule = course.schedules?.[0];
       const dayName = primarySchedule ? (DAY_MAP_INDO[primarySchedule.dayOfWeek] || primarySchedule.dayOfWeek) : '-';
@@ -553,7 +614,7 @@ export class DashboardService {
       });
     }
 
-    // Recent grades
+    // Recent grades (Consolidating Assignments + CBT Exams - ISS-018)
     const recentSubmissions = await this.submissionRepository.find({
       where: { studentId: userId },
       relations: ['assignment', 'assignment.course'],
@@ -561,21 +622,51 @@ export class DashboardService {
       take: 5,
     });
 
+    const completedExamSessions = await this.examSessionRepository.find({
+      where: { student_id: userId, status: ExamSessionStatus.COMPLETED },
+      relations: ['exam', 'exam.course'],
+      order: { submitted_at: 'DESC' },
+      take: 5,
+    });
+
     let totalScore = 0;
     let gradedCount = 0;
-    const recentGrades = recentSubmissions
+
+    const assignmentGrades = recentSubmissions
       .filter((s) => s.score !== null && s.score !== undefined)
       .map((s) => {
-        totalScore += Number(s.score);
+        const numScore = Number(s.score);
+        totalScore += numScore;
         gradedCount++;
         return {
+          type: 'assignment',
           assignmentTitle: s.assignment?.title || 'Tugas',
           courseName: s.assignment?.course?.name || 'Course',
-          score: Number(s.score),
+          score: numScore,
           maxScore: s.assignment?.maxScore || 100,
           gradedAt: s.gradedAt || s.updatedAt,
         };
       });
+
+    const examGrades = completedExamSessions
+      .filter((es) => es.final_score !== null && es.final_score !== undefined)
+      .map((es) => {
+        const numScore = Number(es.final_score);
+        totalScore += numScore;
+        gradedCount++;
+        return {
+          type: 'exam',
+          assignmentTitle: `Ujian: ${es.exam?.title || 'CBT'}`,
+          courseName: es.exam?.course?.name || 'Ujian CBT',
+          score: numScore,
+          maxScore: 100,
+          gradedAt: es.submitted_at || (es as any).updated_at,
+        };
+      });
+
+    const recentGrades = [...assignmentGrades, ...examGrades]
+      .sort((a, b) => new Date(b.gradedAt).getTime() - new Date(a.gradedAt).getTime())
+      .slice(0, 5);
 
     const averageScore = gradedCount > 0 ? Math.round((totalScore / gradedCount) * 10) / 10 : null;
 
@@ -827,24 +918,48 @@ export class DashboardService {
 
     const totalSubjects = await this.subjectRepository.count();
 
-    const coursesQuery = activeYear ? { academic_year_id: activeYear.id } : {};
-    const courses = await this.courseRepository.find({
-      where: coursesQuery,
+    const coursesBaseQuery = activeYear ? { academic_year_id: activeYear.id } : {};
+    
+    // Count total courses in active year efficiently
+    const totalCoursesCount = await this.courseRepository.count({
+      where: coursesBaseQuery,
+    });
+
+    // Count mapped courses (where teacher is assigned) via SQL
+    const mappedCoursesCount = await this.courseRepository
+      .createQueryBuilder('course')
+      .where(activeYear ? 'course.academic_year_id = :yearId' : '1=1', {
+        yearId: activeYear?.id,
+      })
+      .andWhere('course.teacher_id IS NOT NULL')
+      .getCount();
+
+    // Query strictly top 5 recent course activities to prevent memory over-fetching
+    const recentCourses = await this.courseRepository.find({
+      where: coursesBaseQuery,
       relations: ['teacher', 'subject', 'class'],
       order: { updated_at: 'DESC' },
+      take: 5,
     });
 
     const expectedAllocations = totalClasses * totalSubjects;
     const totalAllocations =
-      courses.length > 0
-        ? Math.max(courses.length, expectedAllocations)
+      totalCoursesCount > 0
+        ? Math.max(totalCoursesCount, expectedAllocations)
         : expectedAllocations;
-    const mappedCourses = courses.filter((c) => Boolean(c.teacher_id));
-    const mappedAllocations = mappedCourses.length;
+    const mappedAllocations = mappedCoursesCount;
     const percentAllocated =
       totalAllocations > 0
         ? Math.round((mappedAllocations / totalAllocations) * 100)
         : 0;
+
+    // Dynamic relative due dates (7 and 14 days from today)
+    const now = new Date();
+    const formatRelativeDate = (daysAhead: number) =>
+      new Date(now.getTime() + daysAhead * 24 * 60 * 60 * 1000).toLocaleDateString(
+        'id-ID',
+        { day: 'numeric', month: 'short', year: 'numeric' },
+      );
 
     const adminTodos: any[] = [];
     if (classesWithoutHomeroom > 0) {
@@ -871,7 +986,7 @@ export class DashboardService {
           'Terdapat mata pelajaran pada rombel yang belum memiliki guru pengampu terdaftar.',
         category: 'academic',
         priority: 'high',
-        dueDate: '10 Sep 2026',
+        dueDate: formatRelativeDate(7),
         actionUrl: '/admin/academic',
         actionLabel: 'Buka Matriks',
         isCompleted: false,
@@ -901,14 +1016,14 @@ export class DashboardService {
           'Nomor Pokok Sekolah Nasional dan alamat korespondensi belum dilengkapi.',
         category: 'settings',
         priority: 'medium',
-        dueDate: '15 Sep 2026',
+        dueDate: formatRelativeDate(14),
         actionUrl: '/admin/settings',
         actionLabel: 'Pengaturan',
         isCompleted: false,
       });
     }
 
-    const recentActivities = courses.slice(0, 5).map((c) => ({
+    const recentActivities = recentCourses.map((c) => ({
       id: c.id,
       title: c.teacher ? 'Penugasan Guru Tersimpan' : 'Alokasi Mata Pelajaran',
       description: c.teacher

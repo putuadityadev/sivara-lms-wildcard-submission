@@ -29,6 +29,7 @@ import { Student } from './student/entities/student.entity';
 import { Teacher } from './teacher/entities/teacher.entity';
 import { Material } from './material/entities/material.entity';
 import { MaterialDetail } from './material/entities/material-detail.entity';
+import { StudentMaterialProgress } from './material/entities/student-material-progress.entity';
 import { Assignment } from './assignment/entities/assignment.entity';
 import { AssignmentSubmission } from './assignment/entities/assignment-submission.entity';
 import { LiveCourseAttendance } from './attendance/entities/live-course-attendance.entity';
@@ -80,6 +81,7 @@ export const TenantEntities = [
   Teacher,
   Material,
   MaterialDetail,
+  StudentMaterialProgress,
   Assignment,
   AssignmentSubmission,
   LiveCourseAttendance,

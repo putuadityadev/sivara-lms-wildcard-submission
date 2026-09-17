@@ -162,6 +162,22 @@ export class StudentService {
       .leftJoinAndSelect('student.user', 'user')
       .where('user.id IS NOT NULL'); // Filter out students without user data
 
+    // Apply academic year scoping if present
+    if (academicYearId) {
+      queryBuilder.andWhere(
+        `((EXISTS (
+            SELECT 1 FROM class_enrollments ce_this
+            INNER JOIN classes c_this ON c_this.id = ce_this.class_id
+            WHERE ce_this.student_id = student.user_id AND c_this.academic_year_id = :academicYearId
+          )) OR (NOT EXISTS (
+            SELECT 1 FROM class_enrollments ce_other
+            INNER JOIN classes c_other ON c_other.id = ce_other.class_id
+            WHERE ce_other.student_id = student.user_id AND c_other.academic_year_id != :academicYearId
+          )))`,
+        { academicYearId },
+      );
+    }
+
     // Apply search filter (search in fullName, email, IDNumber)
     if (search) {
       queryBuilder.andWhere(

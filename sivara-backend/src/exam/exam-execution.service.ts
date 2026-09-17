@@ -447,13 +447,47 @@ export class ExamExecutionService {
 
     await this.sessionRepository.save(session);
 
-    await this.gradingQueue.add('grade-exam', {
-      sessionId: session.id,
-      examId: examId,
-      studentId: studentId,
-      tenantId: tenantId,
-    });
+    try {
+      await this.gradingQueue.add('grade-exam', {
+        sessionId: session.id,
+        examId: examId,
+        studentId: studentId,
+        tenantId: tenantId,
+      });
+    } catch (queueErr) {
+      // Synchronous fallback if BullMQ/Redis is down/unavailable (ISS-020)
+      const responses = await this.responseRepository.find({
+        where: { session_id: session.id },
+      });
+      const questions = exam.questions || [];
 
-    return { message: 'Exam submitted successfully and queued for grading' };
+      let totalScore = 0;
+      let hasEssay = false;
+
+      for (const response of responses) {
+        const q = questions.find((question) => question.id === response.question_id);
+        if (!q) continue;
+
+        if (q.type === QuestionType.MULTIPLE_CHOICE) {
+          if (response.answer === q.correct_answer) {
+            response.is_correct = true;
+            response.score = q.weight;
+            totalScore += Number(q.weight || 0);
+          } else {
+            response.is_correct = false;
+            response.score = 0;
+          }
+          await this.responseRepository.save(response);
+        } else if (q.type === QuestionType.ESSAY) {
+          hasEssay = true;
+        }
+      }
+
+      session.final_score = totalScore;
+      session.status = hasEssay ? SessionStatus.NEEDS_GRADING : SessionStatus.COMPLETED;
+      await this.sessionRepository.save(session);
+    }
+
+    return { message: 'Exam submitted successfully' };
   }
 }

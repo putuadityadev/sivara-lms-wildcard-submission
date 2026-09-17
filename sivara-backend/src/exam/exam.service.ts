@@ -62,6 +62,15 @@ export class ExamService {
     const baseWeight = Math.floor(100 / count);
     const remainder = 100 - baseWeight * count;
 
+    // Check if custom weights are provided and valid
+    const hasCustomWeights = rawQuestions.every(q => q.weight !== undefined && q.weight !== null);
+    const totalCustomWeight = hasCustomWeights
+      ? rawQuestions.reduce((sum, q) => sum + Number(q.weight), 0)
+      : 0;
+
+    // Rebalance to 100 if weights missing or don't sum to exactly 100 (ISS-017)
+    const useAutoWeight = !hasCustomWeights || totalCustomWeight !== 100;
+
     return rawQuestions.map((q, idx) => {
       // Normalize type: 'multiple_choice', 'MULTIPLE_CHOICE', 'essay', etc.
       const rawType = String(q.type || '').toLowerCase();
@@ -100,7 +109,9 @@ export class ExamService {
         correctAnswer = 'a';
       }
 
-      const weight = Number(q.weight ?? q.points) || (baseWeight + (idx === count - 1 ? remainder : 0));
+      const weight = useAutoWeight
+        ? baseWeight + (idx === count - 1 ? remainder : 0)
+        : Number(q.weight ?? q.points);
       const order = Number(q.order ?? q.number) || (idx + 1);
 
       return this.questionRepository.create({
