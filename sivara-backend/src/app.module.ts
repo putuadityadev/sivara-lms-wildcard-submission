@@ -43,8 +43,8 @@ import { LessonPlan } from './supervision/entities/lesson-plan.entity';
 import { SupervisionScore } from './supervision/entities/supervision-score.entity';
 import { TeachingEvidence } from './supervision/entities/teaching-evidence.entity';
 import { MultiTenantModule } from './multi-tenant/multi-tenant.module';
-import { ExtranetModule } from './extranet/extranet.module';
-import { Tenant, SuperAdmin, AuditLog } from './extranet/entities';
+import { ConsoleModule } from './console/console.module';
+import { Tenant, SuperAdmin, AuditLog } from './console/entities';
 import { StorageModule } from './storage/storage.module';
 import { BullModule } from '@nestjs/bullmq';
 import { ExamModule } from './exam/exam.module';
@@ -159,7 +159,7 @@ export const TenantEntities = [
       inject: [ConfigService],
     }),
     MultiTenantModule,
-    ExtranetModule,
+    ConsoleModule,
     UserModule,
     AuthModule,
     StorageModule,

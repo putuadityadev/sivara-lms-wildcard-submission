@@ -15,7 +15,7 @@ import { ExamResponse } from './entities/exam-response.entity';
 import { Course } from '../course/entities/course.entity';
 import { Student } from '../student/entities/student.entity';
 import { ClassEnrollment } from '../class-enrollment/entities/class-enrollment.entity';
-import { Tenant } from '../extranet/entities/tenant.entity';
+import { Tenant } from '../console/entities/tenant.entity';
 
 @Module({
   imports: [

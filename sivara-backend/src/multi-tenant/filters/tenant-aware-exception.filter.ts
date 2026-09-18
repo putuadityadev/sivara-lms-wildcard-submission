@@ -63,8 +63,8 @@ export class TenantAwareExceptionFilter implements ExceptionFilter {
       return 'unknown';
     }
 
-    if (tenantContext.isExtranet) {
-      return 'extranet';
+    if (tenantContext.isConsole || tenantContext.isExtranet) {
+      return 'console';
     }
 
     return tenantContext.slug || 'unknown';

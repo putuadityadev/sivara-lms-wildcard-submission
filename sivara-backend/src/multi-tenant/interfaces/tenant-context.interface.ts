@@ -8,14 +8,16 @@ export interface ITenantContext {
   databaseName: string;
   databaseHost: string;
   databasePort: number;
-  isExtranet: boolean;
+  isConsole: boolean;
+  isExtranet?: boolean;
 }
 
 /**
- * Extranet context - used when accessing the central admin portal
+ * Console context - used when accessing the central admin console portal
  */
-export interface IExtranetContext {
-  isExtranet: true;
+export interface IConsoleContext {
+  isConsole: true;
+  isExtranet?: true;
   tenantId?: undefined;
   slug?: undefined;
   databaseName?: undefined;
@@ -23,7 +25,24 @@ export interface IExtranetContext {
   databasePort?: undefined;
 }
 
+// Alias for legacy compatibility
+export type IExtranetContext = IConsoleContext;
+
 /**
  * Union type for request context
  */
-export type RequestTenantContext = ITenantContext | IExtranetContext;
+export type RequestTenantContext = ITenantContext | IConsoleContext;
+
+/**
+ * Type guard to check if a context is an authentic tenant context
+ */
+export function isTenantContext(
+  context?: RequestTenantContext,
+): context is ITenantContext {
+  return (
+    context !== undefined &&
+    !context.isConsole &&
+    !context.isExtranet &&
+    typeof context.tenantId === 'string'
+  );
+}

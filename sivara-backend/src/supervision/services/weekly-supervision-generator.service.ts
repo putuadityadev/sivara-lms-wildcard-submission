@@ -20,7 +20,7 @@ import {
   AttendanceStatus,
 } from '../../attendance/entities/live-course-attendance.entity';
 import { Assignment } from '../../assignment/entities/assignment.entity';
-import { Tenant, TenantStatus } from '../../extranet/entities/tenant.entity';
+import { Tenant, TenantStatus } from '../../console/entities/tenant.entity';
 import { Teacher } from '../../teacher/entities/teacher.entity';
 import { TenantDatabaseService } from '../../multi-tenant/services/tenant-database.service';
 
@@ -120,6 +120,7 @@ export class WeeklySupervisionGeneratorService {
         databaseName: tenant.databaseName,
         databaseHost: tenant.databaseHost,
         databasePort: tenant.databasePort,
+        isConsole: false,
         isExtranet: false,
       };
       this.logger.debug(

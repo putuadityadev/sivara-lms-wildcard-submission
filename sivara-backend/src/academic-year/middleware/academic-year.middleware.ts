@@ -48,12 +48,12 @@ export class AcademicYearMiddleware implements NestMiddleware {
     this.logger.log(`[Middleware] Original URL: ${req.originalUrl}`);
     this.logger.log(`[Middleware] Headers: ${JSON.stringify(req.headers)}`);
 
-    // CRITICAL: Skip extranet requests FIRST before any service calls
-    // Extranet uses central database, not tenant repositories
+    // CRITICAL: Skip console requests FIRST before any service calls
+    // Console uses central database, not tenant repositories
     const tenantContext = req.tenantContext;
-    if (tenantContext?.isExtranet) {
+    if ((tenantContext as any)?.isConsole || (tenantContext as any)?.isExtranet) {
       this.logger.debug(
-        '[Extranet] Skipping academic year middleware for extranet request',
+        '[Console] Skipping academic year middleware for console request',
       );
       return next();
     }
@@ -215,7 +215,7 @@ export class AcademicYearMiddleware implements NestMiddleware {
    */
   private shouldSkipMiddleware(path: string): boolean {
     const cleanPath = path.startsWith('/api') ? path.slice(4) : path;
-    const skipPaths = ['/auth', '/academic-years', '/extranet'];
+    const skipPaths = ['/auth', '/academic-years', '/console', '/extranet'];
 
     return skipPaths.some(
       (skipPath) => cleanPath.startsWith(skipPath) || path.includes(skipPath),

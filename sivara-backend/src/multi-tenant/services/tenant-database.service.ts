@@ -101,9 +101,9 @@ export class TenantDatabaseService implements OnModuleDestroy {
    * @throws ServiceUnavailableException if connection fails after retries
    */
   async getDataSource(context: ITenantContext): Promise<DataSource> {
-    if (context.isExtranet) {
+    if (context.isConsole || context.isExtranet) {
       throw new Error(
-        'Cannot get tenant DataSource for extranet context. Use central database connection instead.',
+        'Cannot get tenant DataSource for console context. Use central database connection instead.',
       );
     }
 

@@ -52,9 +52,9 @@ export function createTenantRepositoryProvider<T extends ObjectLiteral>(
         );
       }
 
-      if (tenantContext.isExtranet) {
+      if (tenantContext.isConsole || tenantContext.isExtranet) {
         throw new Error(
-          'Cannot inject tenant repository for extranet requests. ' +
+          'Cannot inject tenant repository for console requests. ' +
             'Use @InjectRepository with "central" connection instead.',
         );
       }

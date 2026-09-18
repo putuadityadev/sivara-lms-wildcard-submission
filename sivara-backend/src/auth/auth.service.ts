@@ -45,7 +45,8 @@ export class AuthService {
   ): Promise<Omit<User, 'password'> | null> {
     // Determine which user service to use based on tenant context
     const tenantContext = this.request.tenantContext;
-    const currentUserService = tenantContext?.isExtranet
+    const isConsoleContext = (tenantContext as any)?.isConsole || tenantContext?.isExtranet;
+    const currentUserService = isConsoleContext
       ? this.userService
       : this.tenantUserService;
 
@@ -96,7 +97,7 @@ export class AuthService {
 
     // Include tenant identifier in JWT payload for multi-tenant support
     // Requirements: 6.2 - Include tenant identifier in JWT token payload
-    if (tenantContext && !tenantContext.isExtranet) {
+    if (tenantContext && !(tenantContext as any).isConsole && !tenantContext.isExtranet) {
       payload.tenantId = tenantContext.tenantId;
       payload.tenantSlug = tenantContext.slug;
     }
@@ -139,7 +140,7 @@ export class AuthService {
 
       // Validate tenant claim matches request domain if tenant context is provided
       // Requirements: 6.3, 6.4 - Verify token's tenant claim matches request domain
-      if (tenantContext && !tenantContext.isExtranet) {
+      if (tenantContext && !(tenantContext as any).isConsole && !tenantContext.isExtranet) {
         if (payload.tenantId && payload.tenantId !== tenantContext.tenantId) {
           throw new UnauthorizedException('Token not valid for this tenant');
         }
@@ -150,7 +151,8 @@ export class AuthService {
 
       // Determine which user service to use
       const requestTenantContext = this.request.tenantContext;
-      const currentUserService = requestTenantContext?.isExtranet
+      const isReqConsole = (requestTenantContext as any)?.isConsole || requestTenantContext?.isExtranet;
+      const currentUserService = isReqConsole
         ? this.userService
         : this.tenantUserService;
 
@@ -167,7 +169,7 @@ export class AuthService {
       };
 
       // Preserve tenant information in refreshed token
-      if (tenantContext && !tenantContext.isExtranet) {
+      if (tenantContext && !(tenantContext as any).isConsole && !tenantContext.isExtranet) {
         newPayload.tenantId = tenantContext.tenantId;
         newPayload.tenantSlug = tenantContext.slug;
       }
@@ -202,7 +204,7 @@ export class AuthService {
 
       // Validate tenant claim matches request domain if tenant context is provided
       // Requirements: 6.3, 6.4 - Reject cross-tenant tokens
-      if (tenantContext && !tenantContext.isExtranet) {
+      if (tenantContext && !(tenantContext as any).isConsole && !tenantContext.isExtranet) {
         if (payload.tenantId && payload.tenantId !== tenantContext.tenantId) {
           throw new UnauthorizedException('Token not valid for this tenant');
         }
@@ -213,7 +215,8 @@ export class AuthService {
 
       // Determine which user service to use
       const requestTenantContext = this.request.tenantContext;
-      const currentUserService = requestTenantContext?.isExtranet
+      const isReqConsole = (requestTenantContext as any)?.isConsole || requestTenantContext?.isExtranet;
+      const currentUserService = isReqConsole
         ? this.userService
         : this.tenantUserService;
 

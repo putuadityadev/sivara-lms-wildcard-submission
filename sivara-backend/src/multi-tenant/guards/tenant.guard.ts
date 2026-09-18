@@ -9,7 +9,7 @@ import {
 import { Request } from 'express';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Tenant, TenantStatus } from '../../extranet/entities/tenant.entity';
+import { Tenant, TenantStatus } from '../../console/entities/tenant.entity';
 import { ITenantContext } from '../interfaces/tenant-context.interface';
 import { TenantCacheService } from '../services/tenant-cache.service';
 import { TenantConnectionManagerService } from '../services/tenant-connection-manager.service';
@@ -42,9 +42,9 @@ export class TenantGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<Request>();
     const tenantContext = request.tenantContext;
 
-    // Requirement 7.3: Allow extranet requests to pass without tenant context
-    if (tenantContext?.isExtranet) {
-      this.logger.debug('[Extranet] Request allowed without tenant context');
+    // Allow console requests to pass without tenant context
+    if ((tenantContext as any)?.isConsole || (tenantContext as any)?.isExtranet) {
+      this.logger.debug('[Console] Request allowed without tenant context');
       return true;
     }
 

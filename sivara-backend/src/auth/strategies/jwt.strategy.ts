@@ -67,7 +67,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 
     this.logger.debug(
       `[validate] Tenant context: ${JSON.stringify({
-        isExtranet: tenantContext?.isExtranet,
+        isConsole: (tenantContext as any)?.isConsole,
         tenantId: tenantContext?.tenantId,
         slug: tenantContext?.slug,
       })}`,
@@ -76,30 +76,30 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       `[validate] Token claims: ${JSON.stringify({ tenantId, tenantSlug })}`,
     );
 
-    // Requirement 2.3: Skip tenant validation for extranet requests
-    if (tenantContext?.isExtranet) {
-      this.logger.debug(`[Extranet] JWT validation for user ${userId}`);
+    // Skip tenant validation for console requests
+    if ((tenantContext as any)?.isConsole || tenantContext?.isExtranet) {
+      this.logger.debug(`[Console] JWT validation for user ${userId}`);
 
-      // For extranet, validate user exists in central database
+      // For console, validate user exists in central database
       const user = await this.userService.findOne(userId);
       if (!user) {
-        this.logger.error(`[Extranet] User not found: ${userId}`);
+        this.logger.error(`[Console] User not found: ${userId}`);
         throw new UnauthorizedException('User not found!');
       }
 
       if (user.email !== email) {
-        this.logger.error(`[Extranet] Email mismatch for user ${userId}`);
+        this.logger.error(`[Console] Email mismatch for user ${userId}`);
         throw new UnauthorizedException('Your Email is not register yet!');
       }
 
       const { password, ...userWithoutPassword } = user;
-      this.logger.debug(`[Extranet] Validation successful for user ${userId}`);
+      this.logger.debug(`[Console] Validation successful for user ${userId}`);
       return userWithoutPassword;
     }
 
     // Requirement 2.1: Extract and validate tenantId from token
     // Requirement 2.2: Reject tokens when tenantId doesn't match
-    if (tenantContext && !tenantContext.isExtranet) {
+    if (tenantContext && !(tenantContext as any)?.isConsole && !tenantContext.isExtranet) {
       // Token must have tenant claims for tenant requests
       if (!tenantId) {
         this.logger.warn(

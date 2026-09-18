@@ -18,7 +18,7 @@ export default new DataSource({
   username: configService.get('CENTRAL_DB_USERNAME') || 'postgres',
   password: configService.get('CENTRAL_DB_PASSWORD') || 'password',
   database: configService.get('CENTRAL_DB_NAME') || 'sevira_central',
-  entities: ['src/extranet/entities/*{.ts,.js}'],
+  entities: ['src/console/entities/*{.ts,.js}'],
   migrations: ['src/database/central-migrations/*{.ts,.js}'],
   synchronize: false,
   logging: true,

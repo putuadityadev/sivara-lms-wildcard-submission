@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { TenantDatabaseService } from './tenant-database.service';
 import { TenantCacheService } from './tenant-cache.service';
-import { TenantStatus } from '../../extranet/entities/tenant.entity';
+import { TenantStatus } from '../../console/entities/tenant.entity';
 
 /**
  * TenantConnectionManagerService

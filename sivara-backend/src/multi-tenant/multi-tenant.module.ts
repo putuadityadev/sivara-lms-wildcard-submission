@@ -1,6 +1,6 @@
 import { Module, Global, MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Tenant } from '../extranet/entities/tenant.entity';
+import { Tenant } from '../console/entities/tenant.entity';
 import { TenantMiddleware } from './middleware/tenant.middleware';
 import { TenantCacheService } from './services/tenant-cache.service';
 import { TenantDatabaseService } from './services/tenant-database.service';

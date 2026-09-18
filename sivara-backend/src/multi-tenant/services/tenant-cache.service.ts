@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Tenant } from '../../extranet/entities/tenant.entity';
+import { Tenant } from '../../console/entities/tenant.entity';
 
 /**
  * Cache entry with expiration tracking

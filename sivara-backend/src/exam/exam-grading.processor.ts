@@ -4,7 +4,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { TenantDatabaseService } from '../multi-tenant/services/tenant-database.service';
-import { Tenant } from '../extranet/entities/tenant.entity';
+import { Tenant } from '../console/entities/tenant.entity';
 import { ExamSession, SessionStatus } from './entities/exam-session.entity';
 import { ExamResponse } from './entities/exam-response.entity';
 import { ExamQuestion, QuestionType } from './entities/exam-question.entity';
@@ -45,6 +45,7 @@ export class ExamGradingProcessor extends WorkerHost {
       databaseName: tenant.databaseName,
       databaseHost: tenant.databaseHost,
       databasePort: tenant.databasePort,
+      isConsole: false,
       isExtranet: false,
     };
 

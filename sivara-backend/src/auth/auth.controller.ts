@@ -38,6 +38,7 @@ import type {
   ITenantContext,
   RequestTenantContext,
 } from '../multi-tenant/interfaces/tenant-context.interface';
+import { isTenantContext } from '../multi-tenant/interfaces/tenant-context.interface';
 import { TenantGuard } from '../multi-tenant/guards/tenant.guard';
 import { TenantUserService } from '../user/tenant-user.service';
 
@@ -115,8 +116,7 @@ export class AuthController {
   ): Promise<AuthResponseDto> {
     // Pass tenant context to auth service for multi-tenant JWT generation
     // Requirements: 6.1, 6.2 - Authenticate against tenant's database and include tenant identifier in JWT
-    const context =
-      tenantContext && !tenantContext.isExtranet ? tenantContext : undefined;
+    const context = isTenantContext(tenantContext) ? tenantContext : undefined;
     return this.authService.login(loginDto, context);
   }
 
@@ -192,8 +192,7 @@ export class AuthController {
     }
     // Pass tenant context for cross-tenant token validation
     // Requirements: 6.3, 6.4 - Verify token's tenant claim matches request domain
-    const context =
-      tenantContext && !tenantContext.isExtranet ? tenantContext : undefined;
+    const context = isTenantContext(tenantContext) ? tenantContext : undefined;
     const result = await this.authService.refreshToken(refreshToken, context);
     return new RefreshTokenResponseDto(result.access_token);
   }
@@ -317,8 +316,7 @@ export class AuthController {
     try {
       // Pass tenant context for cross-tenant token validation
       // Requirements: 6.3, 6.4 - Verify token's tenant claim matches request domain
-      const context =
-        tenantContext && !tenantContext.isExtranet ? tenantContext : undefined;
+      const context = isTenantContext(tenantContext) ? tenantContext : undefined;
       const user = await this.authService.validateToken(token, context);
       const userResponse = plainToClass(UserResponseDto, user, {
         excludeExtraneousValues: false,
@@ -383,7 +381,7 @@ export class AuthController {
     const requestTenantContext = req.tenantContext;
     let userResponse: UserResponseDto;
 
-    if (requestTenantContext && !requestTenantContext.isExtranet) {
+    if (isTenantContext(requestTenantContext)) {
       try {
         userResponse = await this.tenantUserService.findOneWithProfile(
           req.user.id,

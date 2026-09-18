@@ -40,7 +40,7 @@ import { Subject } from '../subject/entities/subject.entity';
 import { Material } from '../material/entities/material.entity';
 import { LiveCourseAttendance } from '../attendance/entities/live-course-attendance.entity';
 import { Assignment } from '../assignment/entities/assignment.entity';
-import { Tenant } from '../extranet/entities/tenant.entity';
+import { Tenant } from '../console/entities/tenant.entity';
 
 @Module({
   imports: [
