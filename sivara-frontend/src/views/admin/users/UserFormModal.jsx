@@ -174,6 +174,8 @@ export default function UserFormModal({
       if (!formData.nis.trim()) newErrors.nis = 'NIS wajib diisi';
     } else if (userType === 'teacher') {
       if (!formData.subject.trim()) newErrors.subject = 'Mata pelajaran wajib dipilih';
+    } else if (userType === 'principal') {
+      if (!formData.nip.trim()) newErrors.nip = 'NIP Kepala Sekolah wajib diisi';
     } else if (userType === 'staff') {
       if (!formData.roleTitle.trim()) newErrors.roleTitle = 'Jabatan staf wajib diisi';
     }
@@ -209,19 +211,23 @@ export default function UserFormModal({
         avgScore: userToEdit?.avgScore ?? 85.0
       };
 
-      if (onSaveUser) {
-        await onSaveUser(payload, userToEdit?.id);
-      }
-      setIsSubmitting(false);
+      await onSaveUser(payload, userToEdit?.id);
       onClose();
     } catch (err) {
-      setIsSubmitting(false);
       setApiError(err?.response?.data?.message || err?.message || 'Gagal menyimpan data pengguna');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const roleLabel =
-    userType === 'student' ? 'Siswa' : userType === 'teacher' ? 'Guru' : 'Tenaga Kependidikan';
+    userType === 'student'
+      ? 'Siswa'
+      : userType === 'teacher'
+        ? 'Guru'
+        : userType === 'principal'
+          ? 'Kepala Sekolah'
+          : 'Tenaga Kependidikan';
 
   // Select Option Lists
   const genderOptions = [
@@ -461,6 +467,26 @@ export default function UserFormModal({
             </>
           )}
 
+          {/* ================= FIELDS: KEPALA SEKOLAH ================= */}
+          {userType === 'principal' && (
+            <FormRow spacing={2}>
+              <FormField
+                label="NIP Kepala Sekolah"
+                required
+                value={formData.nip}
+                onChange={(e) => handleChange('nip', e.target.value)}
+                error={Boolean(errors.nip)}
+                helperText={errors.nip || 'Nomor Induk Pegawai Kepala Sekolah'}
+              />
+
+              <FormField
+                label="Jabatan Struktural"
+                disabled
+                value="Kepala Satuan Pendidikan (Pimpinan Sekolah)"
+              />
+            </FormRow>
+          )}
+
           {/* Form Action Footer */}
           <FormActions
             onCancel={onClose}
@@ -480,5 +506,5 @@ UserFormModal.propTypes = {
   onClose: PropTypes.func.isRequired,
   onSaveUser: PropTypes.func.isRequired,
   userToEdit: PropTypes.object,
-  userType: PropTypes.oneOf(['student', 'teacher', 'staff'])
+  userType: PropTypes.oneOf(['student', 'teacher', 'staff', 'principal'])
 };

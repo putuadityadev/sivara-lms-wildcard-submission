@@ -30,19 +30,12 @@ import {
   IconPrinter,
   IconEdit,
   IconCheck,
-  IconClock,
-  IconCalendar,
   IconDownload,
   IconEye,
-  IconFileText,
-  IconMovie,
   IconPhoto,
   IconPlayerPlay,
   IconZoomIn,
   IconX,
-  IconFileDescription,
-  IconChartBar,
-  IconUsers,
   IconExternalLink,
   IconCircleCheck
 } from '@tabler/icons-react';
@@ -137,7 +130,7 @@ export default function SupervisionDetailModal({
                 <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
                   Nilai Akhir
                 </Typography>
-                <Typography variant="h3" sx={{ fontWeight: 800, color: 'primary.dark', fontSize: '1.5rem' }}>
+                <Typography variant="h3" sx={{ fontWeight: 700, color: 'primary.dark', fontSize: '1.5rem' }}>
                   {item.finalScore != null ? `${item.finalScore}/100` : 'Belum Dinilai'}
                 </Typography>
                 {item.predicate && (
@@ -773,7 +766,7 @@ export default function SupervisionDetailModal({
                         <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
                           Kehadiran Siswa
                         </Typography>
-                        <Typography variant="h4" sx={{ fontWeight: 800, color: 'success.dark', mt: 0.5 }}>
+                        <Typography variant="h4" sx={{ fontWeight: 700, color: 'success.dark', mt: 0.5 }}>
                           {evidence.lmsAnalytics.attendanceRate}%
                         </Typography>
                         <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
@@ -796,7 +789,7 @@ export default function SupervisionDetailModal({
                         <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
                           Pengumpulan LKPD/Tugas
                         </Typography>
-                        <Typography variant="h4" sx={{ fontWeight: 800, color: 'primary.dark', mt: 0.5 }}>
+                        <Typography variant="h4" sx={{ fontWeight: 700, color: 'primary.dark', mt: 0.5 }}>
                           {evidence.lmsAnalytics.assignmentCompletion}%
                         </Typography>
                         <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
@@ -819,7 +812,7 @@ export default function SupervisionDetailModal({
                         <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
                           Rata-rata Kuis/Asesmen
                         </Typography>
-                        <Typography variant="h4" sx={{ fontWeight: 800, color: 'secondary.dark', mt: 0.5 }}>
+                        <Typography variant="h4" sx={{ fontWeight: 700, color: 'secondary.dark', mt: 0.5 }}>
                           {evidence.lmsAnalytics.avgQuizScore}
                         </Typography>
                         <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
@@ -842,7 +835,7 @@ export default function SupervisionDetailModal({
                         <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
                           Unduh Materi LMS
                         </Typography>
-                        <Typography variant="h4" sx={{ fontWeight: 800, color: 'info.dark', mt: 0.5 }}>
+                        <Typography variant="h4" sx={{ fontWeight: 700, color: 'info.dark', mt: 0.5 }}>
                           100%
                         </Typography>
                         <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>

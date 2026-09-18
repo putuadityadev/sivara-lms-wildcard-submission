@@ -52,7 +52,13 @@ export default function UserDetailView({
   };
 
   const roleLabel =
-    userType === 'student' ? 'Siswa' : userType === 'teacher' ? 'Guru' : 'Tenaga Kependidikan';
+    userType === 'student'
+      ? 'Siswa'
+      : userType === 'teacher'
+        ? 'Guru'
+        : userType === 'principal'
+          ? 'Kepala Sekolah'
+          : 'Tenaga Kependidikan';
 
   const teacherSubjects = user.subjects || (user.subject ? [user.subject] : []);
 
@@ -137,13 +143,17 @@ export default function UserDetailView({
                       ? theme.palette.success.light
                       : userType === 'teacher'
                         ? theme.palette.primary.light
-                        : theme.palette.warning.light,
+                        : userType === 'principal'
+                          ? theme.palette.secondary.light
+                          : theme.palette.warning.light,
                   color:
                     userType === 'student'
                       ? theme.palette.success.dark
                       : userType === 'teacher'
                         ? theme.palette.primary.dark
-                        : theme.palette.warning.dark
+                        : userType === 'principal'
+                          ? theme.palette.secondary.dark
+                          : theme.palette.warning.dark
                 }}
               >
                 {getInitials(user.name)}
@@ -180,6 +190,19 @@ export default function UserDetailView({
                       }}
                     />
                   )}
+                  {userType === 'principal' && (
+                    <Chip
+                      label="Pimpinan Satuan Pendidikan"
+                      size="small"
+                      sx={{
+                        bgcolor: 'secondary.light',
+                        color: 'secondary.dark',
+                        fontWeight: 600,
+                        height: '24px',
+                        fontSize: '0.75rem'
+                      }}
+                    />
+                  )}
                   {userType === 'staff' && (
                     <Chip
                       label={user.accessLevel}
@@ -200,7 +223,9 @@ export default function UserDetailView({
                     ? `NIS: ${user.nis} • NISN: ${user.nisn} • Angkatan ${user.joinedYear || '2026'}`
                     : userType === 'teacher'
                       ? `${user.nip !== '-' ? `NIP: ${user.nip}` : `NUPTK: ${user.nuptk || '-'}`} • Guru ${user.subject}`
-                      : `${user.nip !== '-' ? `NIP: ${user.nip}` : 'Staf Operasional'} • ${user.roleTitle}`}
+                      : userType === 'principal'
+                        ? `${user.nip !== '-' ? `NIP: ${user.nip}` : 'Pimpinan Satuan Pendidikan'} • Kepala Sekolah`
+                        : `${user.nip !== '-' ? `NIP: ${user.nip}` : 'Staf Operasional'} • ${user.roleTitle}`}
                 </Typography>
 
                 <Stack direction="row" spacing={3} flexWrap="wrap" sx={{ gap: 1.5 }}>
@@ -518,6 +543,63 @@ export default function UserDetailView({
               </Paper>
             </Stack>
           )}
+
+          {/* ================= RELATIONAL DATA: KEPALA SEKOLAH ================= */}
+          {userType === 'principal' && (
+            <Stack spacing={3}>
+              <Paper
+                elevation={0}
+                sx={{
+                  p: { xs: 2.5, md: 3 },
+                  bgcolor: 'background.paper',
+                  borderRadius: `${borderRadius}px`,
+                  border: `1px solid ${theme.palette.grey[200]}`
+                }}
+              >
+                <Typography variant="h4" sx={{ fontWeight: 600, color: 'text.primary', mb: 2 }}>
+                  Informasi Jabatan & Kewenangan Supervisi
+                </Typography>
+                <Grid container spacing={2.5}>
+                  <Grid size={{ xs: 12, sm: 6 }}>
+                    <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: '8px', border: `1px solid ${theme.palette.grey[200]}` }}>
+                      <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
+                        Jabatan Struktural
+                      </Typography>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'text.primary' }}>
+                        Kepala Satuan Pendidikan
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                        Pimpinan Eksekutif Sekolah
+                      </Typography>
+                    </Box>
+                  </Grid>
+
+                  <Grid size={{ xs: 12, sm: 6 }}>
+                    <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: '8px', border: `1px solid ${theme.palette.grey[200]}` }}>
+                      <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
+                        Hak Akses & Kewenangan LMS
+                      </Typography>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'primary.dark' }}>
+                        Supervisi Akademik & Manajerial
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                        Akses pantau dan supervisi seluruh modul sekolah
+                      </Typography>
+                    </Box>
+                  </Grid>
+
+                  <Grid size={{ xs: 12 }}>
+                    <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
+                      Unit Kerja & Lembaga
+                    </Typography>
+                    <Typography variant="body2" sx={{ color: 'text.primary', mt: 0.5 }}>
+                      {user.department || 'Pimpinan & Manajemen Satuan Pendidikan'}
+                    </Typography>
+                  </Grid>
+                </Grid>
+              </Paper>
+            </Stack>
+          )}
         </Box>
 
         {/* ==================== RIGHT COLUMN: ACCOUNT SECURITY & ACTIONS ==================== */}
@@ -625,7 +707,7 @@ export default function UserDetailView({
 
 UserDetailView.propTypes = {
   user: PropTypes.object,
-  userType: PropTypes.oneOf(['student', 'teacher', 'staff']),
+  userType: PropTypes.oneOf(['student', 'teacher', 'staff', 'principal']),
   onBack: PropTypes.func,
   onEditUser: PropTypes.func,
   onResetPassword: PropTypes.func,

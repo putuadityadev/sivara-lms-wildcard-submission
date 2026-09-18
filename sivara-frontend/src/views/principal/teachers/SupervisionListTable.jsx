@@ -37,7 +37,7 @@ import {
   IconEdit
 } from '@tabler/icons-react';
 
-import { SUPERVISION_STATUS_OPTIONS } from './mockSupervisionData';
+import { SUPERVISION_STATUS_OPTIONS } from './supervisionAdapter';
 
 export default function SupervisionListTable({
   supervisions = [],

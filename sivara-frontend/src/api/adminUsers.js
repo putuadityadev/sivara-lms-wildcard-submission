@@ -183,7 +183,49 @@ export async function bulkCreateStaffApi(users) {
   return await httpClient.post('/user/bulk-create', { users });
 }
 
-// ==============================|| 4. AUTH & PASSWORD RESET APIs ||============================== //
+// ==============================|| 4. PRINCIPAL / KEPALA SEKOLAH APIs ||============================== //
+
+/**
+ * Fetch all principals (role = PRINCIPAL)
+ * @returns {Promise<Array<object>>}
+ */
+export async function getPrincipalsApi() {
+  const res = await httpClient.get('/user?role=PRINCIPAL');
+  return Array.isArray(res) ? res : res?.data || [];
+}
+
+/**
+ * Create a new principal account
+ * @param {object} data
+ * @returns {Promise<object>}
+ */
+export async function createPrincipalApi(data) {
+  return await httpClient.post('/user', {
+    ...data,
+    role: 'PRINCIPAL',
+  });
+}
+
+/**
+ * Update principal account
+ * @param {string} id
+ * @param {object} data
+ * @returns {Promise<object>}
+ */
+export async function updatePrincipalApi(id, data) {
+  return await httpClient.patch(`/user/${id}`, data);
+}
+
+/**
+ * Delete principal account
+ * @param {string} id
+ * @returns {Promise<void>}
+ */
+export async function deletePrincipalApi(id) {
+  return await httpClient.delete(`/user/${id}`);
+}
+
+// ==============================|| 5. AUTH & PASSWORD RESET APIs ||============================== //
 
 /**
  * Reset user password by admin
@@ -196,3 +238,4 @@ export async function resetUserPasswordApi(userId, newPassword) {
     password: newPassword,
   });
 }
+

@@ -32,7 +32,13 @@ export default function DeleteUserDialog({
   if (!user) return null;
 
   const roleLabel =
-    userType === 'student' ? 'Siswa' : userType === 'teacher' ? 'Guru' : 'Tenaga Kependidikan';
+    userType === 'student'
+      ? 'Siswa'
+      : userType === 'teacher'
+        ? 'Guru'
+        : userType === 'principal'
+          ? 'Kepala Sekolah'
+          : 'Tenaga Kependidikan';
 
   return (
     <Modal
@@ -130,6 +136,6 @@ DeleteUserDialog.propTypes = {
   open: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
   user: PropTypes.object,
-  userType: PropTypes.oneOf(['student', 'teacher', 'staff']),
+  userType: PropTypes.oneOf(['student', 'teacher', 'staff', 'principal']),
   onConfirmDelete: PropTypes.func.isRequired
 };

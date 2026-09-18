@@ -42,16 +42,30 @@ export default function NavItem({ item, level, isParents = false, setSelectedID 
     const isDashboard =
       item.id === 'dashboard' ||
       item.id === 'teacher-dashboard' ||
+      item.id === 'principal-dashboard' ||
+      item.id === 'admin-dashboard' ||
       targetUrl === '/' ||
       targetUrl === '/dashboard' ||
-      targetUrl === '/teacher/dashboard';
+      targetUrl === '/teacher/dashboard' ||
+      targetUrl === '/principal/dashboard' ||
+      targetUrl === '/admin/dashboard';
 
     if (matchPath({ path: targetUrl, end: isDashboard }, pathname)) {
       return true;
     }
 
     // 2. Root / Dashboard aliases match
-    if (isDashboard && (pathname === '/' || pathname === '/dashboard' || pathname === '/teacher/dashboard' || pathname === '/teacher')) {
+    if (
+      isDashboard &&
+      (pathname === '/' ||
+        pathname === '/dashboard' ||
+        pathname === '/teacher/dashboard' ||
+        pathname === '/teacher' ||
+        pathname === '/principal/dashboard' ||
+        pathname === '/principal' ||
+        pathname === '/admin/dashboard' ||
+        pathname === '/admin')
+    ) {
       return true;
     }
 
@@ -166,16 +180,21 @@ export default function NavItem({ item, level, isParents = false, setSelectedID 
           <Tooltip title={item.title} disableHoverListener={!hoverStatus}>
             <ListItemText
               sx={{ my: 0 }}
+              sx={{ my: 0.5 }}
               primary={
                 <Typography
                   ref={ref}
                   noWrap
                   variant={isSelected ? 'h5' : 'body1'}
+                  variant={isSelected ? 'subtitle1' : 'body1'}
                   sx={{
                     color: 'inherit',
                     fontSize: '0.84rem',
                     fontWeight: isSelected ? 600 : 500,
                     lineHeight: 1.3
+                    fontSize: '0.875rem',
+                    fontWeight: isSelected ? 600 : 400,
+                    lineHeight: 1.5
                   }}
                 >
                   {item.title}

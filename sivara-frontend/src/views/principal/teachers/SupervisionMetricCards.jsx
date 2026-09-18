@@ -111,9 +111,9 @@ export default function SupervisionMetricCards({ supervisions = [] }) {
                 <Typography
                   variant="h3"
                   sx={{
-                    fontWeight: 800,
+                    fontWeight: 700,
                     color: 'text.primary',
-                    fontSize: '1.45rem',
+                    fontSize: '1.3rem',
                     lineHeight: 1.2,
                     mb: 0.5
                   }}

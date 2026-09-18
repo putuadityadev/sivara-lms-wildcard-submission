@@ -20,6 +20,7 @@ import {
   IconUserPlus,
   IconSchool,
   IconBriefcase,
+  IconAward,
   IconRefresh,
   IconFileUpload
 } from '@tabler/icons-react';
@@ -50,6 +51,10 @@ import {
   createStaffApi,
   updateStaffApi,
   deleteStaffApi,
+  getPrincipalsApi,
+  createPrincipalApi,
+  updatePrincipalApi,
+  deletePrincipalApi,
   resetUserPasswordApi
 } from 'api/adminUsers';
 
@@ -61,7 +66,7 @@ export default function AdminUsers() {
     state: { borderRadius }
   } = useConfig();
 
-  // Active Tab: 0 = Siswa, 1 = Guru, 2 = Tendik
+  // Active Tab: 0 = Siswa, 1 = Guru, 2 = Tendik, 3 = Kepala Sekolah
   const [activeTab, setActiveTab] = useState(0);
 
   // Core Data States
@@ -76,6 +81,7 @@ export default function AdminUsers() {
 
   const [teachers, setTeachers] = useState([]);
   const [staff, setStaff] = useState([]);
+  const [principals, setPrincipals] = useState([]);
   const [classes, setClasses] = useState([]);
   const [subjects, setSubjects] = useState([]);
 
@@ -176,6 +182,21 @@ export default function AdminUsers() {
     accessLevel: s.role === 'ADMIN' ? 'Super Admin' : 'Staff Admin'
   });
 
+  const normalizePrincipal = (p) => ({
+    ...p,
+    id: p.id,
+    name: p.fullName || p.name || 'Kepala Sekolah',
+    fullName: p.fullName || p.name || 'Kepala Sekolah',
+    nip: p.IDNumber || p.nip || '-',
+    email: p.email || '-',
+    phone: p.phoneNumber || p.phone || '-',
+    gender: p.gender || 'L',
+    roleTitle: 'Kepala Satuan Pendidikan',
+    department: 'Pimpinan & Manajemen Satuan Pendidikan',
+    accessLevel: 'Kepala Sekolah (Eksekutif)',
+    role: 'PRINCIPAL'
+  });
+
   // Debounce Student Search
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -210,16 +231,17 @@ export default function AdminUsers() {
     fetchStudents();
   }, [fetchStudents]);
 
-  // 2. Fetch Static Data (Teachers, Staff, Classes, Subjects)
+  // 2. Fetch Static Data (Teachers, Staff, Principals, Classes, Subjects)
   const fetchStaticData = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage('');
     try {
-      const [teachersRes, staffRes, classesRes, subjectsRes] = await Promise.allSettled([
+      const [teachersRes, staffRes, classesRes, subjectsRes, principalsRes] = await Promise.allSettled([
         getTeachersApi(),
         getStaffApi(),
         getClassesApi(),
-        getSubjectsApi()
+        getSubjectsApi(),
+        getPrincipalsApi()
       ]);
 
       if (teachersRes.status === 'fulfilled') {
@@ -234,6 +256,13 @@ export default function AdminUsers() {
           ? staffRes.value
           : staffRes.value?.data || [];
         setStaff(raw.map(normalizeStaff));
+      }
+
+      if (principalsRes.status === 'fulfilled') {
+        const raw = Array.isArray(principalsRes.value)
+          ? principalsRes.value
+          : principalsRes.value?.data || [];
+        setPrincipals(raw.map(normalizePrincipal));
       }
 
       if (classesRes.status === 'fulfilled') {
@@ -272,7 +301,14 @@ export default function AdminUsers() {
     setSelectedUser(null);
   };
 
-  const currentUserType = activeTab === 0 ? 'student' : activeTab === 1 ? 'teacher' : 'staff';
+  const currentUserType =
+    activeTab === 0
+      ? 'student'
+      : activeTab === 1
+        ? 'teacher'
+        : activeTab === 2
+          ? 'staff'
+          : 'principal';
 
   // Action Handlers
   const handleOpenCreateModal = () => {
@@ -348,6 +384,25 @@ export default function AdminUsers() {
         showToast(`Guru baru ${payload.fullName} berhasil ditambahkan.`);
       }
       await fetchStaticData();
+    } else if (formUserType === 'principal') {
+      const payload = {
+        fullName: formData.fullName || formData.name,
+        email: formData.email,
+        IDNumber: formData.nip || undefined,
+        gender: formData.gender || undefined,
+        phoneNumber: formData.phone || undefined,
+        role: 'PRINCIPAL'
+      };
+
+      if (editId) {
+        await updatePrincipalApi(editId, payload);
+        showToast(`Data kepala sekolah ${payload.fullName} berhasil diperbarui.`);
+      } else {
+        payload.password = formData.password || 'Sivara2026!';
+        await createPrincipalApi(payload);
+        showToast(`Kepala sekolah baru ${payload.fullName} berhasil ditambahkan.`);
+      }
+      await fetchStaticData();
     } else if (formUserType === 'staff') {
       const payload = {
         fullName: formData.fullName || formData.name,
@@ -375,6 +430,9 @@ export default function AdminUsers() {
         await fetchStudents();
       } else if (deleteUserType === 'teacher') {
         await deleteTeacherApi(user.id);
+        await fetchStaticData();
+      } else if (deleteUserType === 'principal') {
+        await deletePrincipalApi(user.id);
         await fetchStaticData();
       } else if (deleteUserType === 'staff') {
         await deleteStaffApi(user.id);
@@ -495,13 +553,15 @@ export default function AdminUsers() {
                     ? '+ Tambah Siswa'
                     : activeTab === 1
                       ? '+ Tambah Guru'
-                      : '+ Tambah Tendik'}
+                      : activeTab === 2
+                        ? '+ Tambah Tendik'
+                        : '+ Tambah Kepala Sekolah'}
                 </Button>
               </AnimateButton>
             </Stack>
           </Stack>
 
-          {/* 3 Main Tabs: Siswa, Guru, Tenaga Kependidikan */}
+          {/* 4 Main Tabs: Siswa, Guru, Tenaga Kependidikan, Kepala Sekolah */}
           <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
             <Tabs
               value={activeTab}
@@ -583,6 +643,28 @@ export default function AdminUsers() {
                   </Stack>
                 }
               />
+
+              {/* Tab 4: Kepala Sekolah */}
+              <Tab
+                icon={<IconAward size="18px" />}
+                iconPosition="start"
+                label={
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <span>Kepala Sekolah</span>
+                    <Chip
+                      label={principals.length}
+                      size="small"
+                      sx={{
+                        height: '20px',
+                        fontSize: '0.72rem',
+                        fontWeight: 500,
+                        bgcolor: activeTab === 3 ? 'primary.light' : 'grey.100',
+                        color: activeTab === 3 ? 'primary.dark' : 'text.secondary'
+                      }}
+                    />
+                  </Stack>
+                }
+              />
             </Tabs>
           </Box>
 
@@ -653,6 +735,20 @@ export default function AdminUsers() {
               onDeleteUser={(u) => handleOpenDeleteDialog(u, 'staff')}
             />
           )}
+
+          {activeTab === 3 && (
+            <UserListTable
+              userType="principal"
+              data={principals}
+              classes={classes}
+              subjects={subjects}
+              isLoading={isLoading}
+              onViewDetail={(u) => handleViewDetail(u, 'principal')}
+              onEditUser={(u) => handleOpenEditModal(u, 'principal')}
+              onResetPassword={(u) => handleOpenResetPassword(u)}
+              onDeleteUser={(u) => handleOpenDeleteDialog(u, 'principal')}
+            />
+          )}
         </>
       )}
 
@@ -695,7 +791,9 @@ export default function AdminUsers() {
                     ? 'siswa'
                     : importUserType === 'teacher'
                       ? 'guru'
-                      : 'staf'
+                      : importUserType === 'principal'
+                        ? 'kepala sekolah'
+                        : 'staf'
                 }!`
               : `Impor selesai: ${summary.success} berhasil, ${summary.failed} gagal.`,
             summary.failed === 0 ? 'success' : 'warning'

@@ -11,12 +11,14 @@ import CircularProgress from '@mui/material/CircularProgress';
 // project imports
 import useAuth from 'hooks/useAuth';
 import { getPrincipalDashboardApi } from 'api/dashboard';
+import { getSupervisionsApi } from 'api/supervision';
 
 // sub-components
 import PrincipalDashboardHeader from './PrincipalDashboardHeader';
 import PrincipalStatCards from './PrincipalStatCards';
 import TeacherMonitoringTable from './TeacherMonitoringTable';
 import PrincipalQuickActions from './PrincipalQuickActions';
+import { defaultPrincipalStats, normalizePrincipalStats } from './principalDashboardStats';
 
 // modal imports from teacher supervision
 import ScheduleSupervisionModal from '../teachers/ScheduleSupervisionModal';
@@ -28,7 +30,7 @@ export default function PrincipalDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const [stats, setStats] = useState(null);
+  const [stats, setStats] = useState(defaultPrincipalStats);
   const [monitoringList, setMonitoringList] = useState([]);
   const [agendas, setAgendas] = useState([]);
   const [supervisions, setSupervisions] = useState([]);
@@ -49,45 +51,76 @@ export default function PrincipalDashboard() {
       try {
         setLoading(true);
         setError(null);
-        const res = await getPrincipalDashboardApi();
+        const [dashRes, supRes] = await Promise.allSettled([
+          getPrincipalDashboardApi(),
+          getSupervisionsApi({ limit: 15 })
+        ]);
 
         if (!isMounted) return;
 
-        // Transform backend metrics into frontend stat cards format
-        if (res.overview && res.kbmProgress && res.supervision) {
-          const transformedStats = {
-            presentTeachers: res.overview.totalTeachers,
-            totalTeachers: res.overview.totalTeachers,
-            permitTeachers: 0,
-            todaySessions: res.kbmProgress.totalPlannedSessions || 14,
-            activeSessions: res.kbmProgress.completedSessions || 5,
-            completedSupervision: res.supervision.completedThisWeek || 1,
-            supervisionTarget: res.overview.totalTeachers || 5,
-            inProgressSupervision: res.supervision.pendingReview || 0,
-            rppComplianceRate: 100
-          };
+        if (dashRes.status === 'fulfilled' && dashRes.value) {
+          const res = dashRes.value;
+
+          // Transform backend metrics into frontend stat cards format
+          const transformedStats = normalizePrincipalStats({
+            presentTeachers: res?.overview?.presentTeachers ?? res?.overview?.totalTeachers,
+            totalTeachers: res?.overview?.totalTeachers,
+            permitTeachers: res?.overview?.permitTeachers,
+            todaySessions: res?.kbmProgress?.totalPlannedSessions,
+            activeSessions: res?.kbmProgress?.activeSessions ?? res?.kbmProgress?.completedSessions,
+            completedSupervision: res?.supervision?.completedThisWeek,
+            supervisionTarget: res?.supervision?.target ?? res?.overview?.totalTeachers,
+            inProgressSupervision: res?.supervision?.pendingReview,
+            rppComplianceRate: res?.rpp?.complianceRate ?? res?.overview?.rppComplianceRate,
+            rppVerifiedCount: res?.rpp?.verifiedCount ?? res?.overview?.rppVerifiedCount,
+            activeAcademicYear: res?.overview?.activeAcademicYear
+          });
           setStats(transformedStats);
+
+          // Transform teacher performance into monitoring table
+          if (Array.isArray(res.teacherPerformance) && res.teacherPerformance.length > 0) {
+            const transformedTeachers = res.teacherPerformance.map((t) => ({
+              id: t.teacherId,
+              teacherId: t.teacherId,
+              teacherName: t.teacherName,
+              nip: t.nip || t.IDNumber || t.employeeNumber || '-',
+              coursesCount: t.coursesCount || 0,
+              sessionsCompleted: t.sessionsCompleted || 0,
+              rppStatus: t.rppStatus === 'VERIFIED' ? 'verified' : 'pending',
+              rppLabel: t.rppStatus === 'VERIFIED' ? 'Modul Terverifikasi' : 'Menunggu Modul',
+              supervisionScore: t.supervisionScore,
+              supervisionStatus:
+                t.supervisionScore != null
+                  ? t.supervisionScore >= 85
+                    ? 'good'
+                    : 'warning'
+                  : 'none',
+              supervisionLabel:
+                t.supervisionScore != null
+                  ? `${t.supervisionScore >= 85 ? 'Amat Baik' : 'Cukup'} (${t.supervisionScore})`
+                  : 'Belum Disupervisi'
+            }));
+            setMonitoringList(transformedTeachers);
+          } else {
+            setMonitoringList([]);
+          }
         }
 
-        // Transform teacher performance into monitoring table
-        if (Array.isArray(res.teacherPerformance) && res.teacherPerformance.length > 0) {
-          const transformedTeachers = res.teacherPerformance.map((t) => ({
-            id: t.teacherId,
-            teacherId: t.teacherId,
-            teacherName: t.teacherName,
-            nip: '19850715 201001 1 005',
-            subject: `${t.coursesCount} Rombel KBM Diampu`,
-            classRoom: `${t.sessionsCompleted} Sesi Selesai`,
-            scheduleTime: '07:30 - 12:30 WITA',
-            status: t.sessionsCompleted > 0 ? 'teaching' : 'completed',
-            statusLabel: t.sessionsCompleted > 0 ? 'KBM Aktif' : 'Terjadwal',
-            rppStatus: t.rppStatus === 'VERIFIED' ? 'approved' : 'pending',
-            rppLabel: t.rppStatus === 'VERIFIED' ? 'Modul Ajar Sesuai' : 'Belum Diverifikasi',
-            attendanceRate: t.attendanceRate || 95,
-            supervisionStatus: t.supervisionScore >= 85 ? 'good' : 'warning',
-            supervisionLabel: t.supervisionScore >= 85 ? `Amat Baik (${t.supervisionScore})` : 'Perlu Evaluasi'
-          }));
-          setMonitoringList(transformedTeachers);
+        // Real agendas derived from backend supervisions
+        if (supRes.status === 'fulfilled' && supRes.value) {
+          const rawList = Array.isArray(supRes.value) ? supRes.value : (supRes.value?.data || supRes.value?.items || []);
+          setSupervisions(rawList);
+          const pendingAgendas = rawList
+            .filter((s) => s.status !== 'COMPLETED' && s.status !== 'completed')
+            .slice(0, 5)
+            .map((s, idx) => ({
+              id: s.id || `agenda-${idx}`,
+              title: `Supervisi KBM: ${s.teacher?.fullName || s.teacher?.name || 'Guru'}`,
+              detail: `${s.course?.subjectName || s.course?.name || s.title || 'Mata Pelajaran'} • ${s.course?.className || 'Rombel'}`,
+              time: s.scheduledDate ? new Date(s.scheduledDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) : 'Terjadwal',
+              status: s.status === 'IN_PROGRESS' ? 'today' : 'upcoming'
+            }));
+          setAgendas(pendingAgendas);
         }
       } catch (err) {
         console.error('Error fetching principal dashboard:', err);
@@ -108,12 +141,14 @@ export default function PrincipalDashboard() {
 
   const handleSaveSchedule = (newSchedule) => {
     setSupervisions((prev) => [newSchedule, ...prev]);
-    setStats((prev) => ({
-      ...prev,
-      supervisionTarget: prev.supervisionTarget + 1,
-      inProgressSupervision: prev.inProgressSupervision + 1
-    }));
-    showToast(`Jadwal supervisi untuk ${newSchedule.teacherName} berhasil disimpan!`);
+    setStats((prev) =>
+      normalizePrincipalStats({
+        ...prev,
+        supervisionTarget: (prev?.supervisionTarget || 0) + 1,
+        inProgressSupervision: (prev?.inProgressSupervision || 0) + 1
+      })
+    );
+    showToast(`Jadwal supervisi untuk ${newSchedule.teacherName || 'Guru'} berhasil disimpan!`);
   };
 
   return (
@@ -126,7 +161,11 @@ export default function PrincipalDashboard() {
 
       {/* 1. Header Greeting & Status Chips */}
       <PrincipalDashboardHeader
-        principal={user || { name: 'I Made Suartana, S.Pd., M.Pd.', schoolName: 'SMP Negeri 6 Denpasar' }}
+        principal={{
+          name: user?.name || user?.fullName || 'Kepala Sekolah',
+          schoolName: user?.schoolName || 'SMP Negeri 6 Denpasar',
+          academicPeriod: stats?.activeAcademicYear || 'Tahun Ajaran 2026/2027 • Semester Ganjil'
+        }}
         stats={stats}
       />
 
@@ -166,17 +205,9 @@ export default function PrincipalDashboard() {
       )}
 
       {/* 4. Interactive Quick Action Modals */}
-      <ScheduleSupervisionModal
-        open={isScheduleOpen}
-        onClose={() => setIsScheduleOpen(false)}
-        onSaveSchedule={handleSaveSchedule}
-      />
+      <ScheduleSupervisionModal open={isScheduleOpen} onClose={() => setIsScheduleOpen(false)} onSaveSchedule={handleSaveSchedule} />
 
-      <SupervisionPrintDocumentModal
-        open={isPrintOpen}
-        onClose={() => setIsPrintOpen(false)}
-        supervisions={supervisions}
-      />
+      <SupervisionPrintDocumentModal open={isPrintOpen} onClose={() => setIsPrintOpen(false)} supervisions={supervisions} />
 
       {/* Global Toast Notification */}
       <Snackbar

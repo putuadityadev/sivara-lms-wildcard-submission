@@ -269,7 +269,9 @@ export default function UserListTable({
                 ? 'Cari nama atau NIS siswa...'
                 : userType === 'teacher'
                   ? 'Cari nama atau NIP guru...'
-                  : 'Cari nama staf atau NIP...'
+                  : userType === 'principal'
+                    ? 'Cari nama atau NIP kepala sekolah...'
+                    : 'Cari nama staf atau NIP...'
             }
             value={activeSearch}
             onChange={handleSearchInputChange}
@@ -391,7 +393,13 @@ export default function UserListTable({
                 }}
               >
                 <TableCell sx={{ fontWeight: 500, color: 'grey.700', py: 1.5, fontSize: '0.8125rem' }}>
-                  {userType === 'student' ? 'Nama Siswa' : userType === 'teacher' ? 'Nama Guru' : 'Nama Staf'}
+                  {userType === 'student'
+                    ? 'Nama Siswa'
+                    : userType === 'teacher'
+                      ? 'Nama Guru'
+                      : userType === 'principal'
+                        ? 'Nama Kepala Sekolah'
+                        : 'Nama Staf'}
                 </TableCell>
 
                 <TableCell sx={{ fontWeight: 500, color: 'grey.700', py: 1.5, fontSize: '0.8125rem' }}>
@@ -411,6 +419,17 @@ export default function UserListTable({
                     </TableCell>
                     <TableCell sx={{ fontWeight: 500, color: 'grey.700', py: 1.5, fontSize: '0.8125rem' }}>
                       Status
+                    </TableCell>
+                  </>
+                )}
+
+                {userType === 'principal' && (
+                  <>
+                    <TableCell sx={{ fontWeight: 500, color: 'grey.700', py: 1.5, fontSize: '0.8125rem' }}>
+                      Jabatan & Penugasan
+                    </TableCell>
+                    <TableCell sx={{ fontWeight: 500, color: 'grey.700', py: 1.5, fontSize: '0.8125rem' }}>
+                      Hak Akses & Supervisi
                     </TableCell>
                   </>
                 )}
@@ -442,7 +461,7 @@ export default function UserListTable({
                   <TableCell colSpan={6} sx={{ py: 6, textAlign: 'center' }}>
                     <CircularProgress size={32} color="secondary" />
                     <Typography variant="body2" sx={{ mt: 1.5, color: 'text.secondary' }}>
-                      Memuat data {userType === 'student' ? 'siswa' : userType === 'teacher' ? 'guru' : 'staf'}...
+                      Memuat data {userType === 'student' ? 'siswa' : userType === 'teacher' ? 'guru' : userType === 'principal' ? 'kepala sekolah' : 'staf'}...
                     </Typography>
                   </TableCell>
                 </TableRow>
@@ -468,7 +487,7 @@ export default function UserListTable({
                       <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2, fontSize: '0.8125rem' }}>
                         {isFilteringActive
                           ? 'Tidak ada data yang cocok dengan kriteria pencarian atau filter Anda.'
-                          : `Belum ada data ${userType === 'student' ? 'siswa' : userType === 'teacher' ? 'guru' : 'staf'} yang terdaftar.`}
+                          : `Belum ada data ${userType === 'student' ? 'siswa' : userType === 'teacher' ? 'guru' : userType === 'principal' ? 'kepala sekolah' : 'staf'} yang terdaftar.`}
                       </Typography>
                       {isFilteringActive && (
                         <Button
@@ -658,6 +677,34 @@ export default function UserListTable({
                         </>
                       )}
 
+                      {/* ================= COLUMNS: KEPALA SEKOLAH (JABATAN & HAK AKSES) ================= */}
+                      {userType === 'principal' && (
+                        <>
+                          <TableCell sx={{ py: 1.5 }}>
+                            <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary' }}>
+                              Kepala Sekolah
+                            </Typography>
+                            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                              {user.department || 'Pimpinan Satuan Pendidikan'}
+                            </Typography>
+                          </TableCell>
+
+                          <TableCell sx={{ py: 1.5 }}>
+                            <Chip
+                              label="Supervisi & Eksekutif"
+                              size="small"
+                              sx={{
+                                fontWeight: 600,
+                                fontSize: '0.75rem',
+                                height: '24px',
+                                bgcolor: 'secondary.light',
+                                color: 'secondary.dark'
+                              }}
+                            />
+                          </TableCell>
+                        </>
+                      )}
+
                       {/* ================= COLUMN: EMAIL ================= */}
                       <TableCell sx={{ py: 1.5 }}>
                         <Typography variant="body2" sx={{ color: 'text.primary', fontSize: '0.8125rem' }}>
@@ -805,7 +852,7 @@ export default function UserListTable({
 }
 
 UserListTable.propTypes = {
-  userType: PropTypes.oneOf(['student', 'teacher', 'staff']),
+  userType: PropTypes.oneOf(['student', 'teacher', 'staff', 'principal']),
   data: PropTypes.array,
   totalCount: PropTypes.number,
   page: PropTypes.number,

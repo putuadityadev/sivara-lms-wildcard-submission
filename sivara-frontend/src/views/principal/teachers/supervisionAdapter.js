@@ -1,8 +1,12 @@
 // ==============================|| SIVARA LMS — SUPERVISION ADAPTER ||============================== //
 
-import discussionImg from 'assets/images/supervision/kbm_discussion.jpg';
-import experimentImg from 'assets/images/supervision/kbm_experiment.jpg';
-import presentationImg from 'assets/images/supervision/kbm_presentation.jpg';
+export const SUPERVISION_STATUS_OPTIONS = [
+  { value: 'all', label: 'Semua Status' },
+  { value: 'completed', label: 'Selesai Supervisi' },
+  { value: 'waiting_feedback', label: 'Menunggu Tindak Lanjut' },
+  { value: 'scheduled', label: 'Terjadwal' },
+  { value: 'draft', label: 'Belum Terjadwal' }
+];
 
 /**
  * Maps backend Supervision entity to UI view model
@@ -12,7 +16,7 @@ import presentationImg from 'assets/images/supervision/kbm_presentation.jpg';
 export function adaptSupervision(s) {
   if (!s) return null;
 
-  const auto = s.autoCheckData || {};
+  const auto = s.autoCheckData || s.auto_check_data || {};
   const rawStatus = (s.status || 'SCHEDULED').toUpperCase();
 
   let uiStatus = 'draft';
@@ -20,46 +24,91 @@ export function adaptSupervision(s) {
   else if (rawStatus === 'IN_PROGRESS') uiStatus = 'waiting_feedback';
   else if (rawStatus === 'SCHEDULED') uiStatus = 'scheduled';
 
-  const teacherName = s.teacher?.name || s.teacher?.fullName || 'Guru SIVARA';
+  const teacherName = s.teacher?.fullName || s.teacher?.name || 'Guru SIVARA';
   const nameParts = teacherName.split(' ').filter(Boolean);
-  const initials = nameParts.length >= 2 
+  const initials = nameParts.length >= 2
     ? (nameParts[0][0] + nameParts[1][0]).toUpperCase()
     : (nameParts[0]?.slice(0, 2) || 'GR').toUpperCase();
 
-  const subjectName = s.course?.subjectName || s.course?.name || s.title?.split('(')[1]?.split(')')[0] || 'Mata Pelajaran';
-  const className = s.course?.className || 'Kelas 7-A';
+  const subjectName = s.course?.subjectName || s.course?.name || s.title?.split('(')[1]?.split(')')[0] || s.subject || 'Mata Pelajaran';
+  const className = s.course?.className || s.course?.name || s.className || 'Kelas';
 
-  const planningScore = auto.has_rpp ? 92 : 80;
-  const observationScore = uiStatus === 'completed'
-    ? Math.round(auto.attendance_percentage ? (auto.attendance_percentage * 0.92) : 88)
-    : null;
-  const finalScore = uiStatus === 'completed' && observationScore != null
+  let parsedNotes = null;
+  if (s.notes) {
+    try {
+      if (typeof s.notes === 'string' && s.notes.trim().startsWith('{')) {
+        parsedNotes = JSON.parse(s.notes);
+      } else if (typeof s.notes === 'object') {
+        parsedNotes = s.notes;
+      }
+    } catch {
+      // not JSON, keep as raw text
+    }
+  }
+
+  const planningScore = parsedNotes?.planningScore ?? (auto.has_rpp ? 90 : (s.planningScore || null));
+  const observationScore = parsedNotes?.observationScore ?? (uiStatus === 'completed'
+    ? (s.observationScore ?? (auto.attendance_percentage ? Math.round(auto.attendance_percentage * 0.9) : 85))
+    : null);
+  const finalScore = parsedNotes?.finalScore ?? s.finalScore ?? (uiStatus === 'completed' && observationScore != null && planningScore != null
     ? Math.round((planningScore + observationScore) / 2)
-    : null;
+    : null);
 
-  let predicate = 'Menunggu Observasi';
-  if (finalScore != null) {
+  let predicate = parsedNotes?.predicate || s.predicate || (uiStatus === 'completed' ? 'Baik' : 'Menunggu Observasi');
+  if (!parsedNotes?.predicate && !s.predicate && finalScore != null) {
     if (finalScore >= 90) predicate = 'Sangat Baik';
     else if (finalScore >= 80) predicate = 'Baik';
     else if (finalScore >= 70) predicate = 'Cukup';
     else predicate = 'Perlu Bimbingan';
   }
 
-  const dateStr = s.scheduledDate || s.scheduled_date || '2026-09-08';
-  const formattedDate = typeof dateStr === 'string' ? dateStr.slice(0, 10) : new Date(dateStr).toISOString().slice(0, 10);
+  const dateStr = s.scheduledDate || s.scheduled_date || s.createdAt;
+  const formattedDate = dateStr
+    ? (typeof dateStr === 'string' ? dateStr.slice(0, 10) : new Date(dateStr).toISOString().slice(0, 10))
+    : '-';
+
+  const scheduleTime = s.scheduledTime || s.scheduled_time || (s.course?.schedule ? `${s.course.schedule.startTime || '07:30'} - ${s.course.schedule.endTime || '09:00'} WITA` : 'Waktu Terjadwal');
+
+  // Real evidence documents (lesson plans / attachments)
+  const realDocuments = [];
+  if (s.lessonPlan) {
+    realDocuments.push({
+      id: s.lessonPlan.id || 'doc-lp',
+      title: s.lessonPlan.fileName || s.lessonPlan.title || 'Modul_Ajar.pdf',
+      type: s.lessonPlan.fileType || 'PDF',
+      size: s.lessonPlan.fileSize ? `${(s.lessonPlan.fileSize / (1024 * 1024)).toFixed(1)} MB` : '-',
+      uploadDate: s.lessonPlan.createdAt ? new Date(s.lessonPlan.createdAt).toLocaleDateString('id-ID') : formattedDate,
+      description: s.lessonPlan.title || 'Modul Ajar Pembelajaran Kurikulum Merdeka',
+      downloadUrl: s.lessonPlan.filePath || '#'
+    });
+  }
+
+  // Real evidence photos from storage bucket (R2/R3)
+  const realPhotos = Array.isArray(s.evidence)
+    ? s.evidence
+        .filter((ev) => ev.evidenceType === 'PHOTO' || ev.evidence_type === 'PHOTO' || ev.type === 'PHOTO' || ev.url?.match(/\.(jpg|jpeg|png|webp|gif)$/i))
+        .map((ev, idx) => ({
+          id: ev.id || `ev-photo-${idx}`,
+          title: ev.description || `Dokumentasi KBM ${idx + 1}`,
+          caption: ev.description || 'Dokumentasi pelaksanaan pembelajaran di kelas.',
+          src: ev.url,
+          phase: ev.phase || 'Observasi Kelas',
+          time: ev.createdAt ? new Date(ev.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : ''
+        }))
+    : [];
 
   return {
     id: s.id,
-    teacherId: s.teacher?.id || s.teacher_id || 'tch-01',
+    teacherId: s.teacher?.id || s.teacher_id || '-',
     teacherName,
-    nip: s.teacher?.employee_number || s.teacher?.nip || '19880415 201201 1 004',
+    nip: s.teacher?.employee_number || s.teacher?.IDNumber || s.teacher?.nip || '-',
     avatar: initials,
     subject: subjectName,
-    classId: className.replace('Kelas ', ''),
+    classId: s.courseId || s.course_id || className.replace('Kelas ', ''),
     className,
-    topic: s.title || s.description || 'Klasifikasi Makhluk Hidup & Interaksi Ekosistem',
+    topic: s.title || s.description || s.topic || 'Supervisi Pembelajaran',
     scheduledDate: formattedDate,
-    scheduledTime: '08:00 - 09:20 WITA (2 JP)',
+    scheduledTime: scheduleTime,
     status: uiStatus,
     planningScore,
     observationScore,
@@ -68,83 +117,33 @@ export function adaptSupervision(s) {
     aspects: {
       planning: {
         modulAjar: auto.has_rpp ? 'Lengkap & Sesuai CP' : 'Dalam Proses Penyusunan',
-        atp: 'Sesuai Fase D Kurikulum Merdeka',
-        kktp: 'Tersedia dengan Rubrik Asesmen',
-        asesmenDiagnostik: auto.has_assignment ? 'Dilakukan di awal materi' : 'Belum terjadwal'
+        atp: auto.has_rpp ? 'Sesuai Fase Pembelajaran' : 'Belum Terverifikasi',
+        kktp: auto.has_rpp ? 'Tersedia dengan Rubrik Asesmen' : 'Belum Ditentukan',
+        asesmenDiagnostik: auto.has_assignment ? 'Dilakukan di awal materi' : 'Belum terjadwal',
+        ...(parsedNotes?.aspects?.planning || {})
       },
       observation: {
-        fokusPerilaku: 'Penerapan Pembelajaran Berdiferensiasi & Integrasi LMS SIVARA',
+        fokusPerilaku: parsedNotes?.aspects?.observation?.fokusPerilaku || 'Penerapan Pembelajaran Aktif & Pemanfaatan LMS SIVARA',
         apersepsiScore: auto.has_material ? 4 : 3,
         diferensiasiScore: 4,
         interaksiScore: 4,
         refleksiScore: 3,
-        catatanFaktual: s.description || 'Guru memanfaatkan fasilitas LMS dan laboratorium secara optimal. Siswa sangat antusias dan interaktif.'
+        catatanFaktual: s.description || (typeof s.notes === 'string' && !parsedNotes ? s.notes : (uiStatus === 'completed' ? 'Pelaksanaan pembelajaran berjalan tertib sesuai rencana pembelajaran.' : 'Observasi belum dilaksanakan.')),
+        ...(parsedNotes?.aspects?.observation || {})
       },
       feedback: {
-        kekuatan: `Ketersediaan materi digital terstruktur (${auto.material_count || 3} modul/video) serta presensi kelas tertib (${auto.attendance_percentage || 95}%).`,
-        areaPengembangan: 'Alokasi waktu refleksi akhir pembelajaran perlu dimaksimalkan agar siswa dapat menyimpulkan capaian mandiri.',
-        rencanaTindakLanjut: 'Berbagi praktik baik inovasi media ajar dalam Komunitas Belajar (Kombel) Guru tingkat sekolah.',
-        targetPenyelesaian: '25 September 2026'
+        kekuatan: parsedNotes?.aspects?.feedback?.kekuatan || (uiStatus === 'completed' ? 'Penguasaan materi ajar dan ketertiban administrasi kelas sangat baik.' : '-'),
+        areaPengembangan: parsedNotes?.aspects?.feedback?.areaPengembangan || (uiStatus === 'completed' ? 'Optimalisasi waktu refleksi mandiri bagi peserta didik.' : '-'),
+        rencanaTindakLanjut: parsedNotes?.aspects?.feedback?.rencanaTindakLanjut || s.followUp || (uiStatus === 'completed' ? 'Pembahasan praktik baik dalam Komunitas Belajar (Kombel) Guru.' : '-'),
+        targetPenyelesaian: parsedNotes?.aspects?.feedback?.targetPenyelesaian || formattedDate,
+        ...(parsedNotes?.aspects?.feedback || {})
       }
     },
     evidence: {
-      documents: s.lessonPlan ? [
-        {
-          id: s.lessonPlan.id || 'doc-lp',
-          title: s.lessonPlan.fileName || s.lessonPlan.title || 'Modul_Ajar_KBM.pdf',
-          type: 'PDF',
-          size: s.lessonPlan.fileSize ? `${(s.lessonPlan.fileSize / (1024 * 1024)).toFixed(1)} MB` : '2.1 MB',
-          uploadDate: formattedDate,
-          description: s.lessonPlan.title || 'Modul Ajar Pembelajaran Berdiferensiasi Fase D',
-          downloadUrl: s.lessonPlan.filePath || '#'
-        },
-        {
-          id: 'doc-auto-02',
-          title: 'Alur_Tujuan_Pembelajaran_FaseD.docx',
-          type: 'DOCX',
-          size: '1.1 MB',
-          uploadDate: formattedDate,
-          description: 'Pemetaan Capaian Pembelajaran (CP) & Alur Tujuan Pembelajaran',
-          downloadUrl: '#'
-        }
-      ] : [
-        {
-          id: 'doc-default-01',
-          title: 'Modul_Ajar_Digital_Sivara.pdf',
-          type: 'PDF',
-          size: '2.4 MB',
-          uploadDate: formattedDate,
-          description: 'Modul Ajar Pembelajaran Kurikulum Merdeka',
-          downloadUrl: '#'
-        }
-      ],
-      photos: [
-        {
-          id: 'photo-01',
-          title: 'Apersepsi & Diskusi Kelompok',
-          caption: 'Guru mendampingi siswa berdiskusi aktif menggunakan materi LMS.',
-          src: discussionImg,
-          phase: 'Kegiatan Inti',
-          time: '08:15 WITA'
-        },
-        {
-          id: 'photo-02',
-          title: 'Eksperimen & Praktik Mandiri',
-          caption: 'Siswa mempraktikkan materi ajar secara kolaboratif.',
-          src: experimentImg,
-          phase: 'Eksplorasi',
-          time: '08:45 WITA'
-        },
-        {
-          id: 'photo-03',
-          title: 'Presentasi & Refleksi Kelas',
-          caption: 'Perwakilan kelompok mempresentasikan hasil belajar.',
-          src: presentationImg,
-          phase: 'Penutup & Refleksi',
-          time: '09:10 WITA'
-        }
-      ]
+      documents: realDocuments,
+      photos: realPhotos
     },
     raw: s
   };
 }
+

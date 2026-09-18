@@ -1,9 +1,7 @@
 // assets
 import {
-  IconDashboard,
-  IconUsers,
+  IconHome,
   IconSchool,
-  IconChartBar,
   IconFileAnalytics
 } from '@tabler/icons-react';
 
@@ -11,15 +9,15 @@ import {
 
 const principalMenu = {
   id: 'principal-menu',
-  title: 'Menu Kepala Sekolah',
+  title: 'Menu Utama',
   type: 'group',
   children: [
     {
       id: 'principal-dashboard',
-      title: 'Dashboard Eksekutif',
+      title: 'Beranda',
       type: 'item',
       url: '/principal/dashboard',
-      icon: IconDashboard,
+      icon: IconHome,
       breadcrumbs: false
     },
     {
@@ -27,7 +25,15 @@ const principalMenu = {
       title: 'Supervisi Guru',
       type: 'item',
       url: '/principal/teachers',
-      icon: IconUsers,
+      icon: IconSchool,
+      breadcrumbs: false
+    },
+    {
+      id: 'principal-reports',
+      title: 'Laporan & Rekapitulasi',
+      type: 'item',
+      url: '/principal/reports',
+      icon: IconFileAnalytics,
       breadcrumbs: false
     }
   ]

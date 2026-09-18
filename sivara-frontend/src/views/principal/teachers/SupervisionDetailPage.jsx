@@ -1,6 +1,6 @@
 // ==============================|| SIVARA LMS — SUPERVISION DETAIL PAGE (CLEAN, CREATIVE & STRUCTURED) ||============================== //
 
-import { useState, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 
 // material-ui
@@ -26,31 +26,33 @@ import DialogActions from '@mui/material/DialogActions';
 import IconButton from '@mui/material/IconButton';
 import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
+import CircularProgress from '@mui/material/CircularProgress';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
 
 // assets & icons
 import {
   IconPrinter,
   IconEdit,
   IconDownload,
-  IconEye,
   IconPhoto,
   IconPlayerPlay,
   IconZoomIn,
   IconX,
   IconCircleCheck,
-  IconExternalLink,
   IconChecklist,
   IconCalendar,
   IconTarget,
-  IconQuote,
-  IconSparkles,
-  IconFileText
+  IconQuote
 } from '@tabler/icons-react';
 
 // project imports
 import DetailBreadcrumb from 'ui-component/extended/DetailBreadcrumb';
 import useConfig from 'hooks/useConfig';
-import Skeleton from '@mui/material/Skeleton';
 import { getSupervisionByIdApi } from 'api/supervision';
 import { adaptSupervision } from './supervisionAdapter';
 import SupervisionAssessmentModal from './SupervisionAssessmentModal';
@@ -103,13 +105,11 @@ export default function SupervisionDetailPage() {
   const showToast = (message, severity = 'success') => setToast({ open: true, message, severity });
   const handleCloseToast = () => setToast((prev) => ({ ...prev, open: false }));
 
-  const isCompleted = item.status === 'completed';
-  const evidence = item.evidence || null;
+  const isCompleted = item?.status === 'completed';
+  const evidence = item?.evidence || null;
 
   const handleSaveAssessment = (updated) => {
-    setSupervisions((prev) =>
-      prev.map((s) => (s.id === updated.id ? { ...s, ...updated } : s))
-    );
+    setDetailItem((prev) => (prev ? { ...prev, ...updated } : updated));
     showToast('Hasil penilaian supervisi berhasil diperbarui!', 'success');
   };
 
@@ -138,6 +138,40 @@ export default function SupervisionDetailPage() {
       </Stack>
     );
   };
+
+  if (isLoading) {
+    return (
+      <Box sx={{ p: 4, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
+        <CircularProgress color="primary" />
+        <Typography variant="body2" sx={{ mt: 2, color: 'text.secondary' }}>
+          Memuat detail hasil supervisi...
+        </Typography>
+      </Box>
+    );
+  }
+
+  if (!item) {
+    return (
+      <Box sx={{ minHeight: '100%', pb: 4 }}>
+        <DetailBreadcrumb
+          backText="Kembali ke Supervisi Guru"
+          to="/principal/teachers"
+          title="Detail Supervisi Tidak Ditemukan"
+        />
+        <Paper sx={{ p: 4, textAlign: 'center', mt: 2, borderRadius: `${borderRadius}px` }}>
+          <Typography variant="h4" sx={{ mb: 1 }}>
+            Data Supervisi Tidak Ditemukan
+          </Typography>
+          <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
+            Data jadwal atau lembar observasi supervisi ini tidak ditemukan di sistem.
+          </Typography>
+          <Button variant="outlined" onClick={() => navigate('/principal/teachers')}>
+            Kembali ke Daftar Supervisi
+          </Button>
+        </Paper>
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ minHeight: '100%', pb: 4 }}>
@@ -232,7 +266,7 @@ export default function SupervisionDetailPage() {
                 Nilai Akhir
               </Typography>
               <Stack direction="row" spacing={1} alignItems="baseline">
-                <Typography variant="h2" sx={{ fontWeight: 800, color: 'primary.dark', fontSize: '1.75rem', lineHeight: 1 }}>
+                <Typography variant="h2" sx={{ fontWeight: 700, color: 'primary.dark', fontSize: '1.75rem', lineHeight: 1 }}>
                   {item.finalScore != null ? item.finalScore : '—'}
                 </Typography>
                 <Typography variant="caption" sx={{ color: 'grey.500', fontWeight: 600 }}>
@@ -316,237 +350,746 @@ export default function SupervisionDetailPage() {
         </Box>
 
         <Box sx={{ p: { xs: 2.5, sm: 3 } }}>
-          {/* ================= TAB 0: LEMBAR OBSERVASI & RUBRIK (STRUCTURED & VISUAL) ================= */}
+          {/* ================= TAB 0: LEMBAR OBSERVASI & RUBRIK (MINIMALIST SEKAT-SEKAT TABLE) ================= */}
           {activeTab === 0 && (
+            <Box>
+              <TableContainer
+                sx={{
+                  borderRadius: `${borderRadius}px`,
+                  border: `1px solid ${theme.palette.grey[200]}`,
+                  bgcolor: 'background.paper',
+                  overflow: 'hidden'
+                }}
+              >
+                <Table sx={{ minWidth: 780 }}>
+                  <TableHead sx={{ bgcolor: 'grey.50' }}>
+                    <TableRow
+                      sx={{
+                        '& th': {
+                          borderBottom: `1px solid ${theme.palette.grey[300]}`,
+                          fontWeight: 600,
+                          color: 'grey.700',
+                          py: 1.5,
+                          px: 2,
+                          fontSize: '0.8rem',
+                          letterSpacing: '0.02em'
+                        },
+                        '& th:not(:last-of-type)': {
+                          borderRight: `1px solid ${theme.palette.grey[200]}`
+                        }
+                      }}
+                    >
+                      <TableCell sx={{ width: 52, textAlign: 'center' }}>No</TableCell>
+                      <TableCell sx={{ width: '28%' }}>Tahap & Aspek Observasi</TableCell>
+                      <TableCell sx={{ width: '40%' }}>Indikator & Temuan Faktual</TableCell>
+                      <TableCell sx={{ textAlign: 'center', width: 140 }}>Capaian / Skor</TableCell>
+                      <TableCell sx={{ textAlign: 'center', width: 130 }}>Status</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {/* ================= Bagian I: Perangkat Ajar ================= */}
+                    <TableRow sx={{ bgcolor: 'grey.50' }}>
+                      <TableCell
+                        colSpan={5}
+                        sx={{
+                          py: 1.25,
+                          px: 2.5,
+                          borderBottom: `1px solid ${theme.palette.grey[200]}`,
+                          borderLeft: `3px solid ${theme.palette.primary.main}`
+                        }}
+                      >
+                        <Stack direction="row" justifyContent="space-between" alignItems="center">
+                          <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'grey.800', fontSize: '0.8125rem', letterSpacing: '0.01em' }}>
+                            I. TELAAH ADMINISTRASI & PERANGKAT PEMBELAJARAN (PRA-OBSERVASI)
+                          </Typography>
+                          <Chip
+                            label={`Skor Telaah: ${item.planningScore || 0} / 100`}
+                            size="small"
+                            sx={{
+                              height: 24,
+                              fontWeight: 600,
+                              fontSize: '0.75rem',
+                              bgcolor: 'primary.light',
+                              color: 'primary.dark',
+                              borderRadius: '6px'
+                            }}
+                          />
+                        </Stack>
+                      </TableCell>
+                    </TableRow>
+                    <TableRow
+                      hover
+                      sx={{
+                        transition: 'background-color 0.15s ease',
+                        '&:hover': { bgcolor: 'rgba(103, 58, 183, 0.02)' },
+                        '& td': {
+                          borderBottom: `1px solid ${theme.palette.grey[200]}`,
+                          py: 1.5,
+                          px: 2,
+                          fontSize: '0.8125rem'
+                        },
+                        '& td:not(:last-of-type)': {
+                          borderRight: `1px solid ${theme.palette.grey[200]}`
+                        }
+                      }}
+                    >
+                      <TableCell sx={{ textAlign: 'center', color: 'grey.500', fontWeight: 500 }}>1</TableCell>
+                      <TableCell sx={{ fontWeight: 600, color: 'grey.900' }}>Modul Ajar / RPP</TableCell>
+                      <TableCell sx={{ color: 'text.secondary', lineHeight: 1.5 }}>
+                        {item.aspects?.planning?.modulAjar || 'Lengkap & Sesuai CP'}
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        <Typography component="span" sx={{ fontWeight: 600, fontSize: '0.85rem', color: 'grey.900' }}>
+                          92
+                        </Typography>
+                        <Typography component="span" sx={{ color: 'grey.500', fontSize: '0.75rem', fontWeight: 400, ml: 0.5 }}>
+                          / 100
+                        </Typography>
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        <Chip
+                          label="Terverifikasi"
+                          size="small"
+                          sx={{ bgcolor: '#e8f5e9', color: '#2e7d32', fontWeight: 600, fontSize: '0.75rem', height: 24, borderRadius: '6px' }}
+                        />
+                      </TableCell>
+                    </TableRow>
+                    <TableRow
+                      hover
+                      sx={{
+                        transition: 'background-color 0.15s ease',
+                        '&:hover': { bgcolor: 'rgba(103, 58, 183, 0.02)' },
+                        '& td': {
+                          borderBottom: `1px solid ${theme.palette.grey[200]}`,
+                          py: 1.5,
+                          px: 2,
+                          fontSize: '0.8125rem'
+                        },
+                        '& td:not(:last-of-type)': {
+                          borderRight: `1px solid ${theme.palette.grey[200]}`
+                        }
+                      }}
+                    >
+                      <TableCell sx={{ textAlign: 'center', color: 'grey.500', fontWeight: 500 }}>2</TableCell>
+                      <TableCell sx={{ fontWeight: 600, color: 'grey.900' }}>Alur Tujuan Pembelajaran (ATP)</TableCell>
+                      <TableCell sx={{ color: 'text.secondary', lineHeight: 1.5 }}>
+                        {item.aspects?.planning?.atp || 'Sesuai Fase Pembelajaran'}
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        <Typography component="span" sx={{ fontWeight: 600, fontSize: '0.85rem', color: 'grey.900' }}>
+                          90
+                        </Typography>
+                        <Typography component="span" sx={{ color: 'grey.500', fontSize: '0.75rem', fontWeight: 400, ml: 0.5 }}>
+                          / 100
+                        </Typography>
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        <Chip
+                          label="Sesuai"
+                          size="small"
+                          sx={{ bgcolor: '#e8f5e9', color: '#2e7d32', fontWeight: 600, fontSize: '0.75rem', height: 24, borderRadius: '6px' }}
+                        />
+                      </TableCell>
+                    </TableRow>
+                    <TableRow
+                      hover
+                      sx={{
+                        transition: 'background-color 0.15s ease',
+                        '&:hover': { bgcolor: 'rgba(103, 58, 183, 0.02)' },
+                        '& td': {
+                          borderBottom: `1px solid ${theme.palette.grey[200]}`,
+                          py: 1.5,
+                          px: 2,
+                          fontSize: '0.8125rem'
+                        },
+                        '& td:not(:last-of-type)': {
+                          borderRight: `1px solid ${theme.palette.grey[200]}`
+                        }
+                      }}
+                    >
+                      <TableCell sx={{ textAlign: 'center', color: 'grey.500', fontWeight: 500 }}>3</TableCell>
+                      <TableCell sx={{ fontWeight: 600, color: 'grey.900' }}>Kriteria Ketercapaian (KKTP)</TableCell>
+                      <TableCell sx={{ color: 'text.secondary', lineHeight: 1.5 }}>
+                        {item.aspects?.planning?.kktp || 'Tersedia dengan Rubrik Asesmen'}
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        <Typography component="span" sx={{ fontWeight: 600, fontSize: '0.85rem', color: 'grey.900' }}>
+                          88
+                        </Typography>
+                        <Typography component="span" sx={{ color: 'grey.500', fontSize: '0.75rem', fontWeight: 400, ml: 0.5 }}>
+                          / 100
+                        </Typography>
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        <Chip
+                          label="Tersedia"
+                          size="small"
+                          sx={{ bgcolor: '#e8f5e9', color: '#2e7d32', fontWeight: 600, fontSize: '0.75rem', height: 24, borderRadius: '6px' }}
+                        />
+                      </TableCell>
+                    </TableRow>
+                    <TableRow
+                      hover
+                      sx={{
+                        transition: 'background-color 0.15s ease',
+                        '&:hover': { bgcolor: 'rgba(103, 58, 183, 0.02)' },
+                        '& td': {
+                          borderBottom: `1px solid ${theme.palette.grey[200]}`,
+                          py: 1.5,
+                          px: 2,
+                          fontSize: '0.8125rem'
+                        },
+                        '& td:not(:last-of-type)': {
+                          borderRight: `1px solid ${theme.palette.grey[200]}`
+                        }
+                      }}
+                    >
+                      <TableCell sx={{ textAlign: 'center', color: 'grey.500', fontWeight: 500 }}>4</TableCell>
+                      <TableCell sx={{ fontWeight: 600, color: 'grey.900' }}>Asesmen Awal / Diagnostik</TableCell>
+                      <TableCell sx={{ color: 'text.secondary', lineHeight: 1.5 }}>
+                        {item.aspects?.planning?.asesmenDiagnostik || 'Dilakukan di awal materi'}
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        <Typography component="span" sx={{ fontWeight: 600, fontSize: '0.85rem', color: 'grey.900' }}>
+                          90
+                        </Typography>
+                        <Typography component="span" sx={{ color: 'grey.500', fontSize: '0.75rem', fontWeight: 400, ml: 0.5 }}>
+                          / 100
+                        </Typography>
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        <Chip
+                          label="Dilakukan"
+                          size="small"
+                          sx={{ bgcolor: '#e8f5e9', color: '#2e7d32', fontWeight: 600, fontSize: '0.75rem', height: 24, borderRadius: '6px' }}
+                        />
+                      </TableCell>
+                    </TableRow>
+
+                    {/* ================= Bagian II: Observasi KBM ================= */}
+                    <TableRow sx={{ bgcolor: 'grey.50' }}>
+                      <TableCell
+                        colSpan={5}
+                        sx={{
+                          py: 1.25,
+                          px: 2.5,
+                          borderBottom: `1px solid ${theme.palette.grey[200]}`,
+                          borderLeft: `3px solid ${theme.palette.primary.main}`
+                        }}
+                      >
+                        <Stack direction="row" justifyContent="space-between" alignItems="center">
+                          <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'grey.800', fontSize: '0.8125rem', letterSpacing: '0.01em' }}>
+                            II. OBSERVASI PELAKSANAAN PEMBELAJARAN (KBM KELAS)
+                          </Typography>
+                          <Chip
+                            label={`Skor Lapangan: ${item.observationScore || 0} / 100`}
+                            size="small"
+                            sx={{
+                              height: 24,
+                              fontWeight: 600,
+                              fontSize: '0.75rem',
+                              bgcolor: 'primary.light',
+                              color: 'primary.dark',
+                              borderRadius: '6px'
+                            }}
+                          />
+                        </Stack>
+                      </TableCell>
+                    </TableRow>
+                    <TableRow
+                      hover
+                      sx={{
+                        transition: 'background-color 0.15s ease',
+                        '&:hover': { bgcolor: 'rgba(103, 58, 183, 0.02)' },
+                        '& td': {
+                          borderBottom: `1px solid ${theme.palette.grey[200]}`,
+                          py: 1.5,
+                          px: 2,
+                          fontSize: '0.8125rem'
+                        },
+                        '& td:not(:last-of-type)': {
+                          borderRight: `1px solid ${theme.palette.grey[200]}`
+                        }
+                      }}
+                    >
+                      <TableCell sx={{ textAlign: 'center', color: 'grey.500', fontWeight: 500 }}>1</TableCell>
+                      <TableCell sx={{ fontWeight: 600, color: 'grey.900' }}>Pendahuluan & Apersepsi</TableCell>
+                      <TableCell sx={{ color: 'text.secondary', lineHeight: 1.5 }}>
+                        Kesiapan murid, motivasi kontekstual, & penyampaian tujuan pembelajaran
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        <Stack direction="row" spacing={1} justifyContent="center" alignItems="center">
+                          {renderScoreDots(item.aspects?.observation?.apersepsiScore || 4)}
+                          <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.8125rem', color: 'grey.800' }}>
+                            {item.aspects?.observation?.apersepsiScore || 4}/4
+                          </Typography>
+                        </Stack>
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        <Chip
+                          label="Sangat Baik"
+                          size="small"
+                          sx={{ bgcolor: '#e8f5e9', color: '#2e7d32', fontWeight: 600, fontSize: '0.75rem', height: 24, borderRadius: '6px' }}
+                        />
+                      </TableCell>
+                    </TableRow>
+                    <TableRow
+                      hover
+                      sx={{
+                        transition: 'background-color 0.15s ease',
+                        '&:hover': { bgcolor: 'rgba(103, 58, 183, 0.02)' },
+                        '& td': {
+                          borderBottom: `1px solid ${theme.palette.grey[200]}`,
+                          py: 1.5,
+                          px: 2,
+                          fontSize: '0.8125rem'
+                        },
+                        '& td:not(:last-of-type)': {
+                          borderRight: `1px solid ${theme.palette.grey[200]}`
+                        }
+                      }}
+                    >
+                      <TableCell sx={{ textAlign: 'center', color: 'grey.500', fontWeight: 500 }}>2</TableCell>
+                      <TableCell sx={{ fontWeight: 600, color: 'grey.900' }}>Pembelajaran Berdiferensiasi</TableCell>
+                      <TableCell sx={{ color: 'text.secondary', lineHeight: 1.5 }}>
+                        Akomodasi variasi kesiapan belajar, profil, dan minat murid di kelas
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        <Stack direction="row" spacing={1} justifyContent="center" alignItems="center">
+                          {renderScoreDots(item.aspects?.observation?.diferensiasiScore || 4)}
+                          <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.8125rem', color: 'grey.800' }}>
+                            {item.aspects?.observation?.diferensiasiScore || 4}/4
+                          </Typography>
+                        </Stack>
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        <Chip
+                          label="Sangat Baik"
+                          size="small"
+                          sx={{ bgcolor: '#e8f5e9', color: '#2e7d32', fontWeight: 600, fontSize: '0.75rem', height: 24, borderRadius: '6px' }}
+                        />
+                      </TableCell>
+                    </TableRow>
+                    <TableRow
+                      hover
+                      sx={{
+                        transition: 'background-color 0.15s ease',
+                        '&:hover': { bgcolor: 'rgba(103, 58, 183, 0.02)' },
+                        '& td': {
+                          borderBottom: `1px solid ${theme.palette.grey[200]}`,
+                          py: 1.5,
+                          px: 2,
+                          fontSize: '0.8125rem'
+                        },
+                        '& td:not(:last-of-type)': {
+                          borderRight: `1px solid ${theme.palette.grey[200]}`
+                        }
+                      }}
+                    >
+                      <TableCell sx={{ textAlign: 'center', color: 'grey.500', fontWeight: 500 }}>3</TableCell>
+                      <TableCell sx={{ fontWeight: 600, color: 'grey.900' }}>Interaksi & Keterlibatan Aktif</TableCell>
+                      <TableCell sx={{ color: 'text.secondary', lineHeight: 1.5 }}>
+                        Diskusi kelompok kolaboratif, respon aktif siswa, dan umpan balik
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        <Stack direction="row" spacing={1} justifyContent="center" alignItems="center">
+                          {renderScoreDots(item.aspects?.observation?.interaksiScore || 4)}
+                          <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.8125rem', color: 'grey.800' }}>
+                            {item.aspects?.observation?.interaksiScore || 4}/4
+                          </Typography>
+                        </Stack>
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        <Chip
+                          label="Sangat Baik"
+                          size="small"
+                          sx={{ bgcolor: '#e8f5e9', color: '#2e7d32', fontWeight: 600, fontSize: '0.75rem', height: 24, borderRadius: '6px' }}
+                        />
+                      </TableCell>
+                    </TableRow>
+                    <TableRow
+                      hover
+                      sx={{
+                        transition: 'background-color 0.15s ease',
+                        '&:hover': { bgcolor: 'rgba(103, 58, 183, 0.02)' },
+                        '& td': {
+                          borderBottom: `1px solid ${theme.palette.grey[200]}`,
+                          py: 1.5,
+                          px: 2,
+                          fontSize: '0.8125rem'
+                        },
+                        '& td:not(:last-of-type)': {
+                          borderRight: `1px solid ${theme.palette.grey[200]}`
+                        }
+                      }}
+                    >
+                      <TableCell sx={{ textAlign: 'center', color: 'grey.500', fontWeight: 500 }}>4</TableCell>
+                      <TableCell sx={{ fontWeight: 600, color: 'grey.900' }}>Refleksi & Asesmen Formatif Penutup</TableCell>
+                      <TableCell sx={{ color: 'text.secondary', lineHeight: 1.5 }}>
+                        Simpulan bermakna bersama murid, asesmen formatif akhir, refleksi KBM
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        <Stack direction="row" spacing={1} justifyContent="center" alignItems="center">
+                          {renderScoreDots(item.aspects?.observation?.refleksiScore || 3)}
+                          <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.8125rem', color: 'grey.800' }}>
+                            {item.aspects?.observation?.refleksiScore || 3}/4
+                          </Typography>
+                        </Stack>
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        <Chip
+                          label="Baik"
+                          size="small"
+                          sx={{ bgcolor: '#e3f2fd', color: '#1565c0', fontWeight: 600, fontSize: '0.75rem', height: 24, borderRadius: '6px' }}
+                        />
+                      </TableCell>
+                    </TableRow>
+                    <TableRow
+                      sx={{
+                        bgcolor: 'rgba(0, 0, 0, 0.01)',
+                        '& td': {
+                          borderBottom: `1px solid ${theme.palette.grey[200]}`,
+                          py: 1.5,
+                          px: 2
+                        },
+                        '& td:not(:last-of-type)': {
+                          borderRight: `1px solid ${theme.palette.grey[200]}`
+                        }
+                      }}
+                    >
+                      <TableCell sx={{ textAlign: 'center', color: 'grey.400' }}>
+                        <IconQuote size="15px" style={{ display: 'inline-block', verticalAlign: 'middle' }} />
+                      </TableCell>
+                      <TableCell sx={{ fontWeight: 600, color: 'grey.700', fontSize: '0.8125rem' }}>
+                        Catatan Faktual Supervisor
+                      </TableCell>
+                      <TableCell colSpan={3} sx={{ fontStyle: 'italic', color: 'grey.700', fontSize: '0.8125rem', lineHeight: 1.55 }}>
+                        &ldquo;{item.aspects?.observation?.catatanFaktual || item.topic || 'Pelaksanaan pembelajaran berjalan tertib sesuai modul ajar.'}&rdquo;
+                      </TableCell>
+                    </TableRow>
+
+                    {/* ================= Bagian III: RTL ================= */}
+                    <TableRow sx={{ bgcolor: 'grey.50' }}>
+                      <TableCell
+                        colSpan={5}
+                        sx={{
+                          py: 1.25,
+                          px: 2.5,
+                          borderBottom: `1px solid ${theme.palette.grey[200]}`,
+                          borderLeft: `3px solid ${theme.palette.primary.main}`
+                        }}
+                      >
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'grey.800', fontSize: '0.8125rem', letterSpacing: '0.01em' }}>
+                          III. PASCA-OBSERVASI & RENCANA TINDAK LANJUT (RTL)
+                        </Typography>
+                      </TableCell>
+                    </TableRow>
+                    <TableRow
+                      hover
+                      sx={{
+                        transition: 'background-color 0.15s ease',
+                        '&:hover': { bgcolor: 'rgba(103, 58, 183, 0.02)' },
+                        '& td': {
+                          borderBottom: `1px solid ${theme.palette.grey[200]}`,
+                          py: 1.5,
+                          px: 2,
+                          fontSize: '0.8125rem'
+                        },
+                        '& td:not(:last-of-type)': {
+                          borderRight: `1px solid ${theme.palette.grey[200]}`
+                        }
+                      }}
+                    >
+                      <TableCell sx={{ textAlign: 'center', color: 'grey.500', fontWeight: 500 }}>1</TableCell>
+                      <TableCell sx={{ fontWeight: 600, color: 'grey.900' }}>Apresiasi Kekuatan Guru</TableCell>
+                      <TableCell sx={{ color: 'text.secondary', lineHeight: 1.5 }}>
+                        {item.aspects?.feedback?.kekuatan || 'Penguasaan materi ajar dan interaksi pembelajaran sangat kondusif.'}
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center', color: 'grey.700', fontWeight: 500 }}>
+                        Kompeten
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        <Chip
+                          label="Apresiasi"
+                          size="small"
+                          sx={{ bgcolor: '#e8f5e9', color: '#2e7d32', fontWeight: 600, fontSize: '0.75rem', height: 24, borderRadius: '6px' }}
+                        />
+                      </TableCell>
+                    </TableRow>
+                    <TableRow
+                      hover
+                      sx={{
+                        transition: 'background-color 0.15s ease',
+                        '&:hover': { bgcolor: 'rgba(103, 58, 183, 0.02)' },
+                        '& td': {
+                          borderBottom: `1px solid ${theme.palette.grey[200]}`,
+                          py: 1.5,
+                          px: 2,
+                          fontSize: '0.8125rem'
+                        },
+                        '& td:not(:last-of-type)': {
+                          borderRight: `1px solid ${theme.palette.grey[200]}`
+                        }
+                      }}
+                    >
+                      <TableCell sx={{ textAlign: 'center', color: 'grey.500', fontWeight: 500 }}>2</TableCell>
+                      <TableCell sx={{ fontWeight: 600, color: 'grey.900' }}>Rencana Tindak Lanjut (RTL)</TableCell>
+                      <TableCell sx={{ color: 'text.secondary', lineHeight: 1.5 }}>
+                        {item.aspects?.feedback?.rencanaTindakLanjut || 'Peningkatan asesmen formatif digital dan sharing pada Komunitas Belajar.'}
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        <Chip
+                          label={`Target: ${item.aspects?.feedback?.targetPenyelesaian || 'Sep 2026'}`}
+                          size="small"
+                          variant="outlined"
+                          sx={{
+                            fontWeight: 600,
+                            fontSize: '0.72rem',
+                            height: 24,
+                            borderRadius: '6px',
+                            borderColor: theme.palette.grey[300],
+                            color: 'grey.700'
+                          }}
+                        />
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        <Chip
+                          label="Tindak Lanjut"
+                          size="small"
+                          sx={{ bgcolor: '#fff8e1', color: '#b78103', fontWeight: 600, fontSize: '0.75rem', height: 24, borderRadius: '6px' }}
+                        />
+                      </TableCell>
+                    </TableRow>
+
+                    {/* ================= Ringkasan Nilai Akhir ================= */}
+                    <TableRow
+                      sx={{
+                        bgcolor: 'grey.50',
+                        '& td': {
+                          py: 1.75,
+                          px: 2,
+                          borderBottom: 0
+                        },
+                        '& td:not(:last-of-type)': {
+                          borderRight: `1px solid ${theme.palette.grey[200]}`
+                        }
+                      }}
+                    >
+                      <TableCell colSpan={3} sx={{ textAlign: 'right', fontWeight: 600, color: 'grey.800', fontSize: '0.85rem' }}>
+                        NILAI AKHIR SUPERVISI:
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        <Stack direction="row" spacing={0.5} justifyContent="center" alignItems="baseline">
+                          <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'primary.dark', fontSize: '1.25rem', lineHeight: 1 }}>
+                            {item.finalScore != null ? item.finalScore : '—'}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: 'grey.500', fontWeight: 600 }}>
+                            / 100
+                          </Typography>
+                        </Stack>
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        <Chip
+                          label={item.predicate || 'Baik'}
+                          size="small"
+                          sx={{
+                            fontWeight: 600,
+                            height: 24,
+                            fontSize: '0.75rem',
+                            bgcolor: isCompleted ? '#e8f5e9' : 'primary.light',
+                            color: isCompleted ? '#2e7d32' : 'primary.dark',
+                            borderRadius: '6px'
+                          }}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </Box>
+          )}
+
+          {/* ================= TAB 1: BERKAS & BUKTI OTENTIK KBM (CREATIVE PHOTO GALLERY & VAULT) ================= */}
+          {activeTab === 1 && (
             <Stack spacing={3}>
-              {/* Tahap 1: Verifikasi Berkas Perangkat Ajar */}
+              {/* 1. Creative Photo Gallery Section */}
               <Box>
-                <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'grey.700', textTransform: 'uppercase', fontSize: '0.75rem', letterSpacing: '0.04em' }}>
-                    Tahap 1: Telaah Administrasi & Perangkat Ajar (Pra-Observasi)
-                  </Typography>
+                <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+                  <Box>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'text.primary', fontSize: '0.9375rem' }}>
+                      Galeri Foto Nyata Dokumentasi KBM
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.75rem' }}>
+                      Klik pada foto untuk memperbesar pratinjau bukti interaksi belajar siswa di kelas.
+                    </Typography>
+                  </Box>
                   <Chip
-                    label={`Skor Telaah: ${item.planningScore || 0}/100`}
+                    icon={<IconPhoto size="13px" />}
+                    label={`${evidence?.photos?.length || 0} Dokumentasi Foto`}
                     size="small"
-                    sx={{ bgcolor: 'grey.100', color: 'grey.700', fontWeight: 600, height: 22 }}
+                    sx={{
+                      fontWeight: 600,
+                      fontSize: '0.7rem',
+                      bgcolor: 'primary.light',
+                      color: 'primary.main',
+                      borderRadius: '6px',
+                      height: '24px'
+                    }}
                   />
                 </Stack>
 
-                <Grid container spacing={1.5}>
-                  {[
-                    { label: 'Modul Ajar (RPP)', val: item.aspects?.planning?.modulAjar || 'Lengkap & Kontekstual', status: 'Terverifikasi' },
-                    { label: 'Alur Tujuan (ATP)', val: item.aspects?.planning?.atp || 'Sesuai Fase D', status: 'Sesuai' },
-                    { label: 'Kriteria Capaian (KKTP)', val: item.aspects?.planning?.kktp || 'Tersedia dengan Rubrik', status: 'Tersedia' },
-                    { label: 'Asesmen Diagnostik', val: item.aspects?.planning?.asesmenDiagnostik || 'Dilakukan di Awal', status: 'Dilakukan' }
-                  ].map((doc, idx) => (
-                    <Grid size={{ xs: 12, sm: 6, md: 3 }} key={idx}>
-                      <Box
+                <Grid container spacing={2}>
+                  {evidence?.photos?.map((photo) => (
+                    <Grid size={{ xs: 12, sm: 6, md: 4 }} key={photo.id}>
+                      <Card
+                        elevation={0}
+                        onClick={() => setLightboxPhoto(photo)}
                         sx={{
-                          p: 1.5,
-                          borderRadius: '6px',
+                          cursor: 'pointer',
+                          borderRadius: '8px',
                           border: `1px solid ${theme.palette.grey[200]}`,
-                          bgcolor: 'grey.50'
+                          overflow: 'hidden',
+                          bgcolor: 'background.paper',
+                          transition: 'all 0.25s ease',
+                          '&:hover': {
+                            borderColor: 'primary.main',
+                            boxShadow: '0 4px 16px rgba(0,0,0,0.06)',
+                            '& .gallery-img': {
+                              transform: 'scale(1.05)'
+                            },
+                            '& .gallery-overlay': {
+                              opacity: 1
+                            }
+                          }
                         }}
                       >
-                        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.5 }}>
-                          <Typography variant="caption" sx={{ color: 'grey.500', fontWeight: 500 }}>
-                            {doc.label}
+                        <Box sx={{ position: 'relative', width: '100%', pt: '62%', overflow: 'hidden', bgcolor: 'grey.900' }}>
+                          <CardMedia
+                            component="img"
+                            image={photo.src}
+                            alt={photo.title}
+                            className="gallery-img"
+                            sx={{
+                              position: 'absolute',
+                              top: 0,
+                              left: 0,
+                              width: '100%',
+                              height: '100%',
+                              objectFit: 'cover',
+                              transition: 'transform 0.4s ease'
+                            }}
+                          />
+                          <Chip
+                            label={photo.phase}
+                            size="small"
+                            sx={{
+                              position: 'absolute',
+                              top: 10,
+                              left: 10,
+                              fontWeight: 600,
+                              fontSize: '0.6875rem',
+                              height: 22,
+                              bgcolor: 'rgba(0, 0, 0, 0.6)',
+                              backdropFilter: 'blur(4px)',
+                              color: '#ffffff',
+                              border: '1px solid rgba(255,255,255,0.2)'
+                            }}
+                          />
+                          <Box
+                            className="gallery-overlay"
+                            sx={{
+                              position: 'absolute',
+                              top: 0,
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              bgcolor: 'rgba(0, 0, 0, 0.4)',
+                              backdropFilter: 'blur(2px)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              opacity: 0,
+                              transition: 'opacity 0.2s ease',
+                              color: '#ffffff'
+                            }}
+                          >
+                            <Stack direction="row" spacing={0.75} alignItems="center">
+                              <IconZoomIn size="20px" />
+                              <Typography variant="caption" sx={{ color: '#ffffff', fontWeight: 600, fontSize: '0.8rem' }}>
+                                Perbesar Foto
+                              </Typography>
+                            </Stack>
+                          </Box>
+                        </Box>
+                        <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
+                          <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'text.primary', fontSize: '0.8125rem', mb: 0.25 }}>
+                            {photo.title}
                           </Typography>
-                          <Stack direction="row" spacing={0.5} alignItems="center">
-                            <IconCircleCheck size="13px" color={theme.palette.success.main} />
-                            <Typography variant="caption" sx={{ color: 'success.dark', fontWeight: 600, fontSize: '0.6875rem' }}>
-                              {doc.status}
-                            </Typography>
-                          </Stack>
-                        </Stack>
-                        <Typography variant="body2" sx={{ fontWeight: 600, color: 'grey.800', fontSize: '0.8125rem' }}>
-                          {doc.val}
-                        </Typography>
-                      </Box>
+                          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', lineHeight: 1.4, fontSize: '0.72rem' }}>
+                            {photo.caption}
+                          </Typography>
+                        </CardContent>
+                      </Card>
                     </Grid>
                   ))}
                 </Grid>
-
-                {/* Target Focus Callout */}
-                <Box
-                  sx={{
-                    mt: 1.5,
-                    p: 1.5,
-                    borderRadius: '6px',
-                    border: '1px solid #e0e7ff',
-                    bgcolor: '#f5f7ff',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1.5
-                  }}
-                >
-                  <IconTarget size="18px" color="#3f51b5" />
-                  <Box>
-                    <Typography variant="caption" sx={{ color: '#3f51b5', fontWeight: 700, display: 'block' }}>
-                      Fokus Perilaku yang Diamati:
-                    </Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 600, color: 'grey.800', fontSize: '0.8125rem' }}>
-                      {item.aspects?.observation?.fokusPerilaku || item.topic}
-                    </Typography>
-                  </Box>
-                </Box>
               </Box>
 
-              <Divider />
+              <Divider sx={{ borderColor: 'grey.200' }} />
 
-              {/* Tahap 2: Rubrik Observasi KBM di Kelas (Visual Rating Scorecard) */}
+              {/* 2. Downloadable Curriculum Documents */}
               <Box>
                 <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'grey.700', textTransform: 'uppercase', fontSize: '0.75rem', letterSpacing: '0.04em' }}>
-                    Tahap 2: Observasi Pelaksanaan KBM di Kelas (Skor Lapangan: {item.observationScore || 0}/100)
-                  </Typography>
-                </Stack>
-
-                <Grid container spacing={1.5} sx={{ mb: 2 }}>
-                  {[
-                    { label: '1. Pendahuluan & Apersepsi', score: item.aspects?.observation?.apersepsiScore || 4, desc: 'Kesiapan murid, motivasi, & penyampaian tujuan' },
-                    { label: '2. Pembelajaran Berdiferensiasi', score: item.aspects?.observation?.diferensiasiScore || 4, desc: 'Akomodasi variasi kesiapan belajar murid' },
-                    { label: '3. Interaksi & Keterlibatan', score: item.aspects?.observation?.interaksiScore || 4, desc: 'Diskusi kolaboratif & keterlibatan aktif' },
-                    { label: '4. Refleksi & Penutup', score: item.aspects?.observation?.refleksiScore || 3, desc: 'Simpulan bersama murid & asesmen formatif' }
-                  ].map((rub, idx) => (
-                    <Grid size={{ xs: 12, sm: 6, md: 3 }} key={idx}>
-                      <Box
-                        sx={{
-                          p: 1.75,
-                          borderRadius: '6px',
-                          border: `1px solid ${theme.palette.grey[200]}`,
-                          bgcolor: 'grey.50'
-                        }}
-                      >
-                        <Typography variant="caption" sx={{ fontWeight: 600, color: 'grey.700', display: 'block', mb: 0.5 }}>
-                          {rub.label}
-                        </Typography>
-                        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ my: 0.75 }}>
-                          {renderScoreDots(rub.score)}
-                          <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'primary.dark' }}>
-                            {rub.score}/4
-                          </Typography>
-                        </Stack>
-                        <Typography variant="caption" sx={{ color: 'grey.500', fontSize: '0.72rem', display: 'block' }}>
-                          {rub.desc}
-                        </Typography>
-                      </Box>
-                    </Grid>
-                  ))}
-                </Grid>
-
-                {/* Observation Quote Card */}
-                <Box
-                  sx={{
-                    p: 2,
-                    borderRadius: '6px',
-                    border: `1px solid ${theme.palette.grey[200]}`,
-                    bgcolor: 'background.paper',
-                    display: 'flex',
-                    gap: 1.5
-                  }}
-                >
-                  <IconQuote size="24px" color={theme.palette.primary.main} style={{ flexShrink: 0, marginTop: 2 }} />
                   <Box>
-                    <Typography variant="caption" sx={{ fontWeight: 700, color: 'grey.700', display: 'block', mb: 0.25 }}>
-                      Catatan Observasi Kepala Sekolah:
+                    <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'text.primary', fontSize: '0.9375rem' }}>
+                      Perangkat Ajar & Modul Kurikulum
                     </Typography>
-                    <Typography variant="body2" sx={{ fontStyle: 'italic', color: 'grey.700', fontSize: '0.84rem', lineHeight: 1.6 }}>
-                      &ldquo;{item.aspects?.observation?.catatanFaktual || 'Belum ada catatan observasi lapangan yang dimasukkan.'}&rdquo;
+                    <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.75rem' }}>
+                      Dokumen Modul Ajar (RPP) dan bahan ajar yang diunggah oleh guru pendidik.
                     </Typography>
                   </Box>
-                </Box>
-              </Box>
-
-              <Divider />
-
-              {/* Tahap 3: Pasca-Observasi & Kesepakatan RTL */}
-              <Box>
-                <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'grey.700', textTransform: 'uppercase', fontSize: '0.75rem', letterSpacing: '0.04em', mb: 1.5 }}>
-                  Tahap 3: Pasca-Observasi & Rekomendasi Tindak Lanjut (RTL)
-                </Typography>
-
-                <Grid container spacing={2}>
-                  <Grid size={{ xs: 12, md: 6 }}>
-                    <Box
-                      sx={{
-                        p: 2,
-                        borderRadius: '6px',
-                        border: '1px solid #c8e6c9',
-                        bgcolor: '#f1f8e9',
-                        height: '100%'
-                      }}
-                    >
-                      <Typography variant="subtitle2" sx={{ color: '#2e7d32', fontWeight: 700, mb: 0.5, fontSize: '0.8125rem' }}>
-                        Apresiasi Kekuatan Guru:
-                      </Typography>
-                      <Typography variant="body2" sx={{ color: 'grey.800', fontSize: '0.8125rem', lineHeight: 1.6 }}>
-                        {item.aspects?.feedback?.kekuatan || '—'}
-                      </Typography>
-                    </Box>
-                  </Grid>
-
-                  <Grid size={{ xs: 12, md: 6 }}>
-                    <Box
-                      sx={{
-                        p: 2,
-                        borderRadius: '6px',
-                        border: '1px solid #d1c4e9',
-                        bgcolor: '#ede7f6',
-                        height: '100%'
-                      }}
-                    >
-                      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.5 }}>
-                        <Typography variant="subtitle2" sx={{ color: 'primary.dark', fontWeight: 700, fontSize: '0.8125rem' }}>
-                          Kesepakatan Rencana Tindak Lanjut (RTL):
-                        </Typography>
-                        <Chip
-                          label={`Target: ${item.aspects?.feedback?.targetPenyelesaian || '—'}`}
-                          size="small"
-                          sx={{ height: 20, fontSize: '0.65rem', fontWeight: 600, bgcolor: 'background.paper' }}
-                        />
-                      </Stack>
-                      <Typography variant="body2" sx={{ color: 'grey.800', fontSize: '0.8125rem', lineHeight: 1.6 }}>
-                        {item.aspects?.feedback?.rencanaTindakLanjut || 'Belum dirumuskan.'}
-                      </Typography>
-                    </Box>
-                  </Grid>
-                </Grid>
-              </Box>
-            </Stack>
-          )}
-
-          {/* ================= TAB 1: BERKAS & BUKTI OTENTIK KBM ================= */}
-          {activeTab === 1 && (
-            <Stack spacing={3}>
-              {/* 1. Downloadable Curriculum Documents */}
-              <Box>
-                <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'grey.700', textTransform: 'uppercase', fontSize: '0.75rem', letterSpacing: '0.04em', mb: 1.5 }}>
-                  1. Perangkat Ajar Kurikulum Merdeka (Dapat Diunduh Langsung)
-                </Typography>
+                  <Chip
+                    label={`${evidence?.documents?.length || 0} Berkas`}
+                    size="small"
+                    variant="outlined"
+                    sx={{
+                      fontWeight: 600,
+                      fontSize: '0.7rem',
+                      borderColor: theme.palette.grey[300],
+                      color: 'text.secondary',
+                      borderRadius: '6px',
+                      height: '24px'
+                    }}
+                  />
+                </Stack>
 
                 <Grid container spacing={1.5}>
                   {evidence?.documents?.map((doc) => {
                     const isPdf = doc.type.toUpperCase() === 'PDF';
                     return (
-                      <Grid size={{ xs: 12, sm: 6, md: 4 }} key={doc.id}>
+                      <Grid size={{ xs: 12, sm: 6 }} key={doc.id}>
                         <Paper
                           elevation={0}
                           sx={{
-                            p: 2,
-                            borderRadius: '6px',
+                            p: 1.75,
+                            borderRadius: '8px',
                             border: `1px solid ${theme.palette.grey[200]}`,
-                            bgcolor: 'background.paper'
+                            bgcolor: 'background.paper',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 1.5
                           }}
                         >
-                          <Stack direction="row" spacing={1.5} alignItems="flex-start" sx={{ mb: 1.5 }}>
+                          <Stack direction="row" spacing={1.5} alignItems="center" sx={{ minWidth: 0, flex: 1 }}>
                             <Avatar
                               variant="rounded"
                               sx={{
                                 width: 36,
                                 height: 36,
-                                bgcolor: isPdf ? '#ffebee' : '#e3f2fd',
-                                color: isPdf ? '#d32f2f' : '#1976d2',
+                                borderRadius: '6px',
+                                bgcolor: isPdf ? '#fbe9e7' : 'primary.light',
+                                color: isPdf ? '#d84315' : 'primary.main',
                                 fontWeight: 700,
                                 fontSize: '0.72rem'
                               }}
@@ -554,31 +1097,42 @@ export default function SupervisionDetailPage() {
                               {doc.type}
                             </Avatar>
                             <Box sx={{ minWidth: 0, flex: 1 }}>
-                              <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'grey.900', fontSize: '0.8125rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={doc.title}>
+                              <Typography
+                                variant="subtitle2"
+                                sx={{
+                                  fontWeight: 600,
+                                  color: 'text.primary',
+                                  fontSize: '0.8125rem',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap'
+                                }}
+                                title={doc.title}
+                              >
                                 {doc.title}
                               </Typography>
-                              <Typography variant="caption" sx={{ color: 'grey.500', display: 'block' }}>
+                              <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.7rem' }}>
                                 {doc.size} • Diunggah {doc.uploadDate}
                               </Typography>
                             </Box>
                           </Stack>
 
-                          <Stack direction="row" spacing={1} justifyContent="flex-end">
+                          <Stack direction="row" spacing={0.75} flexShrink={0}>
                             <Button
                               size="small"
-                              variant="outlined"
+                              variant="text"
                               onClick={() => setPreviewDoc(doc)}
-                              sx={{ fontSize: '0.72rem', minHeight: 28, borderRadius: '6px', color: 'grey.700', borderColor: 'grey.300' }}
+                              sx={{ fontSize: '0.72rem', minHeight: 28, px: 1, color: 'text.secondary' }}
                             >
                               Pratinjau
                             </Button>
                             <Button
                               size="small"
-                              variant="contained"
+                              variant="outlined"
                               color="primary"
                               startIcon={<IconDownload size="13px" />}
                               onClick={() => handleDownloadDoc(doc)}
-                              sx={{ fontSize: '0.72rem', minHeight: 28, borderRadius: '6px', boxShadow: 'none' }}
+                              sx={{ fontSize: '0.72rem', minHeight: 28, borderRadius: '6px', px: 1 }}
                             >
                               Unduh
                             </Button>
@@ -590,171 +1144,82 @@ export default function SupervisionDetailPage() {
                 </Grid>
               </Box>
 
-              <Divider />
-
-              {/* 2. Authentic Classroom Photos Gallery */}
-              <Box>
-                <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'grey.700', textTransform: 'uppercase', fontSize: '0.75rem', letterSpacing: '0.04em', mb: 1.5 }}>
-                  2. Dokumentasi Foto Nyata Kegiatan Siswa di Kelas (Klik untuk Perbesar)
-                </Typography>
-
-                <Grid container spacing={2}>
-                  {evidence?.photos?.map((photo) => (
-                    <Grid size={{ xs: 12, sm: 4 }} key={photo.id}>
-                      <Card
-                        elevation={0}
-                        onClick={() => setLightboxPhoto(photo)}
-                        sx={{
-                          cursor: 'pointer',
-                          borderRadius: '6px',
-                          border: `1px solid ${theme.palette.grey[200]}`,
-                          overflow: 'hidden',
-                          transition: 'all 0.2s ease',
-                          '&:hover': {
-                            borderColor: 'primary.main',
-                            '& .zoom-overlay': { opacity: 1 }
-                          }
-                        }}
-                      >
-                        <Box sx={{ position: 'relative', width: '100%', pt: '58%' }}>
-                          <CardMedia
-                            component="img"
-                            image={photo.src}
-                            alt={photo.title}
-                            sx={{
-                              position: 'absolute',
-                              top: 0,
-                              left: 0,
-                              width: '100%',
-                              height: '100%',
-                              objectFit: 'cover'
-                            }}
-                          />
-                          <Chip
-                            label={photo.phase}
-                            size="small"
-                            sx={{
-                              position: 'absolute',
-                              top: 8,
-                              left: 8,
-                              fontWeight: 600,
-                              fontSize: '0.65rem',
-                              height: 20,
-                              bgcolor: 'rgba(0,0,0,0.65)',
-                              color: '#ffffff'
-                            }}
-                          />
-                          <Box
-                            className="zoom-overlay"
-                            sx={{
-                              position: 'absolute',
-                              top: 0,
-                              left: 0,
-                              right: 0,
-                              bottom: 0,
-                              bgcolor: 'rgba(0, 0, 0, 0.35)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              opacity: 0,
-                              transition: 'opacity 0.2s ease',
-                              color: '#ffffff'
-                            }}
-                          >
-                            <Stack direction="row" spacing={0.5} alignItems="center">
-                              <IconZoomIn size="18px" />
-                              <Typography variant="caption" sx={{ color: '#ffffff', fontWeight: 600 }}>
-                                Perbesar
-                              </Typography>
-                            </Stack>
-                          </Box>
-                        </Box>
-                        <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
-                          <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'grey.900', fontSize: '0.8125rem', mb: 0.25 }}>
-                            {photo.title}
-                          </Typography>
-                          <Typography variant="caption" sx={{ color: 'grey.500', display: 'block', lineHeight: 1.4 }}>
-                            {photo.caption}
-                          </Typography>
-                        </CardContent>
-                      </Card>
-                    </Grid>
-                  ))}
-                </Grid>
-              </Box>
-
-              <Divider />
-
               {/* 3. Video Recording Card */}
               {evidence?.video && (
-                <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'grey.700', textTransform: 'uppercase', fontSize: '0.75rem', letterSpacing: '0.04em', mb: 1.5 }}>
-                    3. Rekaman Video Pembelajaran / Microteaching
-                  </Typography>
+                <>
+                  <Divider sx={{ borderColor: 'grey.200' }} />
+                  <Box>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'text.primary', fontSize: '0.9375rem', mb: 1.5 }}>
+                      Rekaman Video Pembelajaran (Microteaching)
+                    </Typography>
 
-                  <Paper
-                    elevation={0}
-                    sx={{
-                      p: 1.75,
-                      borderRadius: '6px',
-                      border: `1px solid ${theme.palette.grey[200]}`,
-                      bgcolor: 'grey.50'
-                    }}
-                  >
-                    <Grid container spacing={2} alignItems="center">
-                      <Grid size={{ xs: 12, sm: 4 }}>
-                        <Box
-                          onClick={() => setIsVideoModalOpen(true)}
-                          sx={{
-                            position: 'relative',
-                            width: '100%',
-                            pt: '54%',
-                            borderRadius: '6px',
-                            overflow: 'hidden',
-                            cursor: 'pointer',
-                            bgcolor: '#000000'
-                          }}
-                        >
-                          <CardMedia
-                            component="img"
-                            image={evidence.video.thumbnail}
-                            alt="Thumbnail"
-                            sx={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.8 }}
-                          />
-                          <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <Avatar sx={{ width: 40, height: 40, bgcolor: 'primary.main', color: '#ffffff' }}>
-                              <IconPlayerPlay size="20px" />
-                            </Avatar>
+                    <Paper
+                      elevation={0}
+                      sx={{
+                        p: 2,
+                        borderRadius: '8px',
+                        border: `1px solid ${theme.palette.grey[200]}`,
+                        bgcolor: 'background.paper'
+                      }}
+                    >
+                      <Grid container spacing={2} alignItems="center">
+                        <Grid size={{ xs: 12, sm: 4, md: 3 }}>
+                          <Box
+                            onClick={() => setIsVideoModalOpen(true)}
+                            sx={{
+                              position: 'relative',
+                              width: '100%',
+                              pt: '56.25%',
+                              borderRadius: '6px',
+                              overflow: 'hidden',
+                              cursor: 'pointer',
+                              bgcolor: '#000000',
+                              '&:hover .play-btn': {
+                                transform: 'scale(1.1)'
+                              }
+                            }}
+                          >
+                            <CardMedia
+                              component="img"
+                              image={evidence.video.thumbnail}
+                              alt="Thumbnail"
+                              sx={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.85 }}
+                            />
+                            <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                              <Avatar className="play-btn" sx={{ width: 38, height: 38, bgcolor: 'primary.main', color: '#ffffff', transition: 'transform 0.2s ease' }}>
+                                <IconPlayerPlay size="18px" />
+                              </Avatar>
+                            </Box>
+                            <Chip
+                              label={evidence.video.duration}
+                              size="small"
+                              sx={{ position: 'absolute', bottom: 6, right: 6, fontWeight: 600, fontSize: '0.625rem', height: 18, bgcolor: 'rgba(0,0,0,0.75)', color: '#ffffff' }}
+                            />
                           </Box>
-                          <Chip
-                            label={evidence.video.duration}
-                            size="small"
-                            sx={{ position: 'absolute', bottom: 6, right: 6, fontWeight: 600, fontSize: '0.625rem', height: 18, bgcolor: 'rgba(0,0,0,0.75)', color: '#ffffff' }}
-                          />
-                        </Box>
-                      </Grid>
+                        </Grid>
 
-                      <Grid size={{ xs: 12, sm: 8 }}>
-                        <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'grey.900', mb: 0.25 }}>
-                          {evidence.video.title}
-                        </Typography>
-                        <Typography variant="caption" sx={{ color: 'grey.500', display: 'block', mb: 1.5 }}>
-                          Sumber: {evidence.video.platform} • Direkam: {evidence.video.recordedDate}
-                        </Typography>
-                        <Button
-                          variant="contained"
-                          color="primary"
-                          size="small"
-                          startIcon={<IconPlayerPlay size="14px" />}
-                          onClick={() => setIsVideoModalOpen(true)}
-                          sx={{ borderRadius: '6px', fontSize: '0.78rem', boxShadow: 'none' }}
-                        >
-                          Tonton Rekaman Mengajar
-                        </Button>
+                        <Grid size={{ xs: 12, sm: 8, md: 9 }}>
+                          <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'text.primary', fontSize: '0.875rem', mb: 0.25 }}>
+                            {evidence.video.title}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 1.5, fontSize: '0.72rem' }}>
+                            Sumber: {evidence.video.platform} • Direkam pada: {evidence.video.recordedDate}
+                          </Typography>
+                          <Button
+                            variant="contained"
+                            color="primary"
+                            size="small"
+                            startIcon={<IconPlayerPlay size="14px" />}
+                            onClick={() => setIsVideoModalOpen(true)}
+                            sx={{ borderRadius: '6px', fontSize: '0.75rem', boxShadow: 'none' }}
+                          >
+                            Tonton Rekaman Mengajar
+                          </Button>
+                        </Grid>
                       </Grid>
-                    </Grid>
-                  </Paper>
-                </Box>
+                    </Paper>
+                  </Box>
+                </>
               )}
             </Stack>
           )}
@@ -762,7 +1227,7 @@ export default function SupervisionDetailPage() {
           {/* ================= TAB 2: REKAM JEJAK COACHING & RIWAYAT (TRUE VISUAL TIMELINE) ================= */}
           {activeTab === 2 && (
             <Box sx={{ maxWidth: 640 }}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'grey.700', textTransform: 'uppercase', fontSize: '0.75rem', letterSpacing: '0.04em', mb: 2 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'text.primary', fontSize: '0.9375rem', mb: 2 }}>
                 Riwayat Sesi Supervisi & Pembinaan Guru
               </Typography>
 
@@ -795,8 +1260,8 @@ export default function SupervisionDetailPage() {
                     <Stack alignItems="center">
                       <Box
                         sx={{
-                          width: 14,
-                          height: 14,
+                          width: 12,
+                          height: 12,
                           borderRadius: '50%',
                           bgcolor: tl.statusColor === 'success' ? 'success.main' : 'primary.main',
                           border: '2px solid #ffffff',
@@ -812,7 +1277,7 @@ export default function SupervisionDetailPage() {
                     {/* Timeline Content */}
                     <Box sx={{ pb: 3 }}>
                       <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.25 }}>
-                        <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'grey.900', fontSize: '0.84rem' }}>
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'text.primary', fontSize: '0.8125rem' }}>
                           {tl.title}
                         </Typography>
                         <Chip
@@ -822,10 +1287,10 @@ export default function SupervisionDetailPage() {
                           sx={{ height: 18, fontSize: '0.625rem', fontWeight: 600 }}
                         />
                       </Stack>
-                      <Typography variant="caption" sx={{ color: 'grey.500', display: 'block', mb: 0.5 }}>
+                      <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5, fontSize: '0.7rem' }}>
                         {tl.date}
                       </Typography>
-                      <Typography variant="body2" sx={{ color: 'grey.700', fontSize: '0.8125rem', lineHeight: 1.5 }}>
+                      <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.8125rem', lineHeight: 1.5 }}>
                         {tl.desc}
                       </Typography>
                     </Box>

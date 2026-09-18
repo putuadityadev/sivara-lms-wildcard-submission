@@ -89,17 +89,41 @@ export default function AuthLogin() {
   return (
     <Box component="form" onSubmit={handleSubmit}>
       {alertMsg && (
-        <Alert severity="error" sx={{ mb: 2, fontSize: '0.85rem' }} onClose={() => setAlertMsg('')}>
+        <Alert
+          severity="error"
+          onClose={() => setAlertMsg('')}
+          sx={{
+            mb: 2.5,
+            fontSize: '0.8125rem',
+            borderRadius: '8px',
+            boxShadow: 'none',
+            '& .MuiAlert-icon': { fontSize: '18px' }
+          }}
+        >
           {alertMsg}
         </Alert>
       )}
 
       {/* Input: Email / Identifier */}
       <Box sx={{ mb: 2 }}>
+        <Typography
+          component="label"
+          htmlFor="auth-login-identifier"
+          sx={{
+            display: 'block',
+            fontSize: '0.8125rem',
+            fontWeight: 500,
+            color: 'grey.800',
+            mb: 0.75
+          }}
+        >
+          Email atau ID Akun
+        </Typography>
         <TextField
-          label="Email / NIP / NIS Akun"
+          id="auth-login-identifier"
           placeholder="nama@sekolah.sch.id / NIP / NIS"
           fullWidth
+          size="small"
           value={email}
           onChange={(e) => {
             setEmail(e.target.value);
@@ -109,19 +133,36 @@ export default function AuthLogin() {
           helperText={errors.email}
           InputProps={{
             startAdornment: (
-              <InputAdornment position="start">
-                <IconMail size="18px" color={theme.palette.grey[500]} />
+              <InputAdornment position="start" sx={{ mr: 1 }}>
+                <IconMail size="17px" color={theme.palette.grey[400]} />
               </InputAdornment>
             )
           }}
           sx={{
             '& .MuiOutlinedInput-root': {
-              bgcolor: 'background.paper',
+              borderRadius: '10px',
+              bgcolor: '#FFFFFF',
+              border: `1px solid ${theme.palette.grey[200]}`,
+              transition: 'border-color 0.15s ease',
+              boxShadow: 'none !important',
+              '& fieldset': {
+                border: 'none'
+              },
+              '&:hover': {
+                borderColor: theme.palette.grey[400]
+              },
+              '&.Mui-focused': {
+                borderColor: theme.palette.primary.main,
+                borderWidth: '1.5px'
+              },
+              '& input': {
+                py: 1.25,
+                fontSize: '0.875rem'
+              },
               '& input:-webkit-autofill': {
                 WebkitBoxShadow: '0 0 0 1000px #ffffff inset !important',
                 WebkitTextFillColor: '#121926 !important',
-                caretColor: '#121926 !important',
-                borderRadius: 'inherit'
+                caretColor: '#121926 !important'
               }
             }
           }}
@@ -130,11 +171,25 @@ export default function AuthLogin() {
 
       {/* Input: Password */}
       <Box sx={{ mb: 2 }}>
+        <Typography
+          component="label"
+          htmlFor="auth-login-password"
+          sx={{
+            display: 'block',
+            fontSize: '0.8125rem',
+            fontWeight: 500,
+            color: 'grey.800',
+            mb: 0.75
+          }}
+        >
+          Kata Sandi
+        </Typography>
         <TextField
-          label="Kata Sandi"
+          id="auth-login-password"
           type={showPassword ? 'text' : 'password'}
-          placeholder="Masukkan kata sandi akun"
+          placeholder="Masukkan kata sandi"
           fullWidth
+          size="small"
           value={password}
           onChange={(e) => {
             setPassword(e.target.value);
@@ -144,8 +199,8 @@ export default function AuthLogin() {
           helperText={errors.password}
           InputProps={{
             startAdornment: (
-              <InputAdornment position="start">
-                <IconLock size="18px" color={theme.palette.grey[500]} />
+              <InputAdornment position="start" sx={{ mr: 1 }}>
+                <IconLock size="17px" color={theme.palette.grey[400]} />
               </InputAdornment>
             ),
             endAdornment: (
@@ -155,20 +210,38 @@ export default function AuthLogin() {
                   onClick={() => setShowPassword(!showPassword)}
                   edge="end"
                   aria-label="toggle password visibility"
+                  sx={{ color: 'grey.400' }}
                 >
-                  {showPassword ? <IconEyeOff size="18px" /> : <IconEye size="18px" />}
+                  {showPassword ? <IconEyeOff size="17px" /> : <IconEye size="17px" />}
                 </IconButton>
               </InputAdornment>
             )
           }}
           sx={{
             '& .MuiOutlinedInput-root': {
-              bgcolor: 'background.paper',
+              borderRadius: '10px',
+              bgcolor: '#FFFFFF',
+              border: `1px solid ${theme.palette.grey[200]}`,
+              transition: 'border-color 0.15s ease',
+              boxShadow: 'none !important',
+              '& fieldset': {
+                border: 'none'
+              },
+              '&:hover': {
+                borderColor: theme.palette.grey[400]
+              },
+              '&.Mui-focused': {
+                borderColor: theme.palette.primary.main,
+                borderWidth: '1.5px'
+              },
+              '& input': {
+                py: 1.25,
+                fontSize: '0.875rem'
+              },
               '& input:-webkit-autofill': {
                 WebkitBoxShadow: '0 0 0 1000px #ffffff inset !important',
                 WebkitTextFillColor: '#121926 !important',
-                caretColor: '#121926 !important',
-                borderRadius: 'inherit'
+                caretColor: '#121926 !important'
               }
             }
           }}
@@ -176,63 +249,76 @@ export default function AuthLogin() {
       </Box>
 
       {/* Remember me & Forgot Password */}
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2.5 }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
         <FormControlLabel
+          sx={{ ml: -0.5 }}
           control={
             <Checkbox
               checked={rememberMe}
               onChange={(e) => setRememberMe(e.target.checked)}
               name="rememberMe"
-              color="primary"
               size="small"
+              sx={{
+                p: 0.5,
+                mr: 0.75,
+                color: 'grey.300',
+                '&.Mui-checked': { color: 'primary.main' }
+              }}
             />
           }
           label={
-            <Typography variant="body2" sx={{ color: 'grey.700', fontSize: '0.85rem' }}>
+            <Typography variant="body2" sx={{ color: 'grey.600', fontSize: '0.8125rem', fontWeight: 400 }}>
               Ingat saya
             </Typography>
           }
         />
         <Typography
-          component={Link}
-          to="#!"
+          component="button"
+          type="button"
           onClick={(e) => {
             e.preventDefault();
-            setAlertMsg('Silakan hubungi staf kurikulum/admin sekolah untuk mereset kata sandi.');
+            setAlertMsg('Silakan hubungi administrator sekolah untuk mengatur ulang kata sandi.');
           }}
-          variant="subtitle2"
           sx={{
-            textDecoration: 'none',
+            border: 'none',
+            bgcolor: 'transparent',
+            p: 0,
+            cursor: 'pointer',
             color: 'primary.main',
-            fontWeight: 600,
-            fontSize: '0.85rem',
+            fontWeight: 500,
+            fontSize: '0.8125rem',
+            textDecoration: 'none',
             '&:hover': { textDecoration: 'underline' }
           }}
         >
-          Lupa Kata Sandi?
+          Lupa kata sandi?
         </Typography>
       </Stack>
 
       {/* Submit Button */}
-      <AnimateButton>
-        <Button
-          color="primary"
-          fullWidth
-          size="large"
-          type="submit"
-          variant="contained"
-          disabled={submitting}
-          startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : <IconLogin size="19px" />}
-          sx={{
-            fontWeight: 500,
-            py: 1.25,
-            fontSize: '0.95rem',
-            boxShadow: '0 6px 16px rgba(103, 58, 183, 0.25)'
-          }}
-        >
-          {submitting ? 'Memproses Masuk...' : 'Masuk ke Akun'}
-        </Button>
-      </AnimateButton>
+      <Button
+        fullWidth
+        type="submit"
+        variant="contained"
+        color="primary"
+        disabled={submitting}
+        startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : <IconLogin size="18px" />}
+        sx={{
+          borderRadius: '10px',
+          minHeight: '44px',
+          py: 1.25,
+          fontSize: '0.875rem',
+          fontWeight: 500,
+          textTransform: 'none',
+          boxShadow: 'none !important',
+          '&:hover': {
+            boxShadow: 'none !important',
+            bgcolor: 'primary.dark'
+          }
+        }}
+      >
+        {submitting ? 'Memproses Masuk...' : 'Masuk ke Akun'}
+      </Button>
     </Box>
   );
 }

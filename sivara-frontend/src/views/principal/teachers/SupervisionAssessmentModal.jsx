@@ -20,22 +20,20 @@ import Dialog from '@mui/material/Dialog';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import IconButton from '@mui/material/IconButton';
+import Alert from '@mui/material/Alert';
 
 // assets & icons
 import {
   IconFileText,
   IconDownload,
-  IconPhoto,
-  IconPlayerPlay,
-  IconZoomIn,
-  IconX,
-  IconCheck
+  IconX
 } from '@tabler/icons-react';
 
 // project imports
 import Modal from 'ui-component/extended/Modal';
 import { Form, FormRow, FormField, FormActions } from 'ui-component/extended/Form';
 import useConfig from 'hooks/useConfig';
+import { updateSupervisionApi } from 'api/supervision';
 
 export default function SupervisionAssessmentModal({
   open,
@@ -79,9 +77,11 @@ export default function SupervisionAssessmentModal({
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState(null);
 
   useEffect(() => {
     if (supervisionItem) {
+      setErrorMessage(null);
       setFormData({
         modulAjar: supervisionItem.aspects?.planning?.modulAjar || 'Lengkap & Kontekstual',
         atp: supervisionItem.aspects?.planning?.atp || 'Sesuai Fase D',
@@ -98,7 +98,9 @@ export default function SupervisionAssessmentModal({
         kekuatan: supervisionItem.aspects?.feedback?.kekuatan || '',
         areaPengembangan: supervisionItem.aspects?.feedback?.areaPengembangan || '',
         rencanaTindakLanjut: supervisionItem.aspects?.feedback?.rencanaTindakLanjut || '',
-        targetPenyelesaian: supervisionItem.aspects?.feedback?.targetPenyelesaian || '2026-09-30',
+        targetPenyelesaian:
+          supervisionItem.aspects?.feedback?.targetPenyelesaian ||
+          new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
         status: supervisionItem.status || 'completed'
       });
       setActiveStep(0);
@@ -133,44 +135,58 @@ export default function SupervisionAssessmentModal({
   else if (finalScore >= 70) predicate = 'Cukup';
   else predicate = 'Perlu Pembinaan';
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     setIsSubmitting(true);
+    setErrorMessage(null);
 
-    setTimeout(() => {
-      onSaveAssessment({
-        id: supervisionItem.id,
-        planningScore,
-        observationScore,
-        finalScore,
-        predicate,
-        status: formData.status,
-        aspects: {
-          planning: {
-            modulAjar: formData.modulAjar,
-            atp: formData.atp,
-            kktp: formData.kktp,
-            asesmenDiagnostik: formData.asesmenDiagnostik
-          },
-          observation: {
-            fokusPerilaku: formData.fokusPerilaku,
-            apersepsiScore: Number(formData.apersepsiScore),
-            diferensiasiScore: Number(formData.diferensiasiScore),
-            interaksiScore: Number(formData.interaksiScore),
-            refleksiScore: Number(formData.refleksiScore),
-            catatanFaktual: formData.catatanFaktual
-          },
-          feedback: {
-            kekuatan: formData.kekuatan,
-            areaPengembangan: formData.areaPengembangan,
-            rencanaTindakLanjut: formData.rencanaTindakLanjut,
-            targetPenyelesaian: formData.targetPenyelesaian
-          }
+    const assessmentPayload = {
+      id: supervisionItem.id,
+      planningScore,
+      observationScore,
+      finalScore,
+      predicate,
+      status: formData.status,
+      aspects: {
+        planning: {
+          modulAjar: formData.modulAjar,
+          atp: formData.atp,
+          kktp: formData.kktp,
+          asesmenDiagnostik: formData.asesmenDiagnostik
+        },
+        observation: {
+          fokusPerilaku: formData.fokusPerilaku,
+          apersepsiScore: Number(formData.apersepsiScore),
+          diferensiasiScore: Number(formData.diferensiasiScore),
+          interaksiScore: Number(formData.interaksiScore),
+          refleksiScore: Number(formData.refleksiScore),
+          catatanFaktual: formData.catatanFaktual
+        },
+        feedback: {
+          kekuatan: formData.kekuatan,
+          areaPengembangan: formData.areaPengembangan,
+          rencanaTindakLanjut: formData.rencanaTindakLanjut,
+          targetPenyelesaian: formData.targetPenyelesaian
         }
+      }
+    };
+
+    try {
+      await updateSupervisionApi(supervisionItem.id, {
+        status: formData.status === 'completed' ? 'COMPLETED' : 'IN_PROGRESS',
+        completedDate: formData.status === 'completed' ? new Date().toISOString().slice(0, 10) : undefined,
+        description: formData.catatanFaktual || supervisionItem.topic,
+        notes: JSON.stringify(assessmentPayload)
       });
-      setIsSubmitting(false);
+
+      onSaveAssessment(assessmentPayload);
       onClose();
-    }, 450);
+    } catch (err) {
+      console.error('Failed to save assessment to database:', err);
+      setErrorMessage(err.message || 'Gagal menyimpan hasil penilaian ke server. Silakan coba kembali.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -184,6 +200,12 @@ export default function SupervisionAssessmentModal({
         sx={{ borderRadius: `${borderRadius}px` }}
       >
         <Box sx={{ pt: 1 }}>
+          {errorMessage && (
+            <Alert severity="error" sx={{ mb: 2, borderRadius: '8px' }}>
+              {errorMessage}
+            </Alert>
+          )}
+
           {/* Header Summary Banner */}
           <Paper
             elevation={0}
@@ -273,7 +295,13 @@ export default function SupervisionAssessmentModal({
                         variant="contained"
                         color="primary"
                         startIcon={<IconDownload size="14px" />}
-                        onClick={() => alert(`Mengunduh berkas ${evidence.documents[0].title}...`)}
+                        onClick={() => {
+                          if (evidence.documents[0].url) {
+                            window.open(evidence.documents[0].url, '_blank');
+                          } else {
+                            alert(`Berkas ${evidence.documents[0].title} tidak memiliki tautan unduhan langsung.`);
+                          }
+                        }}
                         sx={{ borderRadius: '6px', fontSize: '0.75rem', fontWeight: 600, boxShadow: 'none' }}
                       >
                         Unduh Berkas RPP

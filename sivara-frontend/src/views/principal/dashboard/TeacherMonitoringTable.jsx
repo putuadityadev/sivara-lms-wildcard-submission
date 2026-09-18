@@ -20,13 +20,14 @@ import Paper from '@mui/material/Paper';
 
 // assets
 import {
-  IconClockPlay,
+  IconUsers,
   IconArrowRight,
-  IconEye
+  IconCheck,
+  IconClock
 } from '@tabler/icons-react';
 import useConfig from 'hooks/useConfig';
 
-// ==============================|| SIVARA LMS — TEACHER MONITORING TABLE (SEKAT-SEKAT PATTERN) ||============================== //
+// ==============================|| SIVARA LMS — TEACHER MONITORING TABLE ||============================== //
 
 export default function TeacherMonitoringTable({ monitoringList = [] }) {
   const theme = useTheme();
@@ -34,71 +35,6 @@ export default function TeacherMonitoringTable({ monitoringList = [] }) {
   const {
     state: { borderRadius }
   } = useConfig();
-
-  const getStatusChip = (status, label) => {
-    switch (status) {
-      case 'observing':
-        return (
-          <Chip
-            label={label}
-            size="small"
-            sx={{
-              fontWeight: 600,
-              fontSize: '0.72rem',
-              bgcolor: 'orange.light',
-              color: 'orange.dark',
-              borderRadius: '6px',
-              height: '24px'
-            }}
-          />
-        );
-      case 'teaching':
-        return (
-          <Chip
-            label={label}
-            size="small"
-            sx={{
-              fontWeight: 600,
-              fontSize: '0.72rem',
-              bgcolor: '#e8f5e9',
-              color: '#2e7d32',
-              borderRadius: '6px',
-              height: '24px'
-            }}
-          />
-        );
-      case 'completed':
-        return (
-          <Chip
-            label={label}
-            size="small"
-            sx={{
-              fontWeight: 600,
-              fontSize: '0.72rem',
-              bgcolor: 'primary.light',
-              color: 'primary.main',
-              borderRadius: '6px',
-              height: '24px'
-            }}
-          />
-        );
-      default:
-        return (
-          <Chip
-            label={label}
-            size="small"
-            sx={{
-              fontWeight: 500,
-              fontSize: '0.72rem',
-              bgcolor: 'grey.100',
-              color: 'grey.700',
-              borderRadius: '6px',
-              height: '24px'
-            }}
-          />
-        );
-    }
-  };
 
   return (
     <Card
@@ -112,28 +48,28 @@ export default function TeacherMonitoringTable({ monitoringList = [] }) {
       }}
     >
       {/* 1. Header */}
-      <Box sx={{ p: 2.5, pb: 2 }}>
+      <Box sx={{ p: 2, pb: 1.5 }}>
         <Stack direction="row" justifyContent="space-between" alignItems="center">
           <Box>
-            <Typography variant="h3" sx={{ fontWeight: 600, color: 'grey.900', fontSize: '1.05rem' }}>
-              Pantauan Aktivitas KBM & Supervisi Guru Hari Ini
+            <Typography variant="h3" sx={{ fontWeight: 600, color: 'text.primary', fontSize: '1rem' }}>
+              Pantauan Pendidik & Mutu Pembelajaran
             </Typography>
-            <Typography variant="caption" sx={{ color: 'grey.500', display: 'block', mt: 0.25 }}>
-              Status real-time kegiatan belajar mengajar dan pelaksanaan supervisi kelas.
+            <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.25, fontSize: '0.75rem' }}>
+              Monitoring beban mengajar, kepatuhan modul ajar, dan status supervisi akademik.
             </Typography>
           </Box>
 
           <Chip
-            icon={<IconClockPlay size="14px" color={theme.palette.orange?.dark || '#d84315'} />}
-            label="Sesi Aktif Real-Time"
+            icon={<IconUsers size="13px" color={theme.palette.primary.main} />}
+            label={`${monitoringList.length} Guru`}
             size="small"
             sx={{
               fontWeight: 600,
-              fontSize: '0.75rem',
-              bgcolor: 'orange.light',
-              color: 'orange.dark',
-              height: '26px',
-              borderRadius: '8px'
+              fontSize: '0.7rem',
+              bgcolor: 'primary.light',
+              color: 'primary.main',
+              height: '24px',
+              borderRadius: '6px'
             }}
           />
         </Stack>
@@ -167,156 +103,210 @@ export default function TeacherMonitoringTable({ monitoringList = [] }) {
                   }
                 }}
               >
-                <TableCell sx={{ pl: 2.5 }}>Guru & Mapel</TableCell>
-                <TableCell>Kelas & Jam</TableCell>
-                <TableCell>Materi Pembelajaran</TableCell>
-                <TableCell>Status KBM</TableCell>
-                <TableCell align="right" sx={{ pr: 2.5 }}>Tindakan</TableCell>
+                <TableCell sx={{ pl: 2.5, width: '32%' }}>Guru & NIP</TableCell>
+                <TableCell sx={{ width: '24%' }}>Beban KBM</TableCell>
+                <TableCell sx={{ width: '20%' }}>Modul Ajar (RPP)</TableCell>
+                <TableCell sx={{ width: '14%' }}>Supervisi</TableCell>
+                <TableCell align="right" sx={{ pr: 2.5, width: '10%' }}>Aksi</TableCell>
               </TableRow>
             </TableHead>
 
             <TableBody>
-              {monitoringList.map((item) => {
-                const initials = item.teacherName
-                  .replace(/^(Drs\.|Dr\.|H\.|Hj\.)\s*/, '')
-                  .split(' ')
-                  .map((n) => n[0])
-                  .filter(Boolean)
-                  .slice(0, 2)
-                  .join('');
-
-                return (
-                  <TableRow
-                    key={item.id}
-                    hover
-                    sx={{
-                      transition: 'background-color 0.12s ease',
-                      '& td': {
-                        py: 1.5,
-                        borderBottom: `1px solid ${theme.palette.grey[200]}`
-                      },
-                      '& td:not(:last-of-type)': {
-                        borderRight: `1px solid ${theme.palette.grey[200]}`
-                      },
-                      '&:last-child td': {
-                        borderBottom: 0
-                      }
-                    }}
-                  >
-                    {/* 1. Guru & Mapel */}
-                    <TableCell sx={{ pl: 2.5 }}>
-                      <Stack direction="row" spacing={1.5} alignItems="center">
-                        <Avatar
-                          sx={{
-                            width: 34,
-                            height: 34,
-                            bgcolor: 'primary.light',
-                            color: 'primary.dark',
-                            fontWeight: 600,
-                            fontSize: '0.8rem'
-                          }}
-                        >
-                          {initials}
-                        </Avatar>
-                        <Box sx={{ minWidth: 0 }}>
-                          <Typography
-                            variant="subtitle2"
-                            sx={{
-                              fontWeight: 600,
-                              color: 'grey.900',
-                              fontSize: '0.85rem'
-                            }}
-                          >
-                            {item.teacherName}
-                          </Typography>
-                          <Typography variant="caption" sx={{ color: 'grey.500', display: 'block' }}>
-                            {item.subject}
-                          </Typography>
-                        </Box>
-                      </Stack>
-                    </TableCell>
-
-                    {/* 2. Kelas & Jam */}
-                    <TableCell>
-                      <Typography variant="body2" sx={{ fontWeight: 500, color: 'grey.800', fontSize: '0.82rem' }}>
-                        {item.className}
-                      </Typography>
-                      <Typography variant="caption" sx={{ color: 'grey.500', display: 'block' }}>
-                        {item.timeSlot}
-                      </Typography>
-                    </TableCell>
-
-                    {/* 3. Materi */}
-                    <TableCell sx={{ maxWidth: 220 }}>
-                      <Typography
-                        variant="body2"
+              {monitoringList.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} align="center" sx={{ py: 6 }}>
+                    <Paper
+                      elevation={0}
+                      sx={{
+                        p: 4,
+                        maxWidth: 380,
+                        mx: 'auto',
+                        bgcolor: 'grey.50',
+                        borderRadius: '8px',
+                        border: `1px dashed ${theme.palette.grey[300]}`
+                      }}
+                    >
+                      <Avatar
                         sx={{
-                          fontWeight: 500,
-                          color: 'grey.700',
-                          fontSize: '0.82rem',
-                          lineHeight: 1.4,
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden'
+                          width: 44,
+                          height: 44,
+                          mx: 'auto',
+                          mb: 1.5,
+                          bgcolor: 'primary.light',
+                          color: 'primary.main'
                         }}
                       >
-                        {item.topic}
+                        <IconUsers size="22px" />
+                      </Avatar>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'text.primary', mb: 0.5 }}>
+                        Belum Ada Data Guru Terdaftar
                       </Typography>
-                    </TableCell>
+                      <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
+                        Data alokasi beban mengajar dan progres pembelajaran akan tampil saat tahun ajaran aktif berjalan.
+                      </Typography>
+                    </Paper>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                monitoringList.map((item) => {
+                  const initials = (item.teacherName || 'Guru')
+                    .replace(/^(Drs\.|Dr\.|H\.|Hj\.|I\s*Made|Ni\s*Made)\s*/i, '')
+                    .split(' ')
+                    .map((n) => n[0])
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .join('');
 
-                    {/* 4. Status */}
-                    <TableCell>
-                      {getStatusChip(item.status, item.statusLabel)}
-                    </TableCell>
+                  const isRppVerified = item.rppStatus === 'verified' || item.rppStatus === 'approved';
 
-                    {/* 5. Aksi */}
-                    <TableCell align="right" sx={{ pr: 2.5 }}>
-                      {item.isSupervised && item.supervisionId ? (
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          endIcon={<IconArrowRight size="13px" />}
-                          onClick={() => navigate(`/principal/teachers/${item.supervisionId}`)}
-                          sx={{
-                            borderRadius: '8px',
-                            minHeight: 28,
-                            px: 1.25,
-                            fontSize: '0.72rem',
-                            fontWeight: 600,
-                            borderColor: 'grey.300',
-                            color: 'grey.800',
-                            '&:hover': {
-                              borderColor: 'primary.main',
+                  return (
+                    <TableRow
+                      key={item.id || item.teacherId}
+                      hover
+                      sx={{
+                        transition: 'background-color 0.12s ease',
+                        '& td': {
+                          py: 1.5,
+                          borderBottom: `1px solid ${theme.palette.grey[200]}`
+                        },
+                        '& td:not(:last-of-type)': {
+                          borderRight: `1px solid ${theme.palette.grey[200]}`
+                        },
+                        '&:last-child td': {
+                          borderBottom: 0
+                        }
+                      }}
+                    >
+                      {/* 1. Guru & NIP */}
+                      <TableCell sx={{ pl: 2.5 }}>
+                        <Stack direction="row" spacing={1.5} alignItems="center">
+                          <Avatar
+                            sx={{
+                              width: 32,
+                              height: 32,
                               bgcolor: 'primary.light',
-                              color: 'primary.main'
-                            }
+                              color: 'primary.dark',
+                              fontWeight: 600,
+                              fontSize: '0.75rem'
+                            }}
+                          >
+                            {initials || 'GR'}
+                          </Avatar>
+                          <Box sx={{ minWidth: 0 }}>
+                            <Typography
+                              variant="subtitle2"
+                              sx={{
+                                fontWeight: 600,
+                                color: 'text.primary',
+                                fontSize: '0.8125rem'
+                              }}
+                            >
+                              {item.teacherName}
+                            </Typography>
+                            {item.nip && item.nip !== '-' && (
+                              <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.7rem' }}>
+                                NIP. {item.nip}
+                              </Typography>
+                            )}
+                          </Box>
+                        </Stack>
+                      </TableCell>
+
+                      {/* 2. Beban KBM */}
+                      <TableCell>
+                        <Typography variant="body2" sx={{ color: 'text.primary', fontSize: '0.8125rem' }}>
+                          <Box component="span" sx={{ fontWeight: 600 }}>{item.coursesCount || 0}</Box> Rombel
+                          <Box component="span" sx={{ color: 'text.secondary', mx: 0.75 }}>•</Box>
+                          <Box component="span" sx={{ color: 'text.secondary' }}>{item.sessionsCompleted || 0} Sesi</Box>
+                        </Typography>
+                      </TableCell>
+
+                      {/* 3. Modul Ajar (RPP) */}
+                      <TableCell>
+                        {isRppVerified ? (
+                          <Chip
+                            icon={<IconCheck size="12px" />}
+                            label="Terverifikasi"
+                            size="small"
+                            sx={{
+                              fontWeight: 500,
+                              fontSize: '0.7rem',
+                              bgcolor: 'success.light',
+                              color: 'success.dark',
+                              borderRadius: '4px',
+                              height: '22px'
+                            }}
+                          />
+                        ) : (
+                          <Chip
+                            icon={<IconClock size="12px" />}
+                            label="Menunggu"
+                            size="small"
+                            variant="outlined"
+                            sx={{
+                              fontWeight: 500,
+                              fontSize: '0.7rem',
+                              borderColor: theme.palette.grey[300],
+                              color: 'text.secondary',
+                              borderRadius: '4px',
+                              height: '22px'
+                            }}
+                          />
+                        )}
+                      </TableCell>
+
+                      {/* 4. Status Supervisi */}
+                      <TableCell>
+                        <Chip
+                          label={item.supervisionLabel || (item.supervisionScore ? `Skor ${item.supervisionScore}` : 'Belum')}
+                          size="small"
+                          variant={item.supervisionStatus === 'none' ? 'outlined' : 'filled'}
+                          sx={{
+                            fontWeight: 500,
+                            fontSize: '0.7rem',
+                            height: '22px',
+                            borderRadius: '4px',
+                            ...(item.supervisionStatus === 'good' && {
+                              bgcolor: 'primary.light',
+                              color: 'primary.dark'
+                            }),
+                            ...(item.supervisionStatus === 'warning' && {
+                              bgcolor: 'orange.light',
+                              color: 'orange.dark'
+                            }),
+                            ...(item.supervisionStatus === 'none' && {
+                              borderColor: theme.palette.grey[300],
+                              color: 'text.secondary'
+                            })
                           }}
-                        >
-                          Buka Supervisi
-                        </Button>
-                      ) : (
+                        />
+                      </TableCell>
+
+                      {/* 5. Aksi */}
+                      <TableCell align="right" sx={{ pr: 2.5 }}>
                         <Button
                           size="small"
                           variant="text"
-                          startIcon={<IconEye size="13px" />}
+                          endIcon={<IconArrowRight size="13px" />}
                           onClick={() => navigate('/principal/teachers')}
                           sx={{
-                            borderRadius: '8px',
-                            minHeight: 28,
+                            minHeight: 26,
                             px: 1,
-                            fontSize: '0.72rem',
+                            fontSize: '0.75rem',
                             fontWeight: 500,
-                            color: 'grey.600'
+                            color: 'primary.main',
+                            '&:hover': {
+                              bgcolor: 'primary.light'
+                            }
                           }}
                         >
-                          Detail
+                          Supervisi
                         </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
             </TableBody>
           </Table>
         </TableContainer>
@@ -328,3 +318,4 @@ export default function TeacherMonitoringTable({ monitoringList = [] }) {
 TeacherMonitoringTable.propTypes = {
   monitoringList: PropTypes.array.isRequired
 };
+

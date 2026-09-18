@@ -74,3 +74,58 @@ export async function submitSupervisionApi(id, payload) {
   const response = await httpClient.post(`/supervision/${id}/submit`, payload);
   return response;
 }
+
+/**
+ * Delete supervision record
+ * @param {string} id - Supervision UUID
+ * @returns {Promise<object>}
+ */
+export async function deleteSupervisionApi(id) {
+  const response = await httpClient.delete(`/supervision/${id}`);
+  return response;
+}
+
+/**
+ * Update lesson plan status (Principal review)
+ * @param {string} id - Lesson plan UUID
+ * @param {{ status: 'PENDING' | 'VERIFIED' | 'REJECTED', feedback?: string }} payload
+ * @returns {Promise<object>}
+ */
+export async function updateLessonPlanStatusApi(id, payload) {
+  const response = await httpClient.patch(`/supervision/lesson-plans/${id}/status`, payload);
+  return response;
+}
+
+/**
+ * Get all lesson plans with optional filters
+ * @param {object} [params] - { teacherId, subjectId, academicYearId, page, limit }
+ * @returns {Promise<object>}
+ */
+export async function getLessonPlansApi(params = {}) {
+  const response = await httpClient.get('/supervision/lesson-plans', { params });
+  return response;
+}
+
+/**
+ * Get all teaching evidence (photos / videos) for a supervision
+ * @param {string} supervisionId - Supervision UUID
+ * @returns {Promise<Array<object>>}
+ */
+export async function getTeachingEvidenceApi(supervisionId) {
+  const response = await httpClient.get(`/supervisions/${supervisionId}/evidence`);
+  return response;
+}
+
+/**
+ * Upload photo evidence for a supervision (stored in bucket R2/R3)
+ * @param {string} supervisionId - Supervision UUID
+ * @param {FormData} formData - FormData containing file and description
+ * @returns {Promise<object>}
+ */
+export async function uploadTeachingEvidencePhotoApi(supervisionId, formData) {
+  const response = await httpClient.post(`/supervisions/${supervisionId}/evidence/upload`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  });
+  return response;
+}
+

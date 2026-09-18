@@ -26,14 +26,22 @@ import SupervisionAssessmentModal from './SupervisionAssessmentModal';
 import ScheduleSupervisionModal from './ScheduleSupervisionModal';
 import SupervisionDetailModal from './SupervisionDetailModal';
 import SupervisionPrintDocumentModal from './SupervisionPrintDocumentModal';
-
-import { ACTIVE_ACADEMIC_PERIOD } from './mockSupervisionData';
+import useAuth from 'hooks/useAuth';
 
 export default function PrincipalTeachers() {
   const theme = useTheme();
+  const { user } = useAuth();
   const {
     state: { borderRadius }
   } = useConfig();
+
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const isSecondSemester = now.getMonth() >= 0 && now.getMonth() <= 5;
+  const activeAcademicPeriod = {
+    year: user?.academicYear || `${isSecondSemester ? currentYear - 1 : currentYear}/${isSecondSemester ? currentYear : currentYear + 1}`,
+    semester: user?.semester || (isSecondSemester ? 'Semester Genap' : 'Semester Ganjil')
+  };
 
   // Active Tab: 0 = Matriks & Penilaian, 1 = Jadwal Kunjungan Kelas, 2 = RTL & Pembinaan
   const [activeTab, setActiveTab] = useState(0);
@@ -115,23 +123,13 @@ export default function PrincipalTeachers() {
 
   // Save new schedule
   const handleSaveSchedule = (newSchedule) => {
-    setSupervisions((prev) => [newSchedule, ...prev]);
-    showToast(`Jadwal supervisi untuk ${newSchedule.teacherName} (${newSchedule.subject}) berhasil disimpan.`);
+    fetchSupervisions();
+    showToast(`Jadwal supervisi untuk ${newSchedule.teacherName || 'Guru'} (${newSchedule.subject || 'Mapel'}) berhasil disimpan.`);
   };
 
   // Save assessment evaluation
   const handleSaveAssessment = (updatedData) => {
-    setSupervisions((prev) =>
-      prev.map((item) => {
-        if (item.id === updatedData.id) {
-          return {
-            ...item,
-            ...updatedData
-          };
-        }
-        return item;
-      })
-    );
+    fetchSupervisions();
     showToast(`Hasil penilaian supervisi berhasil diperbarui (Skor: ${updatedData.finalScore} - ${updatedData.predicate}).`);
   };
 
@@ -139,7 +137,7 @@ export default function PrincipalTeachers() {
     <Box>
       {/* 1. Official Header Title & Academic Period */}
       <SupervisionHeaderBanner
-        period={ACTIVE_ACADEMIC_PERIOD}
+        period={activeAcademicPeriod}
         onOpenScheduleModal={() => setIsScheduleOpen(true)}
         onOpenPrintModal={handleOpenAllPrint}
       />
@@ -200,7 +198,7 @@ export default function PrincipalTeachers() {
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <span>Rencana Tindak Lanjut (RTL)</span>
                 <Chip
-                  label="3 Program"
+                  label={`${supervisions.filter((s) => s.aspects?.feedback?.rencanaTindakLanjut || s.status === 'waiting_feedback' || s.status === 'completed').length} Program`}
                   size="small"
                   sx={{
                     height: 20,

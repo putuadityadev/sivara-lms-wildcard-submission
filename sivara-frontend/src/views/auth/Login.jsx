@@ -1,30 +1,23 @@
-import { Link, Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 
 // material-ui
-import useMediaQuery from '@mui/material/useMediaQuery';
-import Divider from '@mui/material/Divider';
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
+import Typography from '@mui/material/Typography';
 import Avatar from '@mui/material/Avatar';
 
 // project imports
-import AuthWrapper1 from './AuthWrapper1';
-import AuthCardWrapper from './AuthCardWrapper';
-import Logo from 'ui-component/Logo';
-import AuthFooter from 'ui-component/cards/AuthFooter';
 import AuthLogin from './AuthLogin';
 import useAuth from 'hooks/useAuth';
 import { useSchoolProfile } from 'contexts/SchoolContext';
 import Loader from 'ui-component/Loader';
 
 // assets
+import schoolBg from 'assets/images/school_bg.jpg';
 import { IconSchool } from '@tabler/icons-react';
 
-// ================================|| SIVARA LMS — LOGIN PAGE ||================================ //
+// ================================|| SIVARA LMS — MINIMALIST SPLIT LOGIN PAGE ||================================ //
 
 export default function Login() {
-  const downMD = useMediaQuery((theme) => theme.breakpoints.down('md'));
   const { isAuthenticated, isLoading, user } = useAuth();
   const { schoolProfile } = useSchoolProfile();
 
@@ -37,118 +30,212 @@ export default function Login() {
   }
 
   const schoolName = schoolProfile?.schoolName || 'SMP Negeri 6 Denpasar';
+  const activeBg = schoolProfile?.backgroundUrl || schoolBg;
 
   return (
-    <AuthWrapper1>
-      <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', justifyContent: 'space-between' }}>
-        {/* Main Centered Login Box */}
-        <Stack sx={{ justifyContent: 'center', alignItems: 'center', flex: 1, py: { xs: 3, sm: 5 } }}>
-          <Box sx={{ width: '100%', maxWidth: { xs: '92%', sm: '460px' } }}>
-            <AuthCardWrapper>
-              <Stack sx={{ alignItems: 'center', gap: 2.5 }}>
-                {/* 1. Prominent School Emblem & Branding */}
-                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
-                  {schoolProfile?.logoUrl ? (
-                    <Avatar
-                      src={schoolProfile.logoUrl}
-                      alt={schoolName}
-                      variant="rounded"
-                      sx={{
-                        width: 64,
-                        height: 64,
-                        p: 0.5,
-                        bgcolor: 'background.paper',
-                        border: '2px solid',
-                        borderColor: 'primary.light',
-                        borderRadius: '16px',
-                        boxShadow: '0 8px 24px rgba(103, 58, 183, 0.16)',
-                        '& img': {
-                          objectFit: 'contain'
-                        }
-                      }}
-                    />
-                  ) : (
-                    <Avatar
-                      variant="rounded"
-                      sx={{
-                        width: 64,
-                        height: 64,
-                        bgcolor: 'primary.main',
-                        color: 'white',
-                        borderRadius: '16px',
-                        boxShadow: '0 8px 24px rgba(103, 58, 183, 0.25)'
-                      }}
-                    >
-                      <IconSchool size="34px" />
-                    </Avatar>
-                  )}
-
-                  <Typography
-                    variant="h3"
-                    sx={{
-                      fontWeight: 600,
-                      color: 'grey.900',
-                      fontSize: { xs: '1.2rem', sm: '1.35rem' },
-                      textAlign: 'center',
-                      mt: 2,
-                      mb: 0.75,
-                      letterSpacing: '-0.01em',
-                      lineHeight: 1.25
-                    }}
-                  >
-                    {schoolName}
-                  </Typography>
-
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      color: 'primary.main',
-                      fontWeight: 500,
-                      fontSize: '0.7rem',
-                      letterSpacing: '0.08em',
-                      textTransform: 'uppercase',
-                      bgcolor: 'primary.light',
-                      px: 1.75,
-                      py: 0.4,
-                      borderRadius: '20px',
-                      display: 'inline-block'
-                    }}
-                  >
-                    Portal Sivara LMS
-                  </Typography>
-                </Box>
-
-                {/* 2. Greeting & Subtitle */}
-                <Stack sx={{ alignItems: 'center', textAlign: 'center', gap: 0.5, mb: 0.5 }}>
-                  <Typography variant={downMD ? 'h4' : 'h3'} sx={{ fontWeight: 600, color: 'grey.900' }}>
-                    Selamat Datang Kembali
-                  </Typography>
-                  <Typography variant="body2" sx={{ color: 'grey.500', fontSize: '0.85rem' }}>
-                    Masuk ke akun Anda untuk mengakses kegiatan KBM dan administrasi sekolah.
-                  </Typography>
-                </Stack>
-
-                {/* 3. Form Body */}
-                <Box sx={{ width: '100%' }}>
-                  <AuthLogin />
-                </Box>
-
-                <Divider sx={{ width: '100%', my: 0.5 }} />
-
-                {/* 4. Simple Footer Note */}
-                <Typography variant="caption" sx={{ color: 'grey.500', textAlign: 'center', fontWeight: 400 }}>
-                  Platform Sivara LMS • Terintegrasi Pembelajaran Digital
-                </Typography>
-              </Stack>
-            </AuthCardWrapper>
+    <Box
+      sx={{
+        minHeight: '100vh',
+        width: '100vw',
+        display: 'flex',
+        bgcolor: '#FFFFFF',
+        overflow: 'hidden'
+      }}
+    >
+      {/* ================= LEFT COLUMN: MINIMALIST LOGIN FORM ================= */}
+      <Box
+        sx={{
+          width: { xs: '100%', md: '50%', lg: '44%', xl: '40%' },
+          minHeight: '100vh',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          p: { xs: 3, sm: 5, md: 6, lg: 7 },
+          flexShrink: 0,
+          bgcolor: '#FFFFFF'
+        }}
+      >
+        <Box
+          sx={{
+            width: '100%',
+            maxWidth: '380px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            minHeight: { xs: 'auto', md: 'calc(100vh - 96px)' },
+            py: { xs: 2, md: 0 }
+          }}
+        >
+          {/* 1. School Header / Brand Mark (Flush with Form & Footer) */}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: { xs: 4, md: 0 } }}>
+            {schoolProfile?.logoUrl ? (
+              <Avatar
+                src={schoolProfile.logoUrl}
+                alt={schoolName}
+                sx={{
+                  width: 38,
+                  height: 38,
+                  p: 0.25,
+                  bgcolor: '#FFFFFF',
+                  border: '1px solid',
+                  borderColor: 'grey.200',
+                  borderRadius: '10px',
+                  boxShadow: 'none',
+                  '& img': { objectFit: 'contain' }
+                }}
+              />
+            ) : (
+              <Avatar
+                sx={{
+                  width: 38,
+                  height: 38,
+                  bgcolor: 'primary.main',
+                  color: '#FFFFFF',
+                  borderRadius: '10px',
+                  boxShadow: 'none'
+                }}
+              >
+                <IconSchool size="22px" />
+              </Avatar>
+            )}
+            <Box>
+              <Typography
+                variant="subtitle1"
+                sx={{
+                  fontWeight: 600,
+                  color: 'grey.900',
+                  fontSize: '0.9375rem',
+                  lineHeight: 1.2
+                }}
+              >
+                {schoolName}
+              </Typography>
+              <Typography
+                variant="caption"
+                sx={{
+                  color: 'grey.500',
+                  fontSize: '0.75rem',
+                  fontWeight: 400
+                }}
+              >
+                Sivara LMS
+              </Typography>
+            </Box>
           </Box>
-        </Stack>
 
-        {/* Outer Page Footer */}
-        <Box sx={{ px: 3, pb: 3 }}>
-          <AuthFooter />
+          {/* 2. Form Area (Aligns seamlessly with Header & Footer) */}
+          <Box sx={{ my: { xs: 2, md: 'auto' }, py: { xs: 2, md: 4 } }}>
+            <Typography
+              variant="h1"
+              sx={{
+                fontSize: { xs: '1.5rem', sm: '1.75rem' },
+                fontWeight: 600,
+                color: 'grey.900',
+                letterSpacing: '-0.02em',
+                lineHeight: 1.25,
+                mb: 0.75
+              }}
+            >
+              Masuk ke Akun
+            </Typography>
+            <Typography
+              variant="body2"
+              sx={{
+                color: 'grey.500',
+                fontSize: '0.875rem',
+                fontWeight: 400,
+                mb: 3.5,
+                lineHeight: 1.5
+              }}
+            >
+              Silakan masukkan kredensial akun Anda untuk melanjutkan.
+            </Typography>
+
+            <AuthLogin />
+          </Box>
+
+          {/* 3. Subtle Footer Note (Aligns seamlessly with Header & Form) */}
+          <Box sx={{ mt: { xs: 4, md: 0 } }}>
+            <Typography
+              variant="caption"
+              sx={{
+                color: 'grey.400',
+                fontSize: '0.75rem',
+                fontWeight: 400,
+                display: 'block'
+              }}
+            >
+              © {new Date().getFullYear()} Sivara LMS • Satuan Pendidikan Terpadu
+            </Typography>
+          </Box>
         </Box>
       </Box>
-    </AuthWrapper1>
+
+      {/* ================= RIGHT COLUMN: SCENIC SCHOOL PHOTO ================= */}
+      <Box
+        sx={{
+          display: { xs: 'none', md: 'flex' },
+          flex: 1,
+          p: { md: 2, lg: 2.5 },
+          height: '100vh',
+          overflow: 'hidden'
+        }}
+      >
+        <Box
+          sx={{
+            width: '100%',
+            height: '100%',
+            borderRadius: '20px',
+            overflow: 'hidden',
+            position: 'relative',
+            bgcolor: 'grey.100'
+          }}
+        >
+          <Box
+            component="img"
+            src={activeBg}
+            alt={schoolName}
+            sx={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              display: 'block'
+            }}
+          />
+
+          {/* Minimal Photograph Caption Badge */}
+          <Box
+            sx={{
+              position: 'absolute',
+              bottom: 24,
+              left: 24,
+              px: 2,
+              py: 1,
+              bgcolor: 'rgba(15, 23, 42, 0.6)',
+              backdropFilter: 'blur(10px)',
+              borderRadius: '10px',
+              border: '1px solid rgba(255, 255, 255, 0.15)',
+              color: '#FFFFFF'
+            }}
+          >
+            <Typography
+              variant="caption"
+              sx={{
+                color: 'rgba(255, 255, 255, 0.95)',
+                fontWeight: 500,
+                fontSize: '0.75rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.75
+              }}
+            >
+              <IconSchool size="14px" />
+              {schoolName}
+            </Typography>
+          </Box>
+        </Box>
+      </Box>
+    </Box>
   );
 }

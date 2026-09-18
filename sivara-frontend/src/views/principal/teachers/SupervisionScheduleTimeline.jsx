@@ -1,5 +1,6 @@
-// ==============================|| SIVARA LMS — SUPERVISION SCHEDULE TIMELINE (WITH CLARIFIED STAGES) ||============================== //
+// ==============================|| SIVARA LMS — JADWAL KUNJUNGAN KELAS TABLE (CLEAN & MINIMAL) ||============================== //
 
+import { useState, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useNavigate } from 'react-router-dom';
 
@@ -12,17 +13,29 @@ import Stack from '@mui/material/Stack';
 import Chip from '@mui/material/Chip';
 import Button from '@mui/material/Button';
 import Avatar from '@mui/material/Avatar';
-import Grid from '@mui/material/Grid';
-import Paper from '@mui/material/Paper';
+import TextField from '@mui/material/TextField';
+import InputAdornment from '@mui/material/InputAdornment';
+import MenuItem from '@mui/material/MenuItem';
+import Table from '@mui/material/Table';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import TableCell from '@mui/material/TableCell';
+import TableBody from '@mui/material/TableBody';
+import TableContainer from '@mui/material/TableContainer';
+import TablePagination from '@mui/material/TablePagination';
+import Tooltip from '@mui/material/Tooltip';
+import IconButton from '@mui/material/IconButton';
 
 // assets & icons
 import {
-  IconCalendar,
-  IconClock,
-  IconCheck,
+  IconSearch,
   IconArrowRight,
-  IconCircleCheck
+  IconEye,
+  IconCalendarTime,
+  IconClipboardCheck
 } from '@tabler/icons-react';
+import useConfig from 'hooks/useConfig';
+import EmptyState from 'ui-component/cards/EmptyState';
 
 export default function SupervisionScheduleTimeline({
   supervisions = [],
@@ -30,187 +43,341 @@ export default function SupervisionScheduleTimeline({
 }) {
   const theme = useTheme();
   const navigate = useNavigate();
+  const {
+    state: { borderRadius }
+  } = useConfig();
 
-  // Sort by scheduledDate ascending
-  const sorted = [...supervisions].sort((a, b) => new Date(a.scheduledDate) - new Date(b.scheduledDate));
+  // Filters
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
 
-  // Determine stage progress helper
-  const getStageStatus = (item) => {
-    if (item.status === 'completed') {
-      return {
-        stageNum: 4,
-        stageLabel: 'Tahap 4: Tuntas Disupervisi & RTL Disepakati',
-        color: 'success'
-      };
+  // Pagination
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+
+  // Filtered & Sorted Data
+  const filteredData = useMemo(() => {
+    return supervisions
+      .filter((item) => {
+        const matchSearch =
+          (item.teacherName && item.teacherName.toLowerCase().includes(searchTerm.toLowerCase())) ||
+          (item.subject && item.subject.toLowerCase().includes(searchTerm.toLowerCase())) ||
+          (item.className && item.className.toLowerCase().includes(searchTerm.toLowerCase())) ||
+          (item.nip && item.nip.includes(searchTerm));
+
+        const matchStatus =
+          statusFilter === 'all' ||
+          (statusFilter === 'scheduled' && item.status === 'scheduled') ||
+          (statusFilter === 'completed' && item.status === 'completed') ||
+          (statusFilter === 'waiting_feedback' && item.status === 'waiting_feedback');
+
+        return matchSearch && matchStatus;
+      })
+      .sort((a, b) => {
+        const dateA = a.scheduledDate && a.scheduledDate !== '-' ? new Date(a.scheduledDate) : new Date(0);
+        const dateB = b.scheduledDate && b.scheduledDate !== '-' ? new Date(b.scheduledDate) : new Date(0);
+        return dateB - dateA;
+      });
+  }, [supervisions, searchTerm, statusFilter]);
+
+  const getStatusBadge = (item) => {
+    switch (item.status) {
+      case 'completed':
+        return {
+          label: 'Selesai',
+          bgcolor: 'success.light',
+          color: 'success.dark'
+        };
+      case 'waiting_feedback':
+        return {
+          label: 'Menunggu RTL',
+          bgcolor: 'orange.light',
+          color: 'orange.dark'
+        };
+      case 'scheduled':
+        return {
+          label: 'Terjadwal',
+          bgcolor: 'primary.light',
+          color: 'primary.main'
+        };
+      default:
+        return {
+          label: 'Belum Terjadwal',
+          bgcolor: 'grey.100',
+          color: 'grey.700'
+        };
     }
-    if (item.status === 'waiting_feedback') {
-      return {
-        stageNum: 3,
-        stageLabel: 'Tahap 3: Menunggu Sesi Coaching RTL',
-        color: 'warning'
-      };
-    }
-    if (item.status === 'scheduled') {
-      return {
-        stageNum: 2,
-        stageLabel: 'Tahap 2: Menunggu Hari Kunjungan Kelas',
-        color: 'primary'
-      };
-    }
-    return {
-      stageNum: 1,
-      stageLabel: 'Tahap 1: Pra-Observasi / Penjadwalan',
-      color: 'default'
-    };
   };
 
   return (
     <Card
+      elevation={0}
       sx={{
-        p: { xs: 2.5, sm: 3 },
-        borderRadius: '8px',
+        p: { xs: 2, sm: 2.5 },
+        borderRadius: `${borderRadius}px`,
         bgcolor: 'background.paper',
-        border: `1px solid ${theme.palette.grey[200]}`,
-        boxShadow: '0 2px 10px rgba(0,0,0,0.02)'
+        border: `1px solid ${theme.palette.grey[200]}`
       }}
     >
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
+      {/* 1. Header & Quick Controls */}
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        justifyContent="space-between"
+        alignItems={{ xs: 'flex-start', sm: 'center' }}
+        spacing={2}
+        sx={{ mb: 2.5 }}
+      >
         <Box>
-          <Typography variant="h4" sx={{ fontWeight: 700, color: 'text.primary', fontSize: '1.1rem' }}>
-            Agenda & Status Tahapan Kunjungan Kelas
+          <Typography variant="h3" sx={{ fontWeight: 700, color: 'text.primary', fontSize: '1.05rem' }}>
+            Jadwal & Agenda Kunjungan Kelas
           </Typography>
           <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.25 }}>
-            Pantau sampai tahap mana proses supervisi setiap guru saat ini (Pra-Observasi ➔ Kunjungan ➔ Coaching RTL).
+            Daftar jadwal observasi tatap muka KBM guru semester berjalan.
           </Typography>
         </Box>
+
+        <Chip
+          label={`${filteredData.length} Jadwal Terdata`}
+          size="small"
+          sx={{
+            fontWeight: 600,
+            fontSize: '0.72rem',
+            bgcolor: 'primary.light',
+            color: 'primary.main',
+            borderRadius: '6px'
+          }}
+        />
       </Stack>
 
-      <Grid container spacing={2.5}>
-        {sorted.map((item) => {
-          const isCompleted = item.status === 'completed';
-          const stageInfo = getStageStatus(item);
+      {/* 2. Filter Bar */}
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems="center" sx={{ mb: 2.5 }}>
+        <TextField
+          size="small"
+          placeholder="Cari nama guru, NIP, mapel, atau rombel..."
+          value={searchTerm}
+          onChange={(e) => {
+            setSearchTerm(e.target.value);
+            setPage(0);
+          }}
+          sx={{ width: { xs: '100%', sm: 320 } }}
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <IconSearch size="16px" color={theme.palette.grey[500]} />
+              </InputAdornment>
+            )
+          }}
+        />
 
-          return (
-            <Grid size={{ xs: 12, md: 6 }} key={item.id}>
-              <Paper
-                elevation={0}
-                sx={{
-                  p: 2.5,
-                  borderRadius: '8px',
-                  bgcolor: isCompleted ? 'grey.50' : 'background.paper',
-                  border: '1.5px solid',
-                  borderColor: isCompleted ? theme.palette.grey[200] : 'primary.light',
-                  transition: 'all 0.2s ease',
-                  '&:hover': {
-                    borderColor: 'primary.main',
-                    boxShadow: '0 4px 12px rgba(103, 58, 183, 0.08)'
-                  }
-                }}
-              >
-                {/* Header info */}
-                <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1} sx={{ mb: 2 }}>
-                  <Stack direction="row" spacing={1.5} alignItems="center">
-                    <Avatar
-                      sx={{
-                        width: 44,
-                        height: 44,
-                        fontSize: '0.95rem',
-                        fontWeight: 700,
-                        bgcolor: isCompleted ? 'success.light' : 'primary.light',
-                        color: isCompleted ? 'success.dark' : 'primary.dark'
-                      }}
-                    >
-                      {item.avatar}
-                    </Avatar>
-                    <Box>
-                      <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'text.primary', fontSize: '0.95rem' }}>
-                        {item.teacherName}
-                      </Typography>
-                      <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
-                        Guru {item.subject} • Sasaran: <strong>{item.className}</strong>
-                      </Typography>
-                    </Box>
-                  </Stack>
+        <TextField
+          select
+          size="small"
+          value={statusFilter}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(0);
+          }}
+          sx={{ minWidth: 160, width: { xs: '100%', sm: 'auto' } }}
+        >
+          <MenuItem value="all">Semua Status</MenuItem>
+          <MenuItem value="scheduled">Terjadwal</MenuItem>
+          <MenuItem value="waiting_feedback">Menunggu RTL</MenuItem>
+          <MenuItem value="completed">Selesai</MenuItem>
+        </TextField>
+      </Stack>
 
-                  <Chip
-                    label={stageInfo.stageLabel.split(':')[0]}
-                    size="small"
-                    color={stageInfo.color}
-                    sx={{ fontWeight: 700, height: 22, fontSize: '0.7rem' }}
-                  />
-                </Stack>
+      {/* 3. Minimalist Sekat-Sekat Table */}
+      {filteredData.length === 0 ? (
+        <EmptyState
+          type="calendar"
+          title="Tidak Ada Jadwal Kunjungan"
+          description={
+            searchTerm || statusFilter !== 'all'
+              ? 'Tidak ada jadwal kunjungan kelas yang cocok dengan filter pencarian.'
+              : 'Belum ada jadwal observasi kelas yang diagendakan untuk periode ini.'
+          }
+          actionLabel={searchTerm || statusFilter !== 'all' ? 'Reset Filter' : undefined}
+          onAction={() => {
+            setSearchTerm('');
+            setStatusFilter('all');
+          }}
+          sx={{ py: 4 }}
+        />
+      ) : (
+        <>
+          <TableContainer sx={{ borderRadius: `${borderRadius}px`, border: `1px solid ${theme.palette.grey[200]}`, overflow: 'hidden' }}>
+            <Table size="small">
+              <TableHead sx={{ bgcolor: theme.palette.grey[50] }}>
+                <TableRow sx={{ '& th': { borderBottom: `1px solid ${theme.palette.grey[200]}`, py: 1.25 } }}>
+                  <TableCell sx={{ fontWeight: 700, width: 44, textAlign: 'center', color: 'text.secondary' }}>No</TableCell>
+                  <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Tanggal & Waktu</TableCell>
+                  <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Guru & NIP</TableCell>
+                  <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Mata Pelajaran</TableCell>
+                  <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Rombel</TableCell>
+                  <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Fokus Observasi</TableCell>
+                  <TableCell sx={{ fontWeight: 700, textAlign: 'center', color: 'text.secondary' }}>Status</TableCell>
+                  <TableCell sx={{ fontWeight: 700, textAlign: 'center', width: 140, color: 'text.secondary' }}>Aksi</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {filteredData
+                  .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
+                  .map((item, index) => {
+                    const finalIndex = page * rowsPerPage + index + 1;
+                    const statusInfo = getStatusBadge(item);
+                    const isCompleted = item.status === 'completed';
 
-                {/* Clarified 4-Stage Progress Stepper */}
-                <Box sx={{ mb: 2, p: 1.5, bgcolor: 'background.paper', borderRadius: '6px', border: `1px solid ${theme.palette.grey[200]}` }}>
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.primary', display: 'block', mb: 1, fontSize: '0.72rem' }}>
-                    Status Progres Siklus:
-                  </Typography>
+                    return (
+                      <TableRow
+                        key={item.id}
+                        hover
+                        sx={{
+                          '& td': { borderBottom: `1px solid ${theme.palette.grey[200]}`, py: 1 },
+                          '&:last-child td': { borderBottom: 0 }
+                        }}
+                      >
+                        <TableCell sx={{ textAlign: 'center', color: 'text.secondary', fontWeight: 600 }}>
+                          {finalIndex}
+                        </TableCell>
 
-                  <Grid container spacing={0.5}>
-                    {[
-                      { step: 1, label: 'RPP Guru' },
-                      { step: 2, label: 'Observasi' },
-                      { step: 3, label: 'Coaching' },
-                      { step: 4, label: 'Tuntas' }
-                    ].map((st) => {
-                      const isStepDone = stageInfo.stageNum >= st.step;
-                      const isCurrent = stageInfo.stageNum === st.step && !isCompleted;
+                        <TableCell>
+                          <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary' }}>
+                            {item.scheduledDate}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
+                            {item.scheduledTime}
+                          </Typography>
+                        </TableCell>
 
-                      return (
-                        <Grid size={{ xs: 3 }} key={st.step}>
-                          <Box
+                        <TableCell>
+                          <Typography variant="body2" sx={{ fontWeight: 700, color: 'text.primary' }}>
+                            {item.teacherName}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
+                            {item.nip !== '-' ? `NIP. ${item.nip}` : ''}
+                          </Typography>
+                        </TableCell>
+
+                        <TableCell>
+                          <Typography variant="body2">{item.subject}</Typography>
+                        </TableCell>
+
+                        <TableCell>
+                          <Chip label={item.className} size="small" variant="outlined" sx={{ height: 22, fontSize: '0.6875rem' }} />
+                        </TableCell>
+
+                        <TableCell sx={{ maxWidth: 220 }}>
+                          <Typography
+                            variant="body2"
                             sx={{
-                              textAlign: 'center',
-                              p: 0.5,
-                              borderRadius: '4px',
-                              bgcolor: isStepDone ? (isCompleted ? '#e8f5e9' : 'primary.light') : 'grey.100',
-                              color: isStepDone ? (isCompleted ? '#2e7d32' : 'primary.dark') : 'text.disabled',
-                              border: isCurrent ? `1.5px solid ${theme.palette.primary.main}` : 'none'
+                              fontSize: '0.78rem',
+                              color: 'text.secondary',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap'
                             }}
+                            title={item.topic}
                           >
-                            <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.65rem', display: 'block' }}>
-                              {isStepDone ? '✓ ' : ''}{st.label}
-                            </Typography>
-                          </Box>
-                        </Grid>
-                      );
-                    })}
-                  </Grid>
+                            {item.topic || 'Observasi Pembelajaran'}
+                          </Typography>
+                        </TableCell>
 
-                  <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 1, fontSize: '0.72rem' }}>
-                    {stageInfo.stageLabel}
-                  </Typography>
-                </Box>
+                        <TableCell sx={{ textAlign: 'center' }}>
+                          <Chip
+                            label={statusInfo.label}
+                            size="small"
+                            sx={{
+                              height: 22,
+                              fontSize: '0.6875rem',
+                              fontWeight: 600,
+                              bgcolor: statusInfo.bgcolor,
+                              color: statusInfo.color
+                            }}
+                          />
+                        </TableCell>
 
-                {/* Details Footer & Action */}
-                <Stack direction="row" justifyContent="space-between" alignItems="center">
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <IconCalendar size="15px" color={theme.palette.text.secondary} />
-                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-                      {item.scheduledDate} ({item.scheduledTime?.split('(')[0]?.trim()})
-                    </Typography>
-                  </Stack>
+                        <TableCell sx={{ textAlign: 'center' }}>
+                          <Stack direction="row" spacing={0.5} justifyContent="center">
+                            <Tooltip title="Lihat Lembar Supervisi">
+                              <IconButton
+                                size="small"
+                                onClick={() => navigate(`/principal/teachers/${item.id}`)}
+                                sx={{ color: 'text.secondary', '&:hover': { color: 'primary.main' } }}
+                              >
+                                <IconEye size="16px" />
+                              </IconButton>
+                            </Tooltip>
 
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    endIcon={<IconArrowRight size="14px" />}
-                    onClick={() => navigate(`/principal/teachers/${item.id}`)}
-                    sx={{ borderRadius: '6px', fontSize: '0.78rem', fontWeight: 700 }}
-                  >
-                    Buka Detail Page
-                  </Button>
-                </Stack>
-              </Paper>
-            </Grid>
-          );
-        })}
-      </Grid>
+                            {!isCompleted ? (
+                              <Button
+                                size="small"
+                                variant="contained"
+                                color="primary"
+                                startIcon={<IconClipboardCheck size="14px" />}
+                                onClick={() => onOpenAssessment && onOpenAssessment(item)}
+                                sx={{
+                                  fontSize: '0.7rem',
+                                  py: 0.25,
+                                  px: 1,
+                                  minHeight: 26,
+                                  borderRadius: '6px',
+                                  boxShadow: 'none',
+                                  textTransform: 'none',
+                                  whiteSpace: 'nowrap'
+                                }}
+                              >
+                                Nilai
+                              </Button>
+                            ) : (
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                color="primary"
+                                endIcon={<IconArrowRight size="13px" />}
+                                onClick={() => navigate(`/principal/teachers/${item.id}`)}
+                                sx={{
+                                  fontSize: '0.7rem',
+                                  py: 0.25,
+                                  px: 1,
+                                  minHeight: 26,
+                                  borderRadius: '6px',
+                                  textTransform: 'none',
+                                  whiteSpace: 'nowrap'
+                                }}
+                              >
+                                Detail
+                              </Button>
+                            )}
+                          </Stack>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+              </TableBody>
+            </Table>
+          </TableContainer>
+
+          <TablePagination
+            rowsPerPageOptions={[5, 10, 25]}
+            component="div"
+            count={filteredData.length}
+            rowsPerPage={rowsPerPage}
+            page={page}
+            onPageChange={(e, newPage) => setPage(newPage)}
+            onRowsPerPageChange={(e) => {
+              setRowsPerPage(parseInt(e.target.value, 10));
+              setPage(0);
+            }}
+            labelRowsPerPage="Baris per halaman:"
+            labelDisplayedRows={({ from, to, count }) => `${from}-${to} dari ${count}`}
+          />
+        </>
+      )}
     </Card>
   );
 }
 
 SupervisionScheduleTimeline.propTypes = {
   supervisions: PropTypes.array.isRequired,
-  onOpenAssessment: PropTypes.func.isRequired
+  onOpenAssessment: PropTypes.func
 };

@@ -1,5 +1,6 @@
 // ==============================|| SIVARA LMS — SUPERVISION PRINT DOCUMENT MODAL ||============================== //
 
+import { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
 
 // material-ui
@@ -22,6 +23,7 @@ import { IconPrinter, IconDownload } from '@tabler/icons-react';
 // project imports
 import Modal from 'ui-component/extended/Modal';
 import useConfig from 'hooks/useConfig';
+import { getSchoolSettingsApi } from 'api/adminSettings';
 
 export default function SupervisionPrintDocumentModal({
   open,
@@ -33,6 +35,21 @@ export default function SupervisionPrintDocumentModal({
   const {
     state: { borderRadius }
   } = useConfig();
+
+  const [schoolSetting, setSchoolSetting] = useState(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let isMounted = true;
+    getSchoolSettingsApi()
+      .then((res) => {
+        if (isMounted && res) {
+          setSchoolSetting(res?.data || res);
+        }
+      })
+      .catch((err) => console.error('Error fetching school settings for print preview:', err));
+    return () => { isMounted = false; };
+  }, [open]);
 
   if (!open) return null;
 
@@ -70,13 +87,13 @@ export default function SupervisionPrintDocumentModal({
           {/* Official School Letterhead (Kop Surat) */}
           <Box sx={{ textAlign: 'center', pb: 2, mb: 2, borderBottom: '2px double #121926' }}>
             <Typography variant="h5" sx={{ fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#121926' }}>
-              PEMERINTAH KOTA DENPASAR • DINAS PENDIDIKAN
+              PEMERINTAH {schoolSetting?.city ? schoolSetting.city.toUpperCase() : 'KOTA DENPASAR'} • DINAS PENDIDIKAN
             </Typography>
             <Typography variant="h4" sx={{ fontWeight: 800, textTransform: 'uppercase', color: '#121926' }}>
-              SMP NEGERI 1 DENPASAR
+              {schoolSetting?.schoolName || 'SMP NEGERI 6 DENPASAR'}
             </Typography>
             <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.75rem' }}>
-              Jl. Surapati No. 2, Dangin Puri, Denpasar Timur, Bali 80232 • Telp: (0361) 224422 • NSS: 201226001001
+              {schoolSetting?.address || 'Jl. Pendidikan No. 45'} • {schoolSetting?.city || 'Kota Denpasar'}{schoolSetting?.province ? `, ${schoolSetting.province}` : ''} • Telp: {schoolSetting?.phone || '(0361) 223456'} • NPSN: {schoolSetting?.npsn || '50103456'}
             </Typography>
           </Box>
 
@@ -120,7 +137,7 @@ export default function SupervisionPrintDocumentModal({
                     <TableCell sx={{ fontWeight: 700 }}>Tanggal Supervisi</TableCell>
                     <TableCell>: {supervisionItem.scheduledDate} ({supervisionItem.scheduledTime})</TableCell>
                     <TableCell sx={{ fontWeight: 700 }}>Predikat Akhir</TableCell>
-                    <TableCell>: <strong>{supervisionItem.predicate || 'Baik'}</strong> (Skor: {supervisionItem.finalScore || 85})</TableCell>
+                    <TableCell>: <strong>{supervisionItem.predicate || 'Belum Dinilai'}</strong> (Skor: {supervisionItem.finalScore != null ? supervisionItem.finalScore : '-'})</TableCell>
                   </TableRow>
                 </TableBody>
               </Table>
@@ -143,23 +160,23 @@ export default function SupervisionPrintDocumentModal({
                     <TableRow>
                       <TableCell>1</TableCell>
                       <TableCell sx={{ fontWeight: 600 }}>Telaah Perangkat Ajar (Modul Ajar & ATP)</TableCell>
-                      <TableCell align="center" sx={{ fontWeight: 700 }}>{supervisionItem.planningScore || 90}</TableCell>
-                      <TableCell>{supervisionItem.aspects?.planning?.modulAjar || 'Lengkap'}</TableCell>
+                      <TableCell align="center" sx={{ fontWeight: 700 }}>{supervisionItem.planningScore != null ? supervisionItem.planningScore : '-'}</TableCell>
+                      <TableCell>{supervisionItem.aspects?.planning?.modulAjar || (supervisionItem.planningScore ? 'Telah ditelaah' : 'Belum dinilai')}</TableCell>
                     </TableRow>
                     <TableRow>
                       <TableCell>2</TableCell>
                       <TableCell sx={{ fontWeight: 600 }}>Observasi Pelaksanaan KBM di Kelas</TableCell>
-                      <TableCell align="center" sx={{ fontWeight: 700 }}>{supervisionItem.observationScore || 88}</TableCell>
-                      <TableCell>{supervisionItem.aspects?.observation?.catatanFaktual?.slice(0, 70) || 'KBM berjalan sangat kondusif'}...</TableCell>
+                      <TableCell align="center" sx={{ fontWeight: 700 }}>{supervisionItem.observationScore != null ? supervisionItem.observationScore : '-'}</TableCell>
+                      <TableCell>{supervisionItem.aspects?.observation?.catatanFaktual ? `${supervisionItem.aspects.observation.catatanFaktual.slice(0, 70)}...` : (supervisionItem.observationScore ? 'Observasi terlaksana' : 'Belum diobservasi')}</TableCell>
                     </TableRow>
                     <TableRow sx={{ bgcolor: '#fafafa' }}>
                       <TableCell colSpan={2} sx={{ fontWeight: 700, textAlign: 'right' }}>
                         Nilai Akhir Rata-Rata:
                       </TableCell>
-                      <TableCell align="center" sx={{ fontWeight: 800, color: 'primary.main' }}>
-                        {supervisionItem.finalScore || 89}
+                      <TableCell align="center" sx={{ fontWeight: 700, color: 'primary.main' }}>
+                        {supervisionItem.finalScore != null ? supervisionItem.finalScore : '-'}
                       </TableCell>
-                      <TableCell sx={{ fontWeight: 700 }}>Predikat: {supervisionItem.predicate || 'Baik'}</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>Predikat: {supervisionItem.predicate || 'Belum Ada'}</TableCell>
                     </TableRow>
                   </TableBody>
                 </Table>
@@ -172,7 +189,7 @@ export default function SupervisionPrintDocumentModal({
                 </Typography>
                 <Typography variant="body2" sx={{ fontSize: '0.8125rem', lineHeight: 1.5 }}>
                   {supervisionItem.aspects?.feedback?.rencanaTindakLanjut ||
-                    'Mengikuti Pelatihan Mandiri Platform Merdeka Mengajar (PMM) dan diskusi komunitas belajar sekolah.'}
+                    'Rencana tindak lanjut belum dirumuskan atau belum diinput oleh supervisor.'}
                 </Typography>
               </Box>
             </Box>
@@ -241,17 +258,17 @@ export default function SupervisionPrintDocumentModal({
 
               <Box sx={{ textAlign: 'center', width: 240 }}>
                 <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>
-                  Denpasar, {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+                  {schoolSetting?.city ? schoolSetting.city.replace('Kota ', '').replace('Kabupaten ', '') : 'Denpasar'}, {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
                 </Typography>
                 <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>
-                  Kepala SMP Negeri 1 Denpasar,
+                  Kepala {schoolSetting?.schoolName || 'SMP Negeri 6 Denpasar'},
                 </Typography>
                 <Box sx={{ height: 60 }} />
                 <Typography variant="body2" sx={{ fontWeight: 700, textDecoration: 'underline' }}>
-                  Dr. I Wayan Suartana, M.Pd.
+                  {schoolSetting?.headmasterName || 'Dra. Hj. Sri Wahyuni, M.Pd.'}
                 </Typography>
                 <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>
-                  NIP. 19740315 199802 1 003
+                  NIP. {schoolSetting?.headmasterNip || '19680512 199403 2 001'}
                 </Typography>
               </Box>
             </Stack>
