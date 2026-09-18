@@ -184,13 +184,9 @@ export default function NavCollapse({ menu, level, parentId }) {
                 <Typography
                   ref={ref}
                   noWrap
-                  variant={isSelected || anchorEl ? 'h5' : 'body1'}
                   variant={isSelected || anchorEl ? 'subtitle1' : 'body1'}
                   sx={{
                     color: 'inherit',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    width: 120
                     fontSize: '0.875rem',
                     fontWeight: isSelected || anchorEl ? 600 : 400,
                     lineHeight: 1.5
