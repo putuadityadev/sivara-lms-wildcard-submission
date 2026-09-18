@@ -11,6 +11,7 @@ import { LessonPlan } from '../entities/lesson-plan.entity';
 import {
   CreateLessonPlanDto,
   UpdateLessonPlanDto,
+  UpdateLessonPlanStatusDto,
   LessonPlanResponseDto,
 } from '../dto/lesson-plan';
 import { User, UserRole } from '../../user/entities/user.entity';
@@ -332,6 +333,34 @@ export class LessonPlanService {
 
     // Generate presigned URL (valid for 1 hour)
     return this.storageService.getPresignedUrl(lessonPlan.filePath, 3600);
+  }
+
+  /**
+   * Update lesson plan review status & feedback (Principal only)
+   */
+  async updateStatus(
+    id: string,
+    updateStatusDto: UpdateLessonPlanStatusDto,
+    principalId: string,
+  ): Promise<LessonPlanResponseDto> {
+    const lessonPlan = await this.lessonPlanRepository.findOne({
+      where: { id },
+      relations: ['teacher', 'subject', 'academicYear'],
+    });
+
+    if (!lessonPlan) {
+      throw new NotFoundException(`Lesson plan with ID "${id}" not found`);
+    }
+
+    lessonPlan.status = updateStatusDto.status;
+    if (updateStatusDto.feedback !== undefined) {
+      lessonPlan.feedback = updateStatusDto.feedback;
+    }
+    lessonPlan.verifiedBy = principalId;
+    lessonPlan.verifiedAt = new Date();
+
+    const updated = await this.lessonPlanRepository.save(lessonPlan);
+    return LessonPlanResponseDto.fromEntity(updated);
   }
 
   /**

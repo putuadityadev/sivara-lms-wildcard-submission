@@ -71,6 +71,18 @@ export class LessonPlanResponseDto {
   @ApiProperty({ type: AcademicYearInfoDto })
   academicYear: AcademicYearInfoDto;
 
+  @ApiProperty({ example: 'VERIFIED' })
+  status: string;
+
+  @ApiProperty({ example: 'Modul ajar sudah memenuhi kriteria Kurikulum Merdeka.', required: false })
+  feedback?: string;
+
+  @ApiProperty({ example: 'uuid-principal-id', required: false })
+  verifiedBy?: string;
+
+  @ApiProperty({ example: '2024-03-15T08:00:00Z', required: false })
+  verifiedAt?: Date;
+
   @ApiProperty({ example: '2024-03-15T08:00:00Z' })
   createdAt: Date;
 
@@ -86,6 +98,10 @@ export class LessonPlanResponseDto {
     dto.fileName = lessonPlan.fileName;
     dto.fileSize = lessonPlan.fileSize;
     dto.mimeType = lessonPlan.mimeType;
+    dto.status = lessonPlan.status || 'VERIFIED';
+    dto.feedback = lessonPlan.feedback;
+    dto.verifiedBy = lessonPlan.verifiedBy;
+    dto.verifiedAt = lessonPlan.verifiedAt;
     dto.createdAt = lessonPlan.createdAt;
     dto.updatedAt = lessonPlan.updatedAt;
 

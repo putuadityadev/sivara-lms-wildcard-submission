@@ -112,6 +112,32 @@ export class LessonPlan {
     this.mimeType = val;
   }
 
+  @Column({ type: 'varchar', length: 50, default: 'VERIFIED' })
+  status: string;
+
+  @Column({ type: 'text', nullable: true })
+  feedback?: string;
+
+  @Column({ name: 'verified_by', type: 'uuid', nullable: true })
+  verifiedBy?: string;
+
+  get verified_by(): string | undefined {
+    return this.verifiedBy;
+  }
+  set verified_by(val: string | undefined) {
+    this.verifiedBy = val;
+  }
+
+  @Column({ name: 'verified_at', type: 'timestamp', nullable: true })
+  verifiedAt?: Date;
+
+  get verified_at(): Date | undefined {
+    return this.verifiedAt;
+  }
+  set verified_at(val: Date | undefined) {
+    this.verifiedAt = val;
+  }
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

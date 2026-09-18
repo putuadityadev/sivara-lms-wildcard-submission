@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Put,
+  Patch,
   Delete,
   Body,
   Param,
@@ -38,6 +39,7 @@ import { LessonPlanService } from '../services/lesson-plan.service';
 import {
   CreateLessonPlanDto,
   UpdateLessonPlanDto,
+  UpdateLessonPlanStatusDto,
   LessonPlanResponseDto,
 } from '../dto/lesson-plan';
 
@@ -450,5 +452,38 @@ export class LessonPlanController {
   ): Promise<{ downloadUrl: string }> {
     const downloadUrl = await this.lessonPlanService.getDownloadUrl(id);
     return { downloadUrl };
+  }
+
+  /**
+   * Update lesson plan status (Principal review)
+   */
+  @Patch(':id/status')
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.PRINCIPAL, UserRole.ADMIN)
+  @ApiOperation({
+    summary: 'Review and update lesson plan status',
+    description:
+      'Allows principals to approve (VERIFIED) or reject with feedback notes (REJECTED) a lesson plan.',
+  })
+  @ApiParam({
+    name: 'id',
+    type: String,
+    description: 'Lesson plan ID (UUID)',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Lesson plan status updated successfully',
+    type: LessonPlanResponseDto,
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Lesson plan not found',
+  })
+  async updateStatus(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() updateStatusDto: UpdateLessonPlanStatusDto,
+    @CurrentUser() user: User,
+  ): Promise<LessonPlanResponseDto> {
+    return this.lessonPlanService.updateStatus(id, updateStatusDto, user.id);
   }
 }

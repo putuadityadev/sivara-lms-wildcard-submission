@@ -850,13 +850,48 @@ export class DashboardService {
         where: { teacher_id: teacher.id },
       });
 
+      // Check latest real supervision score
+      const latestSup = await this.supervisionRepository.findOne({
+        where: { teacher_id: teacher.id },
+        order: { createdAt: 'DESC' },
+        relations: ['responses'],
+      });
+
+      let supervisionScore: number | null = null;
+      if (latestSup) {
+        try {
+          const scoreRow = await this.supervisionRepository.manager
+            .createQueryBuilder()
+            .select('percentage')
+            .from('supervision_scores', 's')
+            .where('"supervisionId" = :supId', { supId: latestSup.id })
+            .getRawOne();
+
+          if (scoreRow?.percentage != null) {
+            supervisionScore = Number(scoreRow.percentage);
+          } else if (latestSup.responses && latestSup.responses.length > 0) {
+            const responseScores = latestSup.responses.map((r) => Number(r.responseScore) || 0);
+            const avgScore = responseScores.reduce((a, b) => a + b, 0) / responseScores.length;
+            supervisionScore = Math.round(avgScore * 10) / 10;
+          }
+        } catch {
+          if (latestSup.responses && latestSup.responses.length > 0) {
+            const responseScores = latestSup.responses.map((r) => Number(r.responseScore) || 0);
+            const avgScore = responseScores.reduce((a, b) => a + b, 0) / responseScores.length;
+            supervisionScore = Math.round(avgScore * 10) / 10;
+          }
+        }
+      }
+      const supervisionStatus = latestSup?.status || 'NOT_SCHEDULED';
+
       teacherPerformance.push({
         teacherId: teacher.id,
         teacherName: teacher.fullName,
         coursesCount: tCourses.length,
         sessionsCompleted: tSessionsDone,
         attendanceRate: 95.0,
-        supervisionScore: 90.0,
+        supervisionScore: supervisionScore,
+        supervisionStatus: supervisionStatus,
         rppStatus: rppCount > 0 ? 'VERIFIED' : 'PENDING',
       });
     }
