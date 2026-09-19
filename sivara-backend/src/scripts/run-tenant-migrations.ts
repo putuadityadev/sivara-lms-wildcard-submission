@@ -98,7 +98,8 @@ async function runMigrationsForTenant(tenant: Tenant) {
     username: process.env.DB_USERNAME,
     password: process.env.DB_PASSWORD,
     database: tenant.database_name,
-    migrations: [resolve(__dirname, '../database/migrations/*.ts')],
+    migrations: [resolve(__dirname, '../database/migrations/*{.ts,.js}')],
+    migrationsTransactionMode: 'each',
     migrationsTableName: 'migrations',
   });
 

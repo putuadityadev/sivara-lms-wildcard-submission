@@ -153,8 +153,9 @@ export class StudentService {
       sortOrder = 'DESC',
     } = query;
 
-    // Get academic year from context
-    const academicYearId = AcademicYearContextService.getAcademicYearId();
+    // Get academic year from context (optional if not configured yet)
+    const academicYearId =
+      AcademicYearContextService.getContext()?.academicYearId;
 
     // Build query
     const queryBuilder = this.studentRepository

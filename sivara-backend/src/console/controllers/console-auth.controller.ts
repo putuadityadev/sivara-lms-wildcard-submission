@@ -28,7 +28,7 @@ import { ConsoleGuard } from '../guards/console.guard';
 import { CurrentSuperAdmin } from '../decorators/current-super-admin.decorator';
 
 @ApiTags('Console Authentication')
-@Controller('api/console/auth')
+@Controller('console/auth')
 export class ConsoleAuthController {
   constructor(private readonly consoleAuthService: ConsoleAuthService) {}
 

@@ -16,7 +16,7 @@ import {
 
 @ApiTags('Console Dashboard')
 @ApiBearerAuth()
-@Controller('api/console/dashboard')
+@Controller('console/dashboard')
 @UseGuards(ConsoleGuard)
 export class ConsoleDashboardController {
   constructor(

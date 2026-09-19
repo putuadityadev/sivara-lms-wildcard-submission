@@ -266,7 +266,12 @@ export class TenantProvisioningService {
       if (fs.existsSync(migrationsPath)) {
         migrationFiles = fs
           .readdirSync(migrationsPath)
-          .filter((file) => file.endsWith('.ts') || file.endsWith('.js'))
+          .filter(
+            (file) =>
+              !file.endsWith('.d.ts') &&
+              !file.endsWith('.map') &&
+              (file.endsWith('.ts') || file.endsWith('.js')),
+          )
           .map((file) => path.join(migrationsPath, file));
       }
     } catch (error) {
@@ -282,6 +287,7 @@ export class TenantProvisioningService {
       database: databaseName,
       entities: TenantEntities,
       migrations: migrationFiles,
+      migrationsTransactionMode: 'each',
       synchronize: false,
       logging: this.configService.get<string>('NODE_ENV') !== 'production',
     };
@@ -292,7 +298,9 @@ export class TenantProvisioningService {
       await tenantDataSource.initialize();
       this.logger.log(`Connected to tenant database: ${databaseName}`);
 
-      const migrations = await tenantDataSource.runMigrations();
+      const migrations = await tenantDataSource.runMigrations({
+        transaction: 'each',
+      });
       this.logger.log(`Ran ${migrations.length} migrations on ${databaseName}`);
 
       return tenantDataSource;

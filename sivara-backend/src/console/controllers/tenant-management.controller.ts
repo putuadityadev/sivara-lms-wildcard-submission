@@ -39,7 +39,7 @@ import { CurrentSuperAdmin } from '../decorators/current-super-admin.decorator';
 
 @ApiTags('Tenant Management')
 @ApiBearerAuth()
-@Controller('api/console/tenants')
+@Controller('console/tenants')
 @UseGuards(ConsoleGuard)
 export class TenantManagementController {
   constructor(

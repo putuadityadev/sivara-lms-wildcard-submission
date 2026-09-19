@@ -37,7 +37,7 @@ export class AddMaterialOwnershipAndCourseId1776630000000
       DO $$
       BEGIN
         IF NOT EXISTS (
-          SELECT 1 FROM pg_constraint WHERE conname = 'FK_materials_created_by'
+          SELECT 1 FROM pg_constraint WHERE LOWER(conname) = 'fk_materials_created_by'
         ) THEN
           ALTER TABLE materials 
           ADD CONSTRAINT FK_materials_created_by 

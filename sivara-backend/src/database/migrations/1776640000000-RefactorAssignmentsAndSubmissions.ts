@@ -152,7 +152,7 @@ export class RefactorAssignmentsAndSubmissions1776640000000
         END LOOP;
 
         IF NOT EXISTS (
-          SELECT 1 FROM pg_constraint WHERE conname = 'FK_assignment_submissions_assignment_id'
+          SELECT 1 FROM pg_constraint WHERE LOWER(conname) = 'fk_assignment_submissions_assignment_id'
         ) THEN
           ALTER TABLE assignment_submissions 
           ADD CONSTRAINT FK_assignment_submissions_assignment_id 
