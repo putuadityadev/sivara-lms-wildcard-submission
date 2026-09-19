@@ -43,6 +43,7 @@ import {
 
 import AnimateButton from 'ui-component/extended/AnimateButton';
 import useConfig from 'hooks/useConfig';
+import { useAcademicYear, ACADEMIC_YEAR_EVENTS } from 'contexts/AcademicYearContext';
 
 // Modals from academic
 import ClassFormModal from '../academic/ClassFormModal';
@@ -63,6 +64,7 @@ export default function AdminClassesPage() {
   const {
     state: { borderRadius }
   } = useConfig();
+  const { openOnboardingModal } = useAcademicYear();
 
   // State
   const [classes, setClasses] = useState([]);
@@ -141,6 +143,15 @@ export default function AdminClassesPage() {
 
   useEffect(() => {
     loadData();
+
+    const handleYearUpdate = () => {
+      loadData();
+    };
+
+    window.addEventListener(ACADEMIC_YEAR_EVENTS.UPDATED, handleYearUpdate);
+    return () => {
+      window.removeEventListener(ACADEMIC_YEAR_EVENTS.UPDATED, handleYearUpdate);
+    };
   }, [loadData]);
 
   // Filtered classes
@@ -179,6 +190,10 @@ export default function AdminClassesPage() {
 
   // Handlers
   const handleOpenAdd = () => {
+    if (!activeAcademicYear?.id) {
+      openOnboardingModal();
+      return;
+    }
     setClassToEdit(null);
     setIsClassModalOpen(true);
   };
@@ -194,6 +209,12 @@ export default function AdminClassesPage() {
   };
 
   const handleSaveClass = async (payload) => {
+    if (!classToEdit?.id && !activeAcademicYear?.id) {
+      openOnboardingModal();
+      showToast('Tahun Ajaran aktif belum dikonfigurasi. Silakan atur tahun ajaran terlebih dahulu.', 'warning');
+      return;
+    }
+
     try {
       if (classToEdit?.id) {
         await updateClassApi(classToEdit.id, {
@@ -209,7 +230,7 @@ export default function AdminClassesPage() {
           name: payload.name,
           level: payload.level,
           room: payload.room,
-          academic_year_id: activeAcademicYear?.id || undefined,
+          academic_year_id: activeAcademicYear.id,
           max_students: payload.max_students,
           homeroom_teacher_id: payload.homeroom_teacher_id || null
         });
@@ -336,6 +357,46 @@ export default function AdminClassesPage() {
           )}
         </Stack>
       </Card>
+
+      {/* Missing Academic Year Warning Banner */}
+      {!activeAcademicYear && !isLoading && (
+        <Alert
+          severity="warning"
+          icon={<IconAlertCircle size="20px" />}
+          sx={{
+            mb: 3,
+            borderRadius: `${borderRadius}px`,
+            border: '1px solid',
+            borderColor: 'warning.light',
+            alignItems: 'center',
+            '& .MuiAlert-message': { width: '100%' }
+          }}
+          action={
+            <Button
+              color="warning"
+              variant="contained"
+              size="small"
+              onClick={openOnboardingModal}
+              sx={{
+                borderRadius: `${borderRadius}px`,
+                fontWeight: 600,
+                textTransform: 'none',
+                boxShadow: 'none',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              + Atur Tahun Ajaran Sekarang
+            </Button>
+          }
+        >
+          <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'warning.dark' }}>
+            Tahun Ajaran Aktif Belum Dikonfigurasi
+          </Typography>
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            Seluruh data rombel kelas, jadwal KBM, dan absensi terikat dengan tahun ajaran aktif. Silakan lakukan konfigurasi awal terlebih dahulu.
+          </Typography>
+        </Alert>
+      )}
 
       {/* 2. Search & Filter Bar */}
       <Paper

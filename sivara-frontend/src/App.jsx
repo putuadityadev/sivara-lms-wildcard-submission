@@ -9,6 +9,7 @@ import NavigationScroll from 'layout/NavigationScroll';
 import ThemeCustomization from 'themes';
 import { AuthProvider } from 'contexts/AuthContext';
 import { SchoolProvider } from 'contexts/SchoolContext';
+import { AcademicYearProvider } from 'contexts/AcademicYearContext';
 import { isConsoleSubdomain } from 'utils/subdomain';
 import ConsoleApp from 'console/ConsoleApp';
 
@@ -32,7 +33,9 @@ export default function App() {
       <NavigationScroll>
         <SchoolProvider>
           <AuthProvider>
-            <RouterProvider router={router} />
+            <AcademicYearProvider>
+              <RouterProvider router={router} />
+            </AcademicYearProvider>
           </AuthProvider>
         </SchoolProvider>
       </NavigationScroll>
