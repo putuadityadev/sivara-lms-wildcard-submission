@@ -77,6 +77,7 @@ export default function AdminSubjectsPage() {
 
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [subjectToDelete, setSubjectToDelete] = useState(null);
+  const [isSeeding, setIsSeeding] = useState(false);
 
   // Toast
   const [toast, setToast] = useState({
@@ -138,8 +139,7 @@ export default function AdminSubjectsPage() {
     const coreCount = subjects.filter((s) => s.category === 'Wajib Nasional').length;
     const mulokCount = subjects.filter((s) => s.category === 'Muatan Lokal').length;
     const electiveCount = subjects.filter((s) => s.category === 'Pilihan').length;
-    const totalHours = subjects.reduce((sum, s) => sum + (s.weeklyHours || 4), 0);
-
+    const totalHours = subjects.reduce((sum, s) => sum + (s.weeklyHours || 0), 0);
     return { total, coreCount, mulokCount, electiveCount, totalHours };
   }, [subjects]);
 
@@ -161,12 +161,15 @@ export default function AdminSubjectsPage() {
 
   const handleApplyKurikulumMerdeka = async () => {
     try {
+      setIsSeeding(true);
       await seedKurikulumMerdekaApi();
       showToast('10 Mata Pelajaran Standar Kurikulum Merdeka (Fase D) berhasil dimuat dan disimpan!');
       await loadData();
     } catch (err) {
       console.error('Error seeding Kurikulum Merdeka:', err);
       showToast(err?.message || 'Gagal memuat template Kurikulum Merdeka.', 'error');
+    } finally {
+      setIsSeeding(false);
     }
   };
 
@@ -222,12 +225,12 @@ export default function AdminSubjectsPage() {
       >
         <Stack
           direction={{ xs: 'column', md: 'row' }}
-          spacing={2}
+          spacing={{ xs: 2, md: 3 }}
           justifyContent="space-between"
           alignItems={{ xs: 'flex-start', md: 'center' }}
         >
-          <Box>
-            <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 0.5 }}>
+          <Box sx={{ minWidth: 0, flex: 1, pr: { md: 2 } }}>
+            <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 0.5, flexWrap: 'wrap', gap: 1 }}>
               <Typography variant="h2" sx={{ fontWeight: 600, color: 'grey.900', fontSize: { xs: '1.25rem', sm: '1.4rem' } }}>
                 Manajemen Mata Pelajaran
               </Typography>
@@ -237,57 +240,88 @@ export default function AdminSubjectsPage() {
                 sx={{
                   height: 24,
                   fontSize: '0.72rem',
-                  fontWeight: 500,
+                  fontWeight: 600,
                   bgcolor: 'secondary.light',
                   color: 'secondary.dark'
                 }}
               />
             </Stack>
-            <Typography variant="body2" sx={{ color: 'grey.600' }}>
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
               Kelola struktur kurikulum, alokasi beban jam mengajar mingguan, dan kriteria ketuntasan mata pelajaran.
             </Typography>
           </Box>
 
-          <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap', gap: 1 }}>
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            spacing={1.5}
+            alignItems="center"
+            sx={{
+              width: { xs: '100%', sm: 'auto' },
+              flexShrink: 0,
+              alignSelf: { xs: 'stretch', md: 'center' }
+            }}
+          >
             {/* 1-Click Starter Pack */}
             <Button
               variant="outlined"
               color="secondary"
-              startIcon={<IconSparkles size="16px" />}
+              startIcon={isSeeding ? <CircularProgress size={16} color="inherit" /> : <IconSparkles size="18px" />}
               onClick={handleApplyKurikulumMerdeka}
+              disabled={isSeeding}
               sx={{
-                borderRadius: '8px',
-                minHeight: '40px',
+                borderRadius: `${borderRadius}px`,
+                height: 40,
                 px: 2,
-                fontWeight: 500
+                fontWeight: 600,
+                whiteSpace: 'nowrap',
+                width: { xs: '100%', sm: 'auto' },
+                borderWidth: '1.5px',
+                borderColor: 'secondary.main',
+                '&:hover': {
+                  borderWidth: '1.5px',
+                  borderColor: 'secondary.dark',
+                  bgcolor: 'secondary.light'
+                }
               }}
             >
-              Template Mapel (1-Click)
+              {isSeeding ? 'Memuat...' : 'Template Mapel (1-Click)'}
             </Button>
 
             {/* Tambah Mapel */}
-            <AnimateButton>
+            <AnimateButton sx={{ width: { xs: '100%', sm: 'auto' } }}>
               <Button
                 variant="contained"
                 color="secondary"
                 startIcon={<IconPlus size="18px" />}
                 onClick={handleOpenAdd}
                 sx={{
-                  borderRadius: '8px',
-                  minHeight: '40px',
+                  borderRadius: `${borderRadius}px`,
+                  height: 40,
                   px: 2.5,
-                  fontWeight: 500,
+                  fontWeight: 600,
+                  whiteSpace: 'nowrap',
+                  width: { xs: '100%', sm: 'auto' },
                   boxShadow: 'none'
                 }}
               >
-                + Tambah Mapel
+                Tambah Mapel
               </Button>
             </AnimateButton>
           </Stack>
         </Stack>
 
         {/* Quick Summary Chips */}
-        <Stack direction="row" spacing={1} sx={{ mt: 2.5, flexWrap: 'wrap', gap: 1 }}>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            mt: 2.5,
+            pt: 2,
+            borderTop: `1px solid ${theme.palette.grey[100]}`,
+            flexWrap: 'wrap',
+            gap: 1
+          }}
+        >
           <Chip
             icon={<IconBooks size="15px" color={theme.palette.primary.main} />}
             label={`Wajib Nasional: ${stats.coreCount} Mapel`}

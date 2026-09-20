@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback } from 'react';
 // material-ui
 import { useTheme } from '@mui/material/styles';
 import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
@@ -488,185 +489,255 @@ export default function AdminUsers() {
       ) : (
         /* ================= CONDITION 2: LIST TABLE VIEW ================= */
         <>
-          {/* Header Title & Top Actions */}
-          <Stack
-            direction={{ xs: 'column', sm: 'row' }}
-            justifyContent="space-between"
-            alignItems={{ xs: 'flex-start', sm: 'center' }}
-            spacing={2}
-            sx={{ mb: 3 }}
+          {/* Header Title, Actions & Navigation Tabs Card */}
+          <Card
+            elevation={0}
+            sx={{
+              p: { xs: 2.5, sm: 3 },
+              pb: { xs: 1, sm: 1 },
+              mb: 3,
+              borderRadius: `${borderRadius}px`,
+              border: `1px solid ${theme.palette.grey[200]}`,
+              bgcolor: 'background.paper'
+            }}
           >
-            <Box>
-              <Typography variant="h3" sx={{ fontWeight: 600, color: 'text.primary', mb: 0.5 }}>
-                Manajemen Pengguna
-              </Typography>
-              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                Kelola direktori civitas sekolah: akun Siswa, Guru, dan Tenaga Kependidikan beserta otentikasi login.
-              </Typography>
-            </Box>
+            <Stack
+              direction={{ xs: 'column', md: 'row' }}
+              spacing={{ xs: 2, md: 3 }}
+              justifyContent="space-between"
+              alignItems={{ xs: 'flex-start', md: 'center' }}
+            >
+              <Box sx={{ minWidth: 0, flex: 1, pr: { md: 2 } }}>
+                <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 0.5, flexWrap: 'wrap', gap: 1 }}>
+                  <Typography variant="h2" sx={{ fontWeight: 600, color: 'grey.900', fontSize: { xs: '1.25rem', sm: '1.4rem' } }}>
+                    Manajemen Pengguna
+                  </Typography>
+                  <Chip
+                    label={`${(studentTotal || students.length) + teachers.length + staff.length + principals.length} Pengguna Terdaftar`}
+                    size="small"
+                    sx={{
+                      height: 24,
+                      fontSize: '0.72rem',
+                      fontWeight: 600,
+                      bgcolor: 'secondary.light',
+                      color: 'secondary.dark'
+                    }}
+                  />
+                </Stack>
+                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                  Kelola direktori civitas sekolah: akun Siswa, Guru, Tenaga Kependidikan, dan Kepala Sekolah beserta otentikasi login.
+                </Typography>
+              </Box>
 
-            <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">
-              <Button
-                variant="outlined"
-                color="secondary"
-                startIcon={<IconRefresh size="18px" />}
-                onClick={handleRefreshAll}
-                disabled={isLoading || isStudentsLoading}
-                sx={{ borderRadius: '8px', minHeight: '40px' }}
-              >
-                Segarkan
-              </Button>
-
-              <Button
-                variant="outlined"
-                color="secondary"
-                startIcon={<IconFileUpload size="18px" />}
-                onClick={() => {
-                  setImportUserType(currentUserType);
-                  setIsImportModalOpen(true);
-                }}
+              <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                spacing={1.5}
+                alignItems="center"
                 sx={{
-                  borderRadius: '8px',
-                  minHeight: '40px',
-                  px: 2,
-                  fontWeight: 500
+                  width: { xs: '100%', sm: 'auto' },
+                  flexShrink: 0,
+                  alignSelf: { xs: 'stretch', md: 'center' }
                 }}
               >
-                Import CSV
-              </Button>
-
-              <AnimateButton>
                 <Button
-                  variant="contained"
+                  variant="outlined"
                   color="secondary"
-                  startIcon={<IconUserPlus size="18px" />}
-                  onClick={handleOpenCreateModal}
+                  startIcon={<IconRefresh size="18px" />}
+                  onClick={handleRefreshAll}
+                  disabled={isLoading || isStudentsLoading}
                   sx={{
-                    borderRadius: '8px',
-                    minHeight: '40px',
-                    px: 2.5,
-                    fontWeight: 500,
-                    boxShadow: 'none'
+                    borderRadius: `${borderRadius}px`,
+                    height: 40,
+                    px: 2,
+                    fontWeight: 600,
+                    whiteSpace: 'nowrap',
+                    width: { xs: '100%', sm: 'auto' },
+                    borderWidth: '1.5px',
+                    borderColor: 'secondary.main',
+                    '&:hover': {
+                      borderWidth: '1.5px',
+                      borderColor: 'secondary.dark',
+                      bgcolor: 'secondary.light'
+                    }
                   }}
                 >
-                  {activeTab === 0
-                    ? '+ Tambah Siswa'
-                    : activeTab === 1
-                      ? '+ Tambah Guru'
-                      : activeTab === 2
-                        ? '+ Tambah Tendik'
-                        : '+ Tambah Kepala Sekolah'}
+                  Segarkan
                 </Button>
-              </AnimateButton>
+
+                <Button
+                  variant="outlined"
+                  color="secondary"
+                  startIcon={<IconFileUpload size="18px" />}
+                  onClick={() => {
+                    setImportUserType(currentUserType);
+                    setIsImportModalOpen(true);
+                  }}
+                  sx={{
+                    borderRadius: `${borderRadius}px`,
+                    height: 40,
+                    px: 2,
+                    fontWeight: 600,
+                    whiteSpace: 'nowrap',
+                    width: { xs: '100%', sm: 'auto' },
+                    borderWidth: '1.5px',
+                    borderColor: 'secondary.main',
+                    '&:hover': {
+                      borderWidth: '1.5px',
+                      borderColor: 'secondary.dark',
+                      bgcolor: 'secondary.light'
+                    }
+                  }}
+                >
+                  Import CSV
+                </Button>
+
+                <AnimateButton sx={{ width: { xs: '100%', sm: 'auto' } }}>
+                  <Button
+                    variant="contained"
+                    color="secondary"
+                    startIcon={<IconUserPlus size="18px" />}
+                    onClick={handleOpenCreateModal}
+                    sx={{
+                      borderRadius: `${borderRadius}px`,
+                      height: 40,
+                      px: 2.5,
+                      fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                      width: { xs: '100%', sm: 'auto' },
+                      boxShadow: 'none'
+                    }}
+                  >
+                    {activeTab === 0
+                      ? 'Tambah Siswa'
+                      : activeTab === 1
+                        ? 'Tambah Guru'
+                        : activeTab === 2
+                          ? 'Tambah Tendik'
+                          : 'Tambah Kepala Sekolah'}
+                  </Button>
+                </AnimateButton>
+              </Stack>
             </Stack>
-          </Stack>
 
-          {/* 4 Main Tabs: Siswa, Guru, Tenaga Kependidikan, Kepala Sekolah */}
-          <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
-            <Tabs
-              value={activeTab}
-              onChange={handleTabChange}
-              textColor="secondary"
-              indicatorColor="secondary"
-              sx={{
-                '& .MuiTab-root': {
-                  fontWeight: 500,
-                  fontSize: '0.875rem',
-                  textTransform: 'none',
-                  minHeight: '48px',
-                  px: { xs: 1.5, sm: 2.5 }
-                }
-              }}
-            >
-              {/* Tab 1: Siswa */}
-              <Tab
-                icon={<IconSchool size="18px" />}
-                iconPosition="start"
-                label={
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <span>Siswa</span>
-                    <Chip
-                      label={studentTotal || students.length}
-                      size="small"
-                      sx={{
-                        height: '20px',
-                        fontSize: '0.72rem',
-                        fontWeight: 500,
-                        bgcolor: activeTab === 0 ? 'primary.light' : 'grey.100',
-                        color: activeTab === 0 ? 'primary.dark' : 'text.secondary'
-                      }}
-                    />
-                  </Stack>
-                }
-              />
+            {/* 4 Main Tabs: Siswa, Guru, Tenaga Kependidikan, Kepala Sekolah */}
+            <Box sx={{ mt: 2.5, pt: 1, borderTop: `1px solid ${theme.palette.grey[100]}` }}>
+              <Tabs
+                value={activeTab}
+                onChange={handleTabChange}
+                textColor="secondary"
+                indicatorColor="secondary"
+                variant="scrollable"
+                scrollButtons="auto"
+                sx={{
+                  minHeight: 48,
+                  '& .MuiTabs-indicator': {
+                    height: 3,
+                    borderRadius: '3px 3px 0 0'
+                  },
+                  '& .MuiTab-root': {
+                    fontWeight: 600,
+                    fontSize: '0.875rem',
+                    textTransform: 'none',
+                    minHeight: 48,
+                    px: { xs: 1.5, sm: 2.5 },
+                    color: 'text.secondary',
+                    '&.Mui-selected': {
+                      color: 'secondary.dark',
+                      fontWeight: 700
+                    }
+                  }
+                }}
+              >
+                {/* Tab 1: Siswa */}
+                <Tab
+                  icon={<IconSchool size="18px" />}
+                  iconPosition="start"
+                  label={
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <span>Siswa</span>
+                      <Chip
+                        label={studentTotal || students.length}
+                        size="small"
+                        sx={{
+                          height: '20px',
+                          fontSize: '0.72rem',
+                          fontWeight: 600,
+                          bgcolor: activeTab === 0 ? 'secondary.light' : 'grey.100',
+                          color: activeTab === 0 ? 'secondary.dark' : 'text.secondary'
+                        }}
+                      />
+                    </Stack>
+                  }
+                />
 
-              {/* Tab 2: Guru */}
-              <Tab
-                icon={<IconUsers size="18px" />}
-                iconPosition="start"
-                label={
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <span>Guru / Pendidik</span>
-                    <Chip
-                      label={teachers.length}
-                      size="small"
-                      sx={{
-                        height: '20px',
-                        fontSize: '0.72rem',
-                        fontWeight: 500,
-                        bgcolor: activeTab === 1 ? 'primary.light' : 'grey.100',
-                        color: activeTab === 1 ? 'primary.dark' : 'text.secondary'
-                      }}
-                    />
-                  </Stack>
-                }
-              />
+                {/* Tab 2: Guru */}
+                <Tab
+                  icon={<IconUsers size="18px" />}
+                  iconPosition="start"
+                  label={
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <span>Guru / Pendidik</span>
+                      <Chip
+                        label={teachers.length}
+                        size="small"
+                        sx={{
+                          height: '20px',
+                          fontSize: '0.72rem',
+                          fontWeight: 600,
+                          bgcolor: activeTab === 1 ? 'secondary.light' : 'grey.100',
+                          color: activeTab === 1 ? 'secondary.dark' : 'text.secondary'
+                        }}
+                      />
+                    </Stack>
+                  }
+                />
 
-              {/* Tab 3: Tendik */}
-              <Tab
-                icon={<IconBriefcase size="18px" />}
-                iconPosition="start"
-                label={
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <span>Tenaga Kependidikan</span>
-                    <Chip
-                      label={staff.length}
-                      size="small"
-                      sx={{
-                        height: '20px',
-                        fontSize: '0.72rem',
-                        fontWeight: 500,
-                        bgcolor: activeTab === 2 ? 'primary.light' : 'grey.100',
-                        color: activeTab === 2 ? 'primary.dark' : 'text.secondary'
-                      }}
-                    />
-                  </Stack>
-                }
-              />
+                {/* Tab 3: Tendik */}
+                <Tab
+                  icon={<IconBriefcase size="18px" />}
+                  iconPosition="start"
+                  label={
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <span>Tenaga Kependidikan</span>
+                      <Chip
+                        label={staff.length}
+                        size="small"
+                        sx={{
+                          height: '20px',
+                          fontSize: '0.72rem',
+                          fontWeight: 600,
+                          bgcolor: activeTab === 2 ? 'secondary.light' : 'grey.100',
+                          color: activeTab === 2 ? 'secondary.dark' : 'text.secondary'
+                        }}
+                      />
+                    </Stack>
+                  }
+                />
 
-              {/* Tab 4: Kepala Sekolah */}
-              <Tab
-                icon={<IconAward size="18px" />}
-                iconPosition="start"
-                label={
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <span>Kepala Sekolah</span>
-                    <Chip
-                      label={principals.length}
-                      size="small"
-                      sx={{
-                        height: '20px',
-                        fontSize: '0.72rem',
-                        fontWeight: 500,
-                        bgcolor: activeTab === 3 ? 'primary.light' : 'grey.100',
-                        color: activeTab === 3 ? 'primary.dark' : 'text.secondary'
-                      }}
-                    />
-                  </Stack>
-                }
-              />
-            </Tabs>
-          </Box>
+                {/* Tab 4: Kepala Sekolah */}
+                <Tab
+                  icon={<IconAward size="18px" />}
+                  iconPosition="start"
+                  label={
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <span>Kepala Sekolah</span>
+                      <Chip
+                        label={principals.length}
+                        size="small"
+                        sx={{
+                          height: '20px',
+                          fontSize: '0.72rem',
+                          fontWeight: 600,
+                          bgcolor: activeTab === 3 ? 'secondary.light' : 'grey.100',
+                          color: activeTab === 3 ? 'secondary.dark' : 'text.secondary'
+                        }}
+                      />
+                    </Stack>
+                  }
+                />
+              </Tabs>
+            </Box>
+          </Card>
 
           {/* Tab Content Panels */}
           {activeTab === 0 && (
