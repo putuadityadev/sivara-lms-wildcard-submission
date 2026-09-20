@@ -4,6 +4,7 @@ import { Navigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Avatar from '@mui/material/Avatar';
+import Tooltip from '@mui/material/Tooltip';
 
 // project imports
 import AuthLogin from './AuthLogin';
@@ -13,6 +14,7 @@ import Loader from 'ui-component/Loader';
 
 // assets
 import schoolBg from 'assets/images/school_bg.jpg';
+import sivaraLogo from 'assets/images/sivara_logo.png';
 import { IconSchool } from '@tabler/icons-react';
 
 // ================================|| SIVARA LMS — MINIMALIST SPLIT LOGIN PAGE ||================================ //
@@ -67,60 +69,96 @@ export default function Login() {
             py: { xs: 2, md: 0 }
           }}
         >
-          {/* 1. School Header / Brand Mark (Flush with Form & Footer) */}
+          {/* 1. Co-Branded Header: School Logo | Sivara Logo & Brand */}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: { xs: 4, md: 0 } }}>
-            {schoolProfile?.logoUrl ? (
-              <Avatar
-                src={schoolProfile.logoUrl}
-                alt={schoolName}
+            {/* School Logo */}
+            <Tooltip title={schoolName} arrow placement="bottom-start">
+              {schoolProfile?.logoUrl ? (
+                <Avatar
+                  src={schoolProfile.logoUrl}
+                  alt={schoolName}
+                  sx={{
+                    width: 38,
+                    height: 38,
+                    p: 0.25,
+                    bgcolor: '#FFFFFF',
+                    border: '1px solid',
+                    borderColor: 'grey.200',
+                    borderRadius: '10px',
+                    boxShadow: 'none',
+                    cursor: 'default',
+                    '& img': { objectFit: 'contain' }
+                  }}
+                />
+              ) : (
+                <Avatar
+                  sx={{
+                    width: 38,
+                    height: 38,
+                    bgcolor: 'primary.main',
+                    color: '#FFFFFF',
+                    borderRadius: '10px',
+                    boxShadow: 'none',
+                    cursor: 'default'
+                  }}
+                >
+                  <IconSchool size="22px" />
+                </Avatar>
+              )}
+            </Tooltip>
+
+            {/* Thin Elegant Vertical Separator Line */}
+            <Box
+              sx={{
+                width: '1px',
+                height: 26,
+                bgcolor: 'grey.300',
+                mx: 0.25
+              }}
+            />
+
+            {/* Sivara Brand: Logo + Name */}
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+              <Box
+                component="img"
+                src={sivaraLogo}
+                alt="Sivara LMS"
                 sx={{
                   width: 38,
                   height: 38,
-                  p: 0.25,
-                  bgcolor: '#FFFFFF',
-                  border: '1px solid',
-                  borderColor: 'grey.200',
                   borderRadius: '10px',
-                  boxShadow: 'none',
-                  '& img': { objectFit: 'contain' }
+                  objectFit: 'contain',
+                  boxShadow: '0 2px 8px rgba(103, 58, 183, 0.15)'
                 }}
               />
-            ) : (
-              <Avatar
-                sx={{
-                  width: 38,
-                  height: 38,
-                  bgcolor: 'primary.main',
-                  color: '#FFFFFF',
-                  borderRadius: '10px',
-                  boxShadow: 'none'
-                }}
-              >
-                <IconSchool size="22px" />
-              </Avatar>
-            )}
-            <Box>
-              <Typography
-                variant="subtitle1"
-                sx={{
-                  fontWeight: 600,
-                  color: 'grey.900',
-                  fontSize: '0.9375rem',
-                  lineHeight: 1.2
-                }}
-              >
-                {schoolName}
-              </Typography>
-              <Typography
-                variant="caption"
-                sx={{
-                  color: 'grey.500',
-                  fontSize: '0.75rem',
-                  fontWeight: 400
-                }}
-              >
-                Sivara LMS
-              </Typography>
+              <Box>
+                <Typography
+                  variant="subtitle1"
+                  sx={{
+                    fontWeight: 700,
+                    color: 'grey.900',
+                    fontSize: '1rem',
+                    lineHeight: 1.2,
+                    letterSpacing: '-0.01em'
+                  }}
+                >
+                  Sivara LMS
+                </Typography>
+                {schoolName && (
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      color: 'grey.500',
+                      fontSize: '0.75rem',
+                      fontWeight: 400,
+                      display: 'block',
+                      lineHeight: 1.1
+                    }}
+                  >
+                    {schoolName}
+                  </Typography>
+                )}
+              </Box>
             </Box>
           </Box>
 
