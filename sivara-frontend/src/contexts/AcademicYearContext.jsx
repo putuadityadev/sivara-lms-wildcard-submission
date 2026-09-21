@@ -3,6 +3,7 @@
 import PropTypes from 'prop-types';
 import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { getActiveAcademicYearApi } from 'api/adminAcademic';
+import { ACADEMIC_YEAR_STORAGE_KEY } from 'api/httpClient';
 import useAuth from 'hooks/useAuth';
 import AcademicYearOnboardingModal from 'ui-component/onboarding/AcademicYearOnboardingModal';
 
@@ -26,6 +27,7 @@ export function AcademicYearProvider({ children }) {
   const fetchActiveYear = useCallback(async () => {
     if (!isAuthenticated) {
       setIsLoading(false);
+      localStorage.removeItem(ACADEMIC_YEAR_STORAGE_KEY);
       return;
     }
 
@@ -36,9 +38,11 @@ export function AcademicYearProvider({ children }) {
 
       if (yearData && yearData.id) {
         setActiveAcademicYear(yearData);
+        localStorage.setItem(ACADEMIC_YEAR_STORAGE_KEY, yearData.id);
         setIsOnboardingOpen(false);
       } else {
         setActiveAcademicYear(null);
+        localStorage.removeItem(ACADEMIC_YEAR_STORAGE_KEY);
         // Only automatically pop open onboarding modal for administrators
         if (isAdmin) {
           setIsOnboardingOpen(true);
@@ -47,6 +51,7 @@ export function AcademicYearProvider({ children }) {
     } catch (err) {
       console.warn('[AcademicYearProvider] Could not load active academic year:', err?.message);
       setActiveAcademicYear(null);
+      localStorage.removeItem(ACADEMIC_YEAR_STORAGE_KEY);
       if (isAdmin) {
         setIsOnboardingOpen(true);
       }
@@ -62,8 +67,9 @@ export function AcademicYearProvider({ children }) {
   // 2. Listen for global academic year update events
   useEffect(() => {
     const handleGlobalUpdate = (event) => {
-      if (event?.detail) {
+      if (event?.detail && event.detail.id) {
         setActiveAcademicYear(event.detail);
+        localStorage.setItem(ACADEMIC_YEAR_STORAGE_KEY, event.detail.id);
       } else {
         fetchActiveYear();
       }
@@ -75,9 +81,23 @@ export function AcademicYearProvider({ children }) {
     };
   }, [fetchActiveYear]);
 
+  // Switch academic year (for viewing historical terms or activating new one)
+  const switchAcademicYear = useCallback((targetYear) => {
+    if (targetYear && targetYear.id) {
+      setActiveAcademicYear(targetYear);
+      localStorage.setItem(ACADEMIC_YEAR_STORAGE_KEY, targetYear.id);
+      window.dispatchEvent(
+        new CustomEvent(ACADEMIC_YEAR_EVENTS.UPDATED, { detail: targetYear })
+      );
+    }
+  }, []);
+
   // Handle successful onboarding setup
   const handleOnboardingSuccess = (newYear) => {
     setActiveAcademicYear(newYear);
+    if (newYear?.id) {
+      localStorage.setItem(ACADEMIC_YEAR_STORAGE_KEY, newYear.id);
+    }
     setIsOnboardingOpen(false);
     window.dispatchEvent(
       new CustomEvent(ACADEMIC_YEAR_EVENTS.UPDATED, { detail: newYear })
@@ -92,9 +112,10 @@ export function AcademicYearProvider({ children }) {
       isOnboardingOpen,
       openOnboardingModal: () => setIsOnboardingOpen(true),
       closeOnboardingModal: () => setIsOnboardingOpen(false),
-      refreshActiveAcademicYear: fetchActiveYear
+      refreshActiveAcademicYear: fetchActiveYear,
+      switchAcademicYear,
     }),
-    [activeAcademicYear, isLoading, isOnboardingOpen, fetchActiveYear]
+    [activeAcademicYear, isLoading, isOnboardingOpen, fetchActiveYear, switchAcademicYear]
   );
 
   return (

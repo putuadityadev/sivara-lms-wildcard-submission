@@ -2,11 +2,13 @@
 import {
   IconSettings,
   IconUsers,
-  IconBuildingArch,
   IconLayoutDashboard,
   IconSchool,
   IconBooks,
-  IconBriefcase
+  IconBriefcase,
+  IconCalendarTime,
+  IconCertificate,
+  IconAward
 } from '@tabler/icons-react';
 
 // ==============================|| SIVARA LMS — ADMIN MENU ITEMS ||============================== //
@@ -22,6 +24,14 @@ const adminMenu = {
       type: 'item',
       url: '/admin/dashboard',
       icon: IconLayoutDashboard,
+      breadcrumbs: false
+    },
+    {
+      id: 'admin-academic-years',
+      title: 'Periode Akademik',
+      type: 'item',
+      url: '/admin/academic-years',
+      icon: IconCalendarTime,
       breadcrumbs: false
     },
     {
@@ -54,6 +64,22 @@ const adminMenu = {
       type: 'item',
       url: '/admin/academic',
       icon: IconBriefcase,
+      breadcrumbs: false
+    },
+    {
+      id: 'admin-gradebook',
+      title: 'Buku Nilai & Rapor',
+      type: 'item',
+      url: '/admin/gradebook',
+      icon: IconCertificate,
+      breadcrumbs: false
+    },
+    {
+      id: 'admin-promotion',
+      title: 'Kenaikan & Kelulusan',
+      type: 'item',
+      url: '/admin/promotion',
+      icon: IconAward,
       breadcrumbs: false
     },
     {

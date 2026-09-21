@@ -32,10 +32,13 @@ const PrincipalReportsPage = Loadable(lazy(() => import('views/principal/reports
 
 // 4. Admin Views
 const AdminDashboardPage = Loadable(lazy(() => import('views/admin/dashboard')));
+const AdminAcademicYearsPage = Loadable(lazy(() => import('views/admin/academic-years')));
 const AdminUsersPage = Loadable(lazy(() => import('views/admin/users')));
 const AdminClassesPage = Loadable(lazy(() => import('views/admin/classes')));
 const AdminSubjectsPage = Loadable(lazy(() => import('views/admin/subjects')));
 const AdminAcademicPage = Loadable(lazy(() => import('views/admin/academic')));
+const AdminGradebookPage = Loadable(lazy(() => import('views/admin/gradebook')));
+const AdminPromotionPage = Loadable(lazy(() => import('views/admin/promotion')));
 const AdminSettingsPage = Loadable(lazy(() => import('views/admin/settings')));
 
 // 5. Shared Views
@@ -190,6 +193,10 @@ const MainRoutes = {
       element: <AdminDashboardPage />
     },
     {
+      path: 'admin/academic-years',
+      element: <AdminAcademicYearsPage />
+    },
+    {
       path: 'admin/users',
       element: <AdminUsersPage />
     },
@@ -204,6 +211,14 @@ const MainRoutes = {
     {
       path: 'admin/academic',
       element: <AdminAcademicPage />
+    },
+    {
+      path: 'admin/gradebook',
+      element: <AdminGradebookPage />
+    },
+    {
+      path: 'admin/promotion',
+      element: <AdminPromotionPage />
     },
     {
       path: 'admin/settings',

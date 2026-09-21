@@ -9,6 +9,7 @@ import Chip from '@mui/material/Chip';
 import LogoSection from '../LogoSection';
 import ProfileSection from './ProfileSection';
 import NotificationSection from './NotificationSection';
+import AcademicYearSwitcher from './AcademicYearSwitcher';
 import useAuth from 'hooks/useAuth';
 import { handlerDrawerOpen, useGetMenuMaster } from 'api/menu';
 
@@ -81,6 +82,9 @@ export default function Header() {
           }}
         />
       </Box>
+
+      {/* Academic Year Switcher (Term isolation selector) */}
+      <AcademicYearSwitcher />
 
       <Box sx={{ flexGrow: 1 }} />
 

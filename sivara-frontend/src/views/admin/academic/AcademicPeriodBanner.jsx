@@ -1,6 +1,7 @@
 // ==============================|| ACADEMIC PERIOD SLEEK HEADER ||============================== //
 
 import PropTypes from 'prop-types';
+import { useNavigate } from 'react-router-dom';
 
 // material-ui
 import Box from '@mui/material/Box';
@@ -10,16 +11,26 @@ import Stack from '@mui/material/Stack';
 import Chip from '@mui/material/Chip';
 
 // assets & icons
-import { IconCalendarTime, IconCircleCheck } from '@tabler/icons-react';
+import {
+  IconCalendarTime,
+  IconCircleCheck,
+  IconCertificate,
+  IconAward,
+} from '@tabler/icons-react';
 
-export default function AcademicPeriodBanner({ period, onOpenPeriodModal }) {
+export default function AcademicPeriodBanner({
+  period,
+  onOpenPeriodModal
+}) {
+  const navigate = useNavigate();
+
   if (!period) return null;
 
   return (
     <Stack
-      direction={{ xs: 'column', sm: 'row' }}
+      direction={{ xs: 'column', md: 'row' }}
       justifyContent="space-between"
-      alignItems={{ xs: 'flex-start', sm: 'center' }}
+      alignItems={{ xs: 'flex-start', md: 'center' }}
       spacing={1.5}
       sx={{ mb: 2.5 }}
     >
@@ -39,35 +50,79 @@ export default function AcademicPeriodBanner({ period, onOpenPeriodModal }) {
               fontWeight: 500,
               bgcolor: 'secondary.light',
               color: 'secondary.dark',
-              '& .MuiChip-icon': { color: 'inherit' }
+              '& .MuiChip-icon': { color: 'inherit' },
             }}
           />
         </Stack>
       </Box>
 
-      {/* Action: Edit Period Modal */}
-      <Button
-        variant="outlined"
-        color="secondary"
-        size="small"
-        startIcon={<IconCalendarTime size="16px" />}
-        onClick={onOpenPeriodModal}
-        sx={{
-          borderRadius: '8px',
-          minHeight: 36,
-          px: 2,
-          fontWeight: 500,
-          fontSize: '0.8125rem',
-          whiteSpace: 'nowrap'
-        }}
-      >
-        Atur Periode KBM
-      </Button>
+      {/* Action Buttons: Quick Navigation to Dedicated Sidebar Pages */}
+      <Stack direction="row" spacing={1} flexWrap="wrap" sx={{ gap: { xs: 1, sm: 0 } }}>
+        <Button
+          variant="outlined"
+          color="primary"
+          size="small"
+          startIcon={<IconCertificate size={16} />}
+          onClick={() => navigate('/admin/gradebook')}
+          sx={{
+            borderRadius: '8px',
+            minHeight: 36,
+            px: 1.8,
+            fontWeight: 600,
+            fontSize: '0.8125rem',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          Buku Nilai & Rapor
+        </Button>
+
+        <Button
+          variant="outlined"
+          color="success"
+          size="small"
+          startIcon={<IconAward size={16} />}
+          onClick={() => navigate('/admin/promotion')}
+          sx={{
+            borderRadius: '8px',
+            minHeight: 36,
+            px: 1.8,
+            fontWeight: 600,
+            fontSize: '0.8125rem',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          Kenaikan Kelas
+        </Button>
+
+        <Button
+          variant="outlined"
+          color="secondary"
+          size="small"
+          startIcon={<IconCalendarTime size={16} />}
+          onClick={() => {
+            if (onOpenPeriodModal) {
+              onOpenPeriodModal();
+            } else {
+              navigate('/admin/academic-years');
+            }
+          }}
+          sx={{
+            borderRadius: '8px',
+            minHeight: 36,
+            px: 1.8,
+            fontWeight: 500,
+            fontSize: '0.8125rem',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          Periode Akademik
+        </Button>
+      </Stack>
     </Stack>
   );
 }
 
 AcademicPeriodBanner.propTypes = {
   period: PropTypes.object.isRequired,
-  onOpenPeriodModal: PropTypes.func.isRequired
+  onOpenPeriodModal: PropTypes.func,
 };

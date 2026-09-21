@@ -29,8 +29,41 @@ export async function activateAcademicYearApi(id) {
   return await httpClient.patch(`/academic-years/${id}/activate`);
 }
 
+export async function updateAcademicYearStatusApi(id, status) {
+  return await httpClient.patch(`/academic-years/${id}/status`, { status });
+}
+
 export async function deleteAcademicYearApi(id) {
   return await httpClient.delete(`/academic-years/${id}`);
+}
+
+// ==============================|| 1.1 GRADEBOOK & RAPOR DIGITAL ||============================== //
+
+export async function freezeGradesApi(academicYearId) {
+  const res = await httpClient.post(`/academic-years/${academicYearId}/freeze-grades`);
+  return res?.data !== undefined ? res.data : res;
+}
+
+export async function getStudentReportCardApi(academicYearId, studentId) {
+  const res = await httpClient.get(`/academic-years/${academicYearId}/report-cards/student/${studentId}`);
+  return res?.data !== undefined ? res.data : res;
+}
+
+export async function getClassGradebookApi(academicYearId, classId) {
+  const res = await httpClient.get(`/academic-years/${academicYearId}/grades/class/${classId}`);
+  return res?.data !== undefined ? res.data : res;
+}
+
+// ==============================|| 1.2 CLASS PROMOTION ENGINE ||============================== //
+
+export async function getPromotionEligibilityApi(academicYearId) {
+  const res = await httpClient.get(`/academic-years/${academicYearId}/promotion/eligibility`);
+  return res?.data !== undefined ? res.data : res;
+}
+
+export async function executePromotionApi(academicYearId, payload) {
+  const res = await httpClient.post(`/academic-years/${academicYearId}/promotion/execute`, payload);
+  return res?.data !== undefined ? res.data : res;
 }
 
 // ==============================|| 2. CLASSES / ROMBEL ||============================== //

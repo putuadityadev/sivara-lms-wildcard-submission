@@ -36,6 +36,7 @@ import axios from 'axios';
 export const AUTH_TOKEN_KEY = 'sivara_access_token';
 export const AUTH_REFRESH_TOKEN_KEY = 'sivara_refresh_token';
 export const AUTH_USER_KEY = 'sivara_active_user_session';
+export const ACADEMIC_YEAR_STORAGE_KEY = 'sivara_active_academic_year_id';
 
 // ==============================|| AUTH EVENTS ||============================== //
 
@@ -100,6 +101,12 @@ httpClient.interceptors.request.use(
       config.headers.Authorization = `Bearer ${token}`;
     }
 
+    // Inject Academic Year Context header if present in localStorage
+    const activeYearId = localStorage.getItem(ACADEMIC_YEAR_STORAGE_KEY);
+    if (activeYearId && !config.headers['X-Academic-Year-Id']) {
+      config.headers['X-Academic-Year-Id'] = activeYearId;
+    }
+
     return config;
   },
   (error) => {
@@ -131,6 +138,7 @@ function clearSessionAndNotify() {
   localStorage.removeItem(AUTH_TOKEN_KEY);
   localStorage.removeItem(AUTH_REFRESH_TOKEN_KEY);
   localStorage.removeItem(AUTH_USER_KEY);
+  localStorage.removeItem(ACADEMIC_YEAR_STORAGE_KEY);
   window.dispatchEvent(new CustomEvent(AUTH_EVENTS.UNAUTHORIZED));
 }
 

@@ -21,6 +21,8 @@ import AssignTeacherCellModal from './AssignTeacherCellModal';
 import ClassFormModal from './ClassFormModal';
 import SubjectFormModal from './SubjectFormModal';
 import DeleteAcademicDialog from './DeleteAcademicDialog';
+import ClassGradebookModal from './ClassGradebookModal';
+import PromotionWizardModal from './PromotionWizardModal';
 
 // API services
 import {
@@ -70,6 +72,8 @@ export default function AdminAcademic() {
 
   // Modals state
   const [isPeriodModalOpen, setIsPeriodModalOpen] = useState(false);
+  const [isGradebookOpen, setIsGradebookOpen] = useState(false);
+  const [isPromotionOpen, setIsPromotionOpen] = useState(false);
 
   // Quick Cell Assign Modal
   const [isCellModalOpen, setIsCellModalOpen] = useState(false);
@@ -493,6 +497,8 @@ export default function AdminAcademic() {
       <AcademicPeriodBanner
         period={academicPeriod}
         onOpenPeriodModal={() => setIsPeriodModalOpen(true)}
+        onOpenGradebook={() => setIsGradebookOpen(true)}
+        onOpenPromotion={() => setIsPromotionOpen(true)}
       />
 
       {/* Fetch Error Warning Banner */}
@@ -563,6 +569,26 @@ export default function AdminAcademic() {
         item={itemToDelete}
         type={deleteType}
         onConfirmDelete={handleConfirmDelete}
+      />
+
+      {/* Gradebook & Rapor Modal */}
+      <ClassGradebookModal
+        open={isGradebookOpen}
+        onClose={() => setIsGradebookOpen(false)}
+        academicYear={academicPeriod}
+        classes={classes}
+        onRefreshPeriod={loadAcademicData}
+      />
+
+      {/* Promotion Wizard Modal */}
+      <PromotionWizardModal
+        open={isPromotionOpen}
+        onClose={() => setIsPromotionOpen(false)}
+        academicYear={academicPeriod}
+        onSuccess={() => {
+          showToast('Kenaikan kelas berhasil diproses!', 'success');
+          loadAcademicData();
+        }}
       />
 
       {/* Snackbar Toast Feedback */}
