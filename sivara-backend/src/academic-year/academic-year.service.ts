@@ -5,7 +5,7 @@ import {
   Scope,
 } from '@nestjs/common';
 import { Repository } from 'typeorm';
-import { AcademicYear } from './entities/academic-year.entity';
+import { AcademicYear, AcademicYearStatus } from './entities/academic-year.entity';
 import { CreateAcademicYearDto } from './dto/create-academic-year.dto';
 import { UpdateAcademicYearDto } from './dto/update-academic-year.dto';
 import { AcademicYearResponseDto } from './dto/academic-year-response.dto';
@@ -14,17 +14,8 @@ import { InjectTenantRepository } from '../multi-tenant/decorators';
 /**
  * AcademicYearService - Tenant-aware service
  *
- * Migration Status: ✅ COMPLETED
- * Migration Date: 2024-01-17
- * Phase: 2 (Simple Modules)
- *
  * This service uses tenant-scoped repositories to ensure data isolation.
  * All queries are automatically scoped to the current tenant's database.
- *
- * Dependencies: None
- * Dependents: ClassModule, CourseModule
- *
- * Requirements: 3.1, 3.3 - Simple module migration with tenant-aware repositories
  */
 @Injectable({ scope: Scope.REQUEST })
 export class AcademicYearService {
@@ -54,22 +45,27 @@ export class AcademicYearService {
     const academicYearCount = await this.academicYearRepository.count();
     const isFirstAcademicYear = academicYearCount === 0;
 
-    // If is_active is explicitly true OR this is the first academic year, deactivate others
     const shouldBeActive =
       createAcademicYearDto.is_active ?? isFirstAcademicYear;
 
+    let targetStatus =
+      (createAcademicYearDto.status as AcademicYearStatus) ||
+      (shouldBeActive ? AcademicYearStatus.ACTIVE : AcademicYearStatus.PLANNED);
+
     if (shouldBeActive) {
-      // Deactivate all academic years
+      targetStatus = AcademicYearStatus.ACTIVE;
+      // Deactivate all existing academic years and mark as archived
       await this.academicYearRepository
         .createQueryBuilder()
         .update(AcademicYear)
-        .set({ is_active: false })
+        .set({ is_active: false, status: AcademicYearStatus.ARCHIVED })
         .execute();
     }
 
     const academicYear = this.academicYearRepository.create({
       ...createAcademicYearDto,
       is_active: shouldBeActive,
+      status: targetStatus,
       start_date: new Date(createAcademicYearDto.start_date),
       end_date: new Date(createAcademicYearDto.end_date),
     });
@@ -158,8 +154,19 @@ export class AcademicYearService {
     if (updateAcademicYearDto.description !== undefined) {
       updateData.description = updateAcademicYearDto.description;
     }
+    if (updateAcademicYearDto.status !== undefined) {
+      updateData.status = updateAcademicYearDto.status as AcademicYearStatus;
+      if (updateData.status === AcademicYearStatus.ACTIVE) {
+        updateData.is_active = true;
+      } else if (updateData.status === AcademicYearStatus.ARCHIVED) {
+        updateData.is_active = false;
+      }
+    }
     if (updateAcademicYearDto.is_active !== undefined) {
       updateData.is_active = updateAcademicYearDto.is_active;
+      if (updateData.is_active && !updateData.status) {
+        updateData.status = AcademicYearStatus.ACTIVE;
+      }
     }
     if (updateAcademicYearDto.start_date !== undefined) {
       updateData.start_date = new Date(updateAcademicYearDto.start_date);
@@ -168,13 +175,12 @@ export class AcademicYearService {
       updateData.end_date = new Date(updateAcademicYearDto.end_date);
     }
 
-    // If is_active is true, deactivate others
-    if (updateAcademicYearDto.is_active) {
-      // Deactivate all academic years except the current one
+    // If active, archive others
+    if (updateData.is_active) {
       await this.academicYearRepository
         .createQueryBuilder()
         .update(AcademicYear)
-        .set({ is_active: false })
+        .set({ is_active: false, status: AcademicYearStatus.ARCHIVED })
         .where('id != :id', { id })
         .execute();
     }
@@ -196,16 +202,17 @@ export class AcademicYearService {
   }
 
   async setActive(id: string): Promise<AcademicYearResponseDto> {
-    // Deactivate all academic years first
+    // Archive all academic years first
     await this.academicYearRepository
       .createQueryBuilder()
       .update(AcademicYear)
-      .set({ is_active: false })
+      .set({ is_active: false, status: AcademicYearStatus.ARCHIVED })
       .execute();
 
     // Activate the selected academic year
     const result = await this.academicYearRepository.update(id, {
       is_active: true,
+      status: AcademicYearStatus.ACTIVE,
     });
 
     if (result.affected === 0) {
@@ -221,6 +228,42 @@ export class AcademicYearService {
     }
 
     return new AcademicYearResponseDto(academicYear);
+  }
+
+  async setStatus(
+    id: string,
+    status: AcademicYearStatus,
+  ): Promise<AcademicYearResponseDto> {
+    const academicYear = await this.academicYearRepository.findOne({
+      where: { id },
+    });
+
+    if (!academicYear) {
+      throw new NotFoundException('Academic year not found');
+    }
+
+    const updateData: Partial<AcademicYear> = { status };
+
+    if (status === AcademicYearStatus.ACTIVE) {
+      // Archive all others
+      await this.academicYearRepository
+        .createQueryBuilder()
+        .update(AcademicYear)
+        .set({ is_active: false, status: AcademicYearStatus.ARCHIVED })
+        .where('id != :id', { id })
+        .execute();
+      updateData.is_active = true;
+    } else if (status === AcademicYearStatus.ARCHIVED) {
+      updateData.is_active = false;
+    }
+
+    await this.academicYearRepository.update(id, updateData);
+
+    const updated = await this.academicYearRepository.findOne({
+      where: { id },
+    });
+
+    return new AcademicYearResponseDto(updated!);
   }
 
   async remove(id: string): Promise<void> {

@@ -18,6 +18,7 @@ import { LessonPlan } from '../supervision/entities/lesson-plan.entity';
 import { AcademicYear } from '../academic-year/entities/academic-year.entity';
 import { Subject } from '../subject/entities/subject.entity';
 import { SchoolSetting } from '../school-setting/entities/school-setting.entity';
+import { AcademicYearContextService } from '../academic-year/services/academic-year-context.service';
 
 const DAY_MAP_INDO: Record<string, string> = {
   MONDAY: 'Senin',
@@ -129,9 +130,28 @@ export class DashboardService {
     });
     if (!user) throw new NotFoundException('User not found');
 
-    // Get all courses taught by this teacher
+    // Resolve target academic year from context or fallback to active database record
+    const contextYearId = AcademicYearContextService.getAcademicYearIdOrNull();
+    let targetAcademicYear: AcademicYear | null = null;
+    if (contextYearId) {
+      targetAcademicYear = await this.academicYearRepository.findOne({
+        where: { id: contextYearId },
+      });
+    }
+    if (!targetAcademicYear) {
+      targetAcademicYear = await this.academicYearRepository.findOne({
+        where: { is_active: true },
+      });
+    }
+    const targetAcademicYearId = targetAcademicYear?.id;
+
+    // Get all courses taught by this teacher in the resolved academic year
+    const courseWhere: any = { teacher_id: userId, is_active: true };
+    if (targetAcademicYearId) {
+      courseWhere.academic_year_id = targetAcademicYearId;
+    }
     const courses = await this.courseRepository.find({
-      where: { teacher_id: userId, is_active: true },
+      where: courseWhere,
       relations: ['subject', 'class', 'schedules'],
       order: { created_at: 'DESC' },
     });
@@ -244,7 +264,12 @@ export class DashboardService {
     let totalMaterials = 0;
     if (courseIds.length > 0) {
       totalMaterials = await this.materialRepository.count({
-        where: [{ course_id: In(courseIds) }, { created_by: userId }],
+        where: [
+          { course_id: In(courseIds) },
+          targetAcademicYearId
+            ? { created_by: userId, academic_year_id: targetAcademicYearId }
+            : { created_by: userId },
+        ],
       });
     }
 
@@ -480,12 +505,8 @@ export class DashboardService {
     // Sort weekly courses chronologically by day (Senin -> Jumat) then time
     recentCourses.sort((a, b) => a.dayOrder - b.dayOrder || a.time.localeCompare(b.time));
 
-    // Fetch active academic year label dynamically
-    const activeAcademicYear = await this.academicYearRepository.findOne({
-      where: { is_active: true },
-    });
-    const academicYearLabel = activeAcademicYear
-      ? `${activeAcademicYear.name} (${activeAcademicYear.semester})`
+    const academicYearLabel = targetAcademicYear
+      ? `${targetAcademicYear.name} (${targetAcademicYear.semester === 1 ? 'Semester Ganjil' : 'Semester Genap'})`
       : 'Semester Genap 2025/2026';
 
     return {
@@ -529,29 +550,64 @@ export class DashboardService {
     });
     if (!user) throw new NotFoundException('Student not found');
 
-    // Find student active enrollment
-    const enrollment = await this.enrollmentRepository.findOne({
-      where: { student_id: userId, status: EnrollmentStatus.ACTIVE },
+    // Resolve target academic year from context or fallback to active database record
+    const contextYearId = AcademicYearContextService.getAcademicYearIdOrNull();
+    let targetAcademicYear: AcademicYear | null = null;
+    if (contextYearId) {
+      targetAcademicYear = await this.academicYearRepository.findOne({
+        where: { id: contextYearId },
+      });
+    }
+    if (!targetAcademicYear) {
+      targetAcademicYear = await this.academicYearRepository.findOne({
+        where: { is_active: true },
+      });
+    }
+    const targetAcademicYearId = targetAcademicYear?.id;
+
+    // Find student active enrollment (scoped by academic year if available)
+    const enrollmentWhere: any = {
+      student_id: userId,
+      status: EnrollmentStatus.ACTIVE,
+    };
+    if (targetAcademicYearId) {
+      enrollmentWhere.class = { academic_year_id: targetAcademicYearId };
+    }
+    let enrollment = await this.enrollmentRepository.findOne({
+      where: enrollmentWhere,
       relations: ['class'],
     });
+    if (!enrollment) {
+      enrollment = await this.enrollmentRepository.findOne({
+        where: { student_id: userId, status: EnrollmentStatus.ACTIVE },
+        relations: ['class'],
+        order: { created_at: 'DESC' },
+      });
+    }
 
     const classId = enrollment?.class_id;
     let courses: Course[] = [];
     if (classId) {
+      const courseWhere: any = { class_id: classId, is_active: true };
+      if (targetAcademicYearId) {
+        courseWhere.academic_year_id = targetAcademicYearId;
+      }
       courses = await this.courseRepository.find({
-        where: { class_id: classId, is_active: true },
+        where: courseWhere,
         relations: ['subject', 'teacher', 'schedules'],
       });
     }
 
     const courseIds = courses.map((c) => c.id);
 
-    // Attendance stats for student
+    // Attendance stats for student (strictly scoped to courses in current academic year)
     let attendanceRate = 100;
     if (courseIds.length > 0) {
       const studentAtt = await this.attendanceRepository
         .createQueryBuilder('a')
+        .innerJoin('a.session', 's')
         .where('a.student_id = :userId', { userId })
+        .andWhere('s.course_id IN (:...courseIds)', { courseIds })
         .select('COUNT(*)', 'total')
         .addSelect("SUM(CASE WHEN a.status IN ('PRESENT', 'LATE') THEN 1 ELSE 0 END)", 'present')
         .getRawOne();
@@ -723,17 +779,9 @@ export class DashboardService {
       // Non-blocking
     }
 
-    let academicYearLabel = 'Semester Genap 2025/2026';
-    try {
-      const activeAcademicYear = await this.academicYearRepository.findOne({
-        where: { is_active: true },
-      });
-      if (activeAcademicYear) {
-        academicYearLabel = `${activeAcademicYear.name} (${activeAcademicYear.semester})`;
-      }
-    } catch {
-      // Non-blocking
-    }
+    const academicYearLabel = targetAcademicYear
+      ? `${targetAcademicYear.name} (${targetAcademicYear.semester === 1 ? 'Semester Ganjil' : 'Semester Genap'})`
+      : 'Semester Genap 2025/2026';
 
     return {
       student: {
@@ -763,6 +811,21 @@ export class DashboardService {
   // 3. PRINCIPAL DASHBOARD
   // ══════════════════════════════════════════════════════════════════════════════
   async getPrincipalDashboard() {
+    // Resolve target academic year from context or fallback to active database record
+    const contextYearId = AcademicYearContextService.getAcademicYearIdOrNull();
+    let activeAcademicYear: AcademicYear | null = null;
+    if (contextYearId) {
+      activeAcademicYear = await this.academicYearRepository.findOne({
+        where: { id: contextYearId },
+      });
+    }
+    if (!activeAcademicYear) {
+      activeAcademicYear = await this.academicYearRepository.findOne({
+        where: { is_active: true },
+      });
+    }
+    const targetAcademicYearId = activeAcademicYear?.id;
+
     // 1. Overview counts
     const totalTeachers = await this.userRepository.count({
       where: { role: UserRole.TEACHER, isActive: true },
@@ -771,37 +834,59 @@ export class DashboardService {
       where: { role: UserRole.STUDENT, isActive: true },
     });
     const totalClasses = await this.classRepository.count({
-      where: { is_active: true },
+      where: targetAcademicYearId
+        ? { is_active: true, academic_year_id: targetAcademicYearId }
+        : { is_active: true },
     });
     const totalCourses = await this.courseRepository.count({
-      where: { is_active: true },
-    });
-
-    const activeAcademicYear = await this.academicYearRepository.findOne({
-      where: { is_active: true },
+      where: targetAcademicYearId
+        ? { is_active: true, academic_year_id: targetAcademicYearId }
+        : { is_active: true },
     });
 
     // 2. KBM Progress
-    const totalPlannedSessions = await this.sessionRepository.count();
-    const completedSessions = await this.sessionRepository.count({
-      where: { status: SessionStatus.COMPLETED },
-    });
+    const yearCourses = targetAcademicYearId
+      ? await this.courseRepository.find({
+          where: { academic_year_id: targetAcademicYearId, is_active: true },
+          select: ['id'],
+        })
+      : await this.courseRepository.find({
+          where: { is_active: true },
+          select: ['id'],
+        });
+    const yearCourseIds = yearCourses.map((c) => c.id);
+
+    let totalPlannedSessions = 0;
+    let completedSessions = 0;
+    if (yearCourseIds.length > 0) {
+      totalPlannedSessions = await this.sessionRepository.count({
+        where: { courseId: In(yearCourseIds) },
+      });
+      completedSessions = await this.sessionRepository.count({
+        where: { courseId: In(yearCourseIds), status: SessionStatus.COMPLETED },
+      });
+    }
     const effectivePlanned = totalPlannedSessions > 0 ? totalPlannedSessions : totalCourses * 14;
     const completionRate = effectivePlanned > 0
       ? Math.round((completedSessions / effectivePlanned) * 1000) / 10
       : 0;
 
-    // Overall attendance rate
-    const attStats = await this.attendanceRepository
-      .createQueryBuilder('a')
-      .select('COUNT(*)', 'total')
-      .addSelect("SUM(CASE WHEN a.status IN ('PRESENT', 'LATE') THEN 1 ELSE 0 END)", 'present')
-      .getRawOne();
-    const totalAtt = parseInt(attStats?.total || '0', 10);
-    const presentAtt = parseInt(attStats?.present || '0', 10);
-    const averageAttendanceRate = totalAtt > 0
-      ? Math.round((presentAtt / totalAtt) * 1000) / 10
-      : 95.0;
+    // Overall attendance rate (strictly scoped to this academic year's sessions)
+    let averageAttendanceRate = 95.0;
+    if (yearCourseIds.length > 0) {
+      const attStats = await this.attendanceRepository
+        .createQueryBuilder('a')
+        .innerJoin('a.session', 's')
+        .where('s.course_id IN (:...yearCourseIds)', { yearCourseIds })
+        .select('COUNT(*)', 'total')
+        .addSelect("SUM(CASE WHEN a.status IN ('PRESENT', 'LATE') THEN 1 ELSE 0 END)", 'present')
+        .getRawOne();
+      const totalAtt = parseInt(attStats?.total || '0', 10);
+      const presentAtt = parseInt(attStats?.present || '0', 10);
+      if (totalAtt > 0) {
+        averageAttendanceRate = Math.round((presentAtt / totalAtt) * 1000) / 10;
+      }
+    }
 
     // 3. Supervision summary (current week)
     const now = new Date();
@@ -833,8 +918,12 @@ export class DashboardService {
 
     const teacherPerformance: any[] = [];
     for (const teacher of teachers) {
+      const tCourseWhere: any = { teacher_id: teacher.id, is_active: true };
+      if (targetAcademicYearId) {
+        tCourseWhere.academic_year_id = targetAcademicYearId;
+      }
       const tCourses = await this.courseRepository.find({
-        where: { teacher_id: teacher.id, is_active: true },
+        where: tCourseWhere,
       });
       const tCourseIds = tCourses.map((c) => c.id);
 
@@ -922,10 +1011,19 @@ export class DashboardService {
   async getAdminDashboard(userId: string) {
     const adminUser = await this.userRepository.findOneBy({ id: userId });
 
-    const activeYear = await this.academicYearRepository.findOne({
-      where: { is_active: true },
-      order: { created_at: 'DESC' },
-    });
+    const contextYearId = AcademicYearContextService.getAcademicYearIdOrNull();
+    let activeYear: AcademicYear | null = null;
+    if (contextYearId) {
+      activeYear = await this.academicYearRepository.findOne({
+        where: { id: contextYearId },
+      });
+    }
+    if (!activeYear) {
+      activeYear = await this.academicYearRepository.findOne({
+        where: { is_active: true },
+        order: { created_at: 'DESC' },
+      });
+    }
 
     const schoolSettings = await this.schoolSettingRepository.find({
       order: { createdAt: 'ASC' },
@@ -933,8 +1031,10 @@ export class DashboardService {
     });
     const school = schoolSettings[0] || null;
 
+    const classWhere = activeYear ? { academic_year_id: activeYear.id } : {};
     const [classesList, totalClasses] =
       await this.classRepository.findAndCount({
+        where: classWhere,
         relations: ['homeroom_teacher'],
       });
     const classesWithoutHomeroom = classesList.filter(

@@ -56,6 +56,7 @@ import { ExamResponse } from './exam/entities/exam-response.entity';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { SchoolSetting } from './school-setting/entities/school-setting.entity';
 import { SchoolSettingModule } from './school-setting/school-setting.module';
+import { StudentSemesterGrade } from './academic-year/entities/student-semester-grade.entity';
 
 /**
  * List of all central database entities
@@ -70,6 +71,7 @@ export const CentralEntities = [Tenant, SuperAdmin, AuditLog];
 export const TenantEntities = [
   User,
   AcademicYear,
+  StudentSemesterGrade,
   Subject,
   Class,
   ClassEnrollment,

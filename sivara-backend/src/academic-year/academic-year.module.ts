@@ -23,19 +23,72 @@ import { createTenantRepositoryProvider } from '../multi-tenant/providers';
  * - Academic year context management via AsyncLocalStorage
  * - Automatic academic year scoping middleware for year-scoped routes
  */
+import { StudentSemesterGrade } from './entities/student-semester-grade.entity';
+import { AcademicYearStatusGuard } from './guards/academic-year-status.guard';
+import { GradebookService } from './services/gradebook.service';
+import { PromotionService } from './services/promotion.service';
+import { Class } from '../class/entities/class.entity';
+import { ClassEnrollment } from '../class-enrollment/entities/class-enrollment.entity';
+import { Course } from '../course/entities/course.entity';
+import { CourseSession } from '../course/entities/course-session.entity';
+import { LiveCourseAttendance } from '../attendance/entities/live-course-attendance.entity';
+import { Assignment } from '../assignment/entities/assignment.entity';
+import { AssignmentSubmission } from '../assignment/entities/assignment-submission.entity';
+import { Exam } from '../exam/entities/exam.entity';
+import { ExamSession } from '../exam/entities/exam-session.entity';
+import { SchoolSetting } from '../school-setting/entities/school-setting.entity';
+import { User } from '../user/entities/user.entity';
+import { StudentProfile } from '../student/entities/student-profile.entity';
+
 @Module({
-  imports: [TypeOrmModule.forFeature([AcademicYear])],
+  imports: [
+    TypeOrmModule.forFeature([
+      AcademicYear,
+      StudentSemesterGrade,
+      Class,
+      ClassEnrollment,
+      Course,
+      CourseSession,
+      LiveCourseAttendance,
+      Assignment,
+      AssignmentSubmission,
+      Exam,
+      ExamSession,
+      SchoolSetting,
+      User,
+      StudentProfile,
+    ]),
+  ],
   controllers: [AcademicYearController],
   providers: [
     AcademicYearService,
     AcademicYearContextService,
     AcademicYearMiddleware,
+    AcademicYearStatusGuard,
+    GradebookService,
+    PromotionService,
     createTenantRepositoryProvider(AcademicYear),
+    createTenantRepositoryProvider(StudentSemesterGrade),
+    createTenantRepositoryProvider(Class),
+    createTenantRepositoryProvider(ClassEnrollment),
+    createTenantRepositoryProvider(Course),
+    createTenantRepositoryProvider(CourseSession),
+    createTenantRepositoryProvider(LiveCourseAttendance),
+    createTenantRepositoryProvider(Assignment),
+    createTenantRepositoryProvider(AssignmentSubmission),
+    createTenantRepositoryProvider(Exam),
+    createTenantRepositoryProvider(ExamSession),
+    createTenantRepositoryProvider(SchoolSetting),
+    createTenantRepositoryProvider(User),
+    createTenantRepositoryProvider(StudentProfile),
   ],
   exports: [
     AcademicYearService,
     AcademicYearContextService,
     AcademicYearMiddleware,
+    AcademicYearStatusGuard,
+    GradebookService,
+    PromotionService,
     TypeOrmModule,
   ],
 })

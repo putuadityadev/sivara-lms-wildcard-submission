@@ -78,13 +78,13 @@ export class Attendance {
   }
 
   // Session-bound Foreign Key
-  @Column({ name: 'session_id', type: 'uuid', nullable: true })
-  sessionId: string | null;
+  @Column({ name: 'session_id', type: 'uuid' })
+  sessionId: string;
 
-  get session_id(): string | null {
+  get session_id(): string {
     return this.sessionId;
   }
-  set session_id(val: string | null) {
+  set session_id(val: string) {
     this.sessionId = val;
   }
 
@@ -99,26 +99,10 @@ export class Attendance {
     this.studentId = val;
   }
 
-  // Legacy fields for backward compatibility
-  @Column({ name: 'course_id', type: 'uuid', nullable: true })
-  course_id?: string;
-
-  @Column({ name: 'academic_year_id', type: 'uuid', nullable: true })
-  academic_year_id?: string;
-
-  @Column({ name: 'session_date', type: 'date', nullable: true })
-  session_date?: Date;
-
-  @Column({ name: 'session_start', type: 'timestamp', nullable: true })
-  session_start?: Date;
-
-  @Column({ name: 'session_end', type: 'timestamp', nullable: true })
-  session_end?: Date;
-
   // Relations
   @ManyToOne(() => CourseSession, (session) => session.attendances, {
     onDelete: 'CASCADE',
-    nullable: true,
+    nullable: false,
   })
   @JoinColumn({ name: 'session_id' })
   session: CourseSession;
@@ -130,12 +114,4 @@ export class Attendance {
   @ManyToOne(() => User, { nullable: true })
   @JoinColumn({ name: 'marked_by' })
   markedByTeacher: User;
-
-  @ManyToOne(() => Course, { nullable: true })
-  @JoinColumn({ name: 'course_id' })
-  course?: Course;
-
-  @ManyToOne(() => AcademicYear, { nullable: true, onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'academic_year_id' })
-  academicYear?: AcademicYear;
 }

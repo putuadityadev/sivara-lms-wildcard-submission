@@ -58,6 +58,13 @@ export class AcademicYearResponseDto {
   is_active: boolean;
 
   @ApiProperty({
+    description: 'Lifecycle status',
+    enum: ['PLANNED', 'ACTIVE', 'GRADING_LOCKED', 'ARCHIVED'],
+    example: 'ACTIVE',
+  })
+  status: string;
+
+  @ApiProperty({
     description: 'Created timestamp',
     type: String,
     format: 'date-time',
@@ -82,6 +89,7 @@ export class AcademicYearResponseDto {
     this.end_date = academicYear.end_date;
     this.description = academicYear.description;
     this.is_active = academicYear.is_active;
+    this.status = academicYear.status || (academicYear.is_active ? 'ACTIVE' : 'ARCHIVED');
     this.created_at = academicYear.created_at;
     this.updated_at = academicYear.updated_at;
   }

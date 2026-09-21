@@ -133,16 +133,31 @@ export class AttendanceService {
       );
     }
 
-    // Check if attendance has already been recorded for this session
-    const existingAttendance = await this.attendanceRepository.findOne({
+    // Find or create course session for this date
+    let session = await this.sessionRepo.findOne({
       where: {
-        course_id: courseId,
-        session_date: sessionDateObj,
-        academic_year_id: academicYearId,
+        courseId,
+        date: sessionDateObj,
       },
     });
 
-    if (existingAttendance) {
+    if (!session) {
+      session = this.sessionRepo.create({
+        courseId,
+        title: `Sesi ${sessionDate}`,
+        sessionNumber: 1,
+        date: sessionDateObj,
+        status: SessionStatus.COMPLETED,
+      });
+      session = await this.sessionRepo.save(session);
+    }
+
+    // Check if attendance has already been recorded for this session
+    const existingCount = await this.attendanceRepository.count({
+      where: { sessionId: session.id },
+    });
+
+    if (existingCount > 0) {
       throw new ConflictException(
         'Attendance has already been recorded for this session',
       );
@@ -191,46 +206,23 @@ export class AttendanceService {
       });
     }
 
-    // Create attendance records with academic_year_id
+    // Create session-bound attendance records
     const attendanceEntities: LiveCourseAttendance[] = [];
     const now = new Date();
 
     for (const record of attendanceRecords) {
       const attendance = new LiveCourseAttendance();
-      attendance.course_id = courseId;
-      attendance.student_id = record.studentId;
-      attendance.academic_year_id = academicYearId; // Auto-inject academic year
-      attendance.session_date = sessionDateObj;
-
-      // Convert TIME string to TIMESTAMP for this session from primary schedule
-      const primarySchedule = course.schedules?.[0];
-      if (primarySchedule?.startTime) {
-        const [hour, minute] = primarySchedule.startTime.split(':').map(Number);
-        const sessionStart = new Date(sessionDateObj);
-        sessionStart.setHours(hour, minute, 0, 0);
-        attendance.session_start = sessionStart;
-      } else {
-        attendance.session_start = now;
-      }
-
-      if (primarySchedule?.endTime) {
-        const [hour, minute] = primarySchedule.endTime.split(':').map(Number);
-        const sessionEnd = new Date(sessionDateObj);
-        sessionEnd.setHours(hour, minute, 0, 0);
-        attendance.session_end = sessionEnd;
-      } else {
-        attendance.session_end = now;
-      }
-
+      attendance.sessionId = session.id;
+      attendance.studentId = record.studentId;
       attendance.status = record.status;
       attendance.notes = record.notes || null;
-      attendance.marked_at = now;
-      attendance.marked_by = teacherId;
+      attendance.markedAt = now;
+      attendance.markedBy = teacherId;
 
       attendanceEntities.push(attendance);
     }
 
-    // Save all attendance records in a transaction
+    // Save all attendance records
     const savedAttendances =
       await this.attendanceRepository.save(attendanceEntities);
 
@@ -240,29 +232,25 @@ export class AttendanceService {
   /**
    * Get attendance records for a specific course session
    */
+  /**
+   * Get attendance records for a specific course session
+   */
   async getAttendanceBySession(
     courseId: string,
     sessionDate: string,
   ): Promise<LiveCourseAttendance[]> {
-    // Get academic year from context
-    const academicYearId = AcademicYearContextService.getAcademicYearId();
-
     const sessionDateObj = new Date(sessionDate);
     sessionDateObj.setHours(0, 0, 0, 0);
 
-    return this.attendanceRepository.find({
-      where: {
-        course_id: courseId,
-        session_date: sessionDateObj,
-        academic_year_id: academicYearId,
-      },
-      relations: ['student', 'course', 'teacher'],
-      order: {
-        student: {
-          fullName: 'ASC',
-        },
-      },
-    });
+    return this.attendanceRepository
+      .createQueryBuilder('a')
+      .innerJoinAndSelect('a.session', 'session')
+      .leftJoinAndSelect('a.student', 'student')
+      .leftJoinAndSelect('a.markedByTeacher', 'teacher')
+      .where('session.course_id = :courseId', { courseId })
+      .andWhere('session.date = :sessionDate', { sessionDate: sessionDateObj })
+      .orderBy('student.fullName', 'ASC')
+      .getMany();
   }
 
   /**
@@ -272,40 +260,46 @@ export class AttendanceService {
     studentId: string,
     courseId?: string,
   ): Promise<LiveCourseAttendance[]> {
-    // Get academic year from context
     const academicYearId = AcademicYearContextService.getAcademicYearId();
 
-    const where: any = {
-      student_id: studentId,
-      academic_year_id: academicYearId,
-    };
+    const qb = this.attendanceRepository
+      .createQueryBuilder('a')
+      .innerJoinAndSelect('a.session', 'session')
+      .innerJoinAndSelect('session.course', 'course')
+      .leftJoinAndSelect('course.subject', 'subject')
+      .leftJoinAndSelect('a.student', 'student')
+      .leftJoinAndSelect('a.markedByTeacher', 'teacher')
+      .where('a.student_id = :studentId', { studentId });
+
+    if (academicYearId) {
+      qb.andWhere('course.academic_year_id = :academicYearId', { academicYearId });
+    }
     if (courseId) {
-      where.course_id = courseId;
+      qb.andWhere('course.id = :courseId', { courseId });
     }
 
-    return this.attendanceRepository.find({
-      where,
-      relations: ['course', 'course.subject', 'student', 'teacher'],
-      order: {
-        session_date: 'DESC',
-      },
-    });
+    qb.orderBy('session.date', 'DESC');
+    return qb.getMany();
   }
 
   /**
    * Get attendance summary for a course
    */
   async getLegacyCourseAttendanceSummary(courseId: string): Promise<any> {
-    // Get academic year from context
     const academicYearId = AcademicYearContextService.getAcademicYearId();
 
-    const attendanceRecords = await this.attendanceRepository.find({
-      where: {
-        course_id: courseId,
-        academic_year_id: academicYearId,
-      },
-      relations: ['student'],
-    });
+    const qb = this.attendanceRepository
+      .createQueryBuilder('a')
+      .innerJoinAndSelect('a.session', 'session')
+      .innerJoinAndSelect('session.course', 'course')
+      .leftJoinAndSelect('a.student', 'student')
+      .where('session.course_id = :courseId', { courseId });
+
+    if (academicYearId) {
+      qb.andWhere('course.academic_year_id = :academicYearId', { academicYearId });
+    }
+
+    const attendanceRecords = await qb.getMany();
 
     const summary = {
       totalSessions: 0,
@@ -316,12 +310,10 @@ export class AttendanceService {
     const sessionDates = [
       ...new Set(
         attendanceRecords.map((record) => {
-          // Handle both Date object and string types
-          const dateStr =
-            record.session_date instanceof Date
-              ? record.session_date.toISOString().split('T')[0]
-              : String(record.session_date).split('T')[0];
-          return dateStr;
+          const d = record.session?.date;
+          return d instanceof Date
+            ? d.toISOString().split('T')[0]
+            : String(d).split('T')[0];
         }),
       ),
     ];
@@ -369,10 +361,8 @@ export class AttendanceService {
    * Get course attendance data with all students and their attendance records
    */
   async getCourseAttendanceData(courseId: string): Promise<any> {
-    // Get academic year from context
     const academicYearId = AcademicYearContextService.getAcademicYearId();
 
-    // Get course with class information
     const course = await this.courseRepository.findOne({
       where: { id: courseId },
       relations: ['class', 'subject', 'academic_year', 'teacher'],
@@ -382,7 +372,6 @@ export class AttendanceService {
       throw new NotFoundException(`Course with ID ${courseId} not found`);
     }
 
-    // Get all enrolled students for this course
     const enrolledStudents = await this.classEnrollmentRepository.find({
       where: {
         class_id: course.class_id,
@@ -391,33 +380,33 @@ export class AttendanceService {
       relations: ['student'],
     });
 
-    // Get all attendance records for this course in the current academic year
-    const attendanceRecords = await this.attendanceRepository.find({
-      where: {
-        course_id: courseId,
-        academic_year_id: academicYearId,
-      },
-      relations: ['student'],
-      order: { session_date: 'DESC' },
-    });
+    const qb = this.attendanceRepository
+      .createQueryBuilder('a')
+      .innerJoinAndSelect('a.session', 'session')
+      .innerJoinAndSelect('session.course', 'course')
+      .leftJoinAndSelect('a.student', 'student')
+      .where('session.course_id = :courseId', { courseId });
 
-    // Get unique session dates
+    if (academicYearId) {
+      qb.andWhere('course.academic_year_id = :academicYearId', { academicYearId });
+    }
+
+    qb.orderBy('session.date', 'DESC');
+    const attendanceRecords = await qb.getMany();
+
     const sessionDates = [
       ...new Set(
         attendanceRecords.map((record) => {
-          // Handle both Date object and string types
-          const dateStr =
-            record.session_date instanceof Date
-              ? record.session_date.toISOString().split('T')[0]
-              : String(record.session_date).split('T')[0];
-          return dateStr;
+          const d = record.session?.date;
+          return d instanceof Date
+            ? d.toISOString().split('T')[0]
+            : String(d).split('T')[0];
         }),
       ),
     ];
 
-    // Build student attendance data
     const studentsData = enrolledStudents
-      .filter((enrollment) => enrollment.student) // Filter out enrollments without student data
+      .filter((enrollment) => enrollment.student)
       .map((enrollment) => {
         const studentAttendanceRecords = attendanceRecords.filter(
           (record) => record.student_id === enrollment.student_id,
@@ -431,16 +420,20 @@ export class AttendanceService {
           absent_count: studentAttendanceRecords.filter(
             (r) => r.status === AttendanceStatus.ABSENT,
           ).length,
-          late_count: 0, // Not implemented yet
-          excused_count: 0, // Not implemented yet
+          late_count: studentAttendanceRecords.filter(
+            (r) => r.status === AttendanceStatus.LATE,
+          ).length,
+          excused_count: studentAttendanceRecords.filter(
+            (r) => r.status === AttendanceStatus.EXCUSED || (r.status as any) === 'SICK',
+          ).length,
           attendance_percentage: 0,
         };
 
-        const totalRecorded = stats.present_count + stats.absent_count;
+        const totalRecorded = stats.present_count + stats.absent_count + stats.late_count + stats.excused_count;
         stats.attendance_percentage =
           totalRecorded > 0 ? (stats.present_count / totalRecorded) * 100 : 0;
 
-        const fullName = enrollment.student.fullName || '';
+        const fullName = enrollment.student?.fullName || '';
         const nameParts = fullName.split(' ');
 
         return {
@@ -449,29 +442,17 @@ export class AttendanceService {
             user: {
               first_name: nameParts[0] || '',
               last_name: nameParts.slice(1).join(' ') || '',
-              email: enrollment.student.email || '',
-              student_number: enrollment.student.IDNumber || '',
+              email: enrollment.student?.email,
+              avatar: enrollment.student?.avatarUrl || null,
             },
           },
-          attendance_records: studentAttendanceRecords.map((record) => ({
+          stats,
+          records: studentAttendanceRecords.map((record) => ({
             id: record.id,
-            student_id: record.student_id,
-            course_id: record.course_id,
-            live_course_id: record.course_id, // For compatibility
+            session_date: record.session?.date,
             status: record.status,
             notes: record.notes,
-            marked_at: record.marked_at,
-            marked_by: record.marked_by,
-            created_at: record.created_at.toISOString(),
-            updated_at: record.updated_at.toISOString(),
-            session_date:
-              record.session_date instanceof Date
-                ? record.session_date.toISOString().split('T')[0]
-                : String(record.session_date).split('T')[0],
-            session_start: record.session_start?.toISOString(),
-            session_end: record.session_end?.toISOString(),
           })),
-          stats,
         };
       });
 
@@ -479,12 +460,13 @@ export class AttendanceService {
       course: {
         id: course.id,
         name: course.name,
-        subject: {
-          name: course.subject?.name || 'Unknown Subject',
-        },
+        class: course.class,
+        subject: course.subject,
+        teacher: course.teacher,
+        academic_year: course.academic_year,
       },
+      sessions: sessionDates,
       students: studentsData,
-      total_sessions: sessionDates.length,
     };
   }
 
@@ -495,19 +477,15 @@ export class AttendanceService {
     courseId: string,
     sessionDate: string,
   ): Promise<boolean> {
-    // Get academic year from context
-    const academicYearId = AcademicYearContextService.getAcademicYearId();
-
     const sessionDateObj = new Date(sessionDate);
     sessionDateObj.setHours(0, 0, 0, 0);
 
-    const count = await this.attendanceRepository.count({
-      where: {
-        course_id: courseId,
-        session_date: sessionDateObj,
-        academic_year_id: academicYearId,
-      },
-    });
+    const count = await this.attendanceRepository
+      .createQueryBuilder('a')
+      .innerJoin('a.session', 'session')
+      .where('session.course_id = :courseId', { courseId })
+      .andWhere('session.date = :sessionDate', { sessionDate: sessionDateObj })
+      .getCount();
 
     return count > 0;
   }
@@ -519,16 +497,20 @@ export class AttendanceService {
     id: string,
     updateData: { status?: string; notes?: string },
   ): Promise<LiveCourseAttendance> {
-    // Get academic year from context
     const academicYearId = AcademicYearContextService.getAcademicYearId();
 
-    const attendance = await this.attendanceRepository.findOne({
-      where: {
-        id,
-        academic_year_id: academicYearId,
-      },
-      relations: ['student'],
-    });
+    const qb = this.attendanceRepository
+      .createQueryBuilder('a')
+      .innerJoinAndSelect('a.session', 'session')
+      .innerJoinAndSelect('session.course', 'course')
+      .leftJoinAndSelect('a.student', 'student')
+      .where('a.id = :id', { id });
+
+    if (academicYearId) {
+      qb.andWhere('course.academic_year_id = :academicYearId', { academicYearId });
+    }
+
+    const attendance = await qb.getOne();
 
     if (!attendance) {
       throw new NotFoundException('Attendance record not found');
@@ -542,7 +524,7 @@ export class AttendanceService {
       attendance.notes = updateData.notes;
     }
 
-    attendance.updated_at = new Date();
+    attendance.updatedAt = new Date();
 
     return await this.attendanceRepository.save(attendance);
   }
@@ -603,9 +585,6 @@ export class AttendanceService {
               {
                 sessionId,
                 studentId: record.studentId,
-                course_id: courseId,
-                academic_year_id: session.course?.academic_year_id,
-                session_date: sessionDate,
               },
             );
           }
@@ -782,15 +761,15 @@ export class AttendanceService {
   ) {
     const qb = this.attendanceRepository
       .createQueryBuilder('a')
-      .leftJoinAndSelect('a.session', 'session')
-      .leftJoinAndSelect('a.course', 'course')
+      .innerJoinAndSelect('a.session', 'session')
+      .innerJoinAndSelect('session.course', 'course')
       .where('a.student_id = :studentId', { studentId });
 
     if (courseId) {
-      qb.andWhere('(a.course_id = :courseId OR session.course_id = :courseId)', { courseId });
+      qb.andWhere('session.course_id = :courseId', { courseId });
     }
 
-    qb.orderBy('COALESCE(session.date, a.session_date)', 'DESC');
+    qb.orderBy('session.date', 'DESC');
 
     return qb.getMany();
   }

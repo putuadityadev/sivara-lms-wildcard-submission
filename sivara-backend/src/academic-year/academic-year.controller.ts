@@ -34,6 +34,12 @@ import { AcademicYearResponseDto } from './dto/academic-year-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { TenantGuard } from '../multi-tenant/guards';
 import { ApiResponseDto } from '../common/dto/api-response.dto';
+import { AcademicYearStatus } from './entities/academic-year.entity';
+import { GradebookService } from './services/gradebook.service';
+import { PromotionService, ExecutePromotionDto } from './services/promotion.service';
+import { Req } from '@nestjs/common';
+import { Roles, RolesGuard } from '../auth/guards/roles.guard';
+import { UserRole } from '../user/entities/user.entity';
 
 /**
  * AcademicYearController - Tenant-aware controller
@@ -50,7 +56,11 @@ import { ApiResponseDto } from '../common/dto/api-response.dto';
 @UseGuards(JwtAuthGuard, TenantGuard)
 @ApiBearerAuth('access-token')
 export class AcademicYearController {
-  constructor(private readonly academicYearService: AcademicYearService) {}
+  constructor(
+    private readonly academicYearService: AcademicYearService,
+    private readonly gradebookService: GradebookService,
+    private readonly promotionService: PromotionService,
+  ) {}
 
   @Post()
   @ApiOperation({ summary: 'Create a new academic year' })
@@ -440,6 +450,28 @@ export class AcademicYearController {
     return new ApiResponseDto(data, 'Academic year activated successfully');
   }
 
+  @Patch(':id/status')
+  @ApiOperation({
+    summary: 'Update academic year lifecycle status',
+    description:
+      'Transition status through PLANNED -> ACTIVE -> GRADING_LOCKED -> ARCHIVED. If ACTIVE, other academic years are marked ARCHIVED.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Academic Year ID (UUID)',
+    schema: { type: 'string', format: 'uuid' },
+  })
+  async setStatus(
+    @Param('id') id: string,
+    @Body('status') status: AcademicYearStatus,
+  ): Promise<ApiResponseDto<AcademicYearResponseDto>> {
+    const data = await this.academicYearService.setStatus(id, status);
+    return new ApiResponseDto(
+      data,
+      `Academic year status updated to ${status} successfully`,
+    );
+  }
+
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete academic year' })
@@ -476,6 +508,74 @@ export class AcademicYearController {
       },
     },
   })
+  // ══════════════════════════════════════════════════════════════════════════════
+  // GRADEBOOK & RAPOR DIGITAL ENDPOINTS
+  // ══════════════════════════════════════════════════════════════════════════════
+
+  @Post(':id/freeze-grades')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Freeze semester gradebook into student_semester_grades snapshot' })
+  async freezeGrades(
+    @Param('id') id: string,
+    @Req() req: any,
+  ): Promise<ApiResponseDto<any>> {
+    const userId = req.user?.id || 'system';
+    const result = await this.gradebookService.freezeSemesterGrades(id, userId);
+    return new ApiResponseDto(result, 'Rekapitulasi nilai semester berhasil dibekukan secara permanen');
+  }
+
+  @Get(':id/report-cards/student/:studentId')
+  @ApiOperation({ summary: 'Get official Kurikulum Merdeka report card for student' })
+  async getStudentReportCard(
+    @Param('id') id: string,
+    @Param('studentId') studentId: string,
+  ): Promise<ApiResponseDto<any>> {
+    const data = await this.gradebookService.getStudentReportCard(studentId, id);
+    return new ApiResponseDto(data, 'Data buku rapor digital berhasil dimuat');
+  }
+
+  @Get(':id/grades/class/:classId')
+  @ApiOperation({ summary: 'Get class gradebook matrix ledger' })
+  async getClassGradebook(
+    @Param('id') id: string,
+    @Param('classId') classId: string,
+  ): Promise<ApiResponseDto<any>> {
+    const data = await this.gradebookService.getClassGradebook(classId, id);
+    return new ApiResponseDto(data, 'Matriks buku nilai kelas berhasil dimuat');
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════════
+  // PROMOTION ENGINE ENDPOINTS
+  // ══════════════════════════════════════════════════════════════════════════════
+
+  @Get(':id/promotion/eligibility')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Audit class promotion and graduation eligibility for year-end rollover' })
+  async getPromotionEligibility(
+    @Param('id') id: string,
+  ): Promise<ApiResponseDto<any>> {
+    const data = await this.promotionService.getPromotionEligibility(id);
+    return new ApiResponseDto(data, 'Audit kelayakan kenaikan kelas berhasil dimuat');
+  }
+
+  @Post(':id/promotion/execute')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Execute transactional promotion and graduation into new academic year' })
+  async executePromotion(
+    @Param('id') id: string,
+    @Body() dto: ExecutePromotionDto,
+    @Req() req: any,
+  ): Promise<ApiResponseDto<any>> {
+    dto.currentAcademicYearId = id;
+    const userId = req.user?.id || 'system';
+    const result = await this.promotionService.executePromotion(dto, userId);
+    return new ApiResponseDto(result, 'Kenaikan kelas berhasil dieksekusi secara transaksional');
+  }
+
+  @Delete(':id')
   async remove(@Param('id') id: string): Promise<void> {
     return this.academicYearService.remove(id);
   }

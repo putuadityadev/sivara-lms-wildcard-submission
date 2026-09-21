@@ -161,6 +161,7 @@ export class AcademicYearMiddleware implements NestMiddleware {
           academicYearId,
           tenantId,
           userId,
+          status: academicYear.status,
         });
 
         (req as any).academicYearId = academicYearId;

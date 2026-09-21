@@ -64,13 +64,13 @@ export class Material {
   @JoinColumn({ name: 'subject_id' })
   subject: Subject;
 
-  // Academic Year relationship
-  @ManyToOne(() => AcademicYear, { onDelete: 'RESTRICT' })
+  // Academic Year relationship (nullable to allow curriculum materials reusability)
+  @ManyToOne(() => AcademicYear, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'academic_year_id' })
-  academicYear: AcademicYear;
+  academicYear?: AcademicYear | null;
 
-  @Column({ type: 'uuid' })
-  academic_year_id: string;
+  @Column({ type: 'uuid', nullable: true })
+  academic_year_id?: string | null;
 
   // Optional course scoping (null = global subject material)
   @Column({ type: 'uuid', nullable: true })
@@ -110,10 +110,10 @@ export class Material {
     this.subject_id = val;
   }
 
-  get academicYearId(): string {
+  get academicYearId(): string | null | undefined {
     return this.academic_year_id;
   }
-  set academicYearId(val: string) {
+  set academicYearId(val: string | null | undefined) {
     this.academic_year_id = val;
   }
 

@@ -408,12 +408,12 @@ export class WeeklySupervisionGeneratorService {
       `[DEBUG] Material check: count=${materialCount}, has_material=${has_material}`,
     );
 
-    // Check if attendance has been filled
-    const attendanceCount = await attendanceRepository.count({
-      where: {
-        course_id: courseId,
-      },
-    });
+    // Check if attendance has been filled via course_sessions
+    const attendanceCount = await attendanceRepository
+      .createQueryBuilder('a')
+      .innerJoin('a.session', 'session')
+      .where('session.course_id = :courseId', { courseId })
+      .getCount();
     const has_attendance = attendanceCount > 0;
     this.logger.debug(
       `[DEBUG] Attendance check: count=${attendanceCount}, has_attendance=${has_attendance}`,
@@ -422,12 +422,12 @@ export class WeeklySupervisionGeneratorService {
     // Calculate attendance percentage (if any attendance records exist)
     let attendance_percentage = 0;
     if (attendanceCount > 0) {
-      const totalAttendance = await attendanceRepository.count({
-        where: {
-          course_id: courseId,
-          status: AttendanceStatus.PRESENT,
-        },
-      });
+      const totalAttendance = await attendanceRepository
+        .createQueryBuilder('a')
+        .innerJoin('a.session', 'session')
+        .where('session.course_id = :courseId', { courseId })
+        .andWhere('a.status = :status', { status: AttendanceStatus.PRESENT })
+        .getCount();
       attendance_percentage = Math.round(
         (totalAttendance / attendanceCount) * 100,
       );

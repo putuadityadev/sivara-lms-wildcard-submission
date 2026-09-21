@@ -467,8 +467,12 @@ export class CourseService {
       // 2. Delete assignments
       await this.assignmentRepository.delete({ course: { id } });
 
-      // 3. Delete attendance records
-      await this.attendanceRepository.delete({ course_id: id });
+      // 3. Delete attendance records via sessions
+      await this.attendanceRepository
+        .createQueryBuilder()
+        .delete()
+        .where('session_id IN (SELECT id FROM course_sessions WHERE course_id = :id)', { id })
+        .execute();
 
       // 4. Finally delete the course
       await this.courseRepository.delete(id);
@@ -512,10 +516,12 @@ export class CourseService {
       where: { course: { id } },
     });
 
-    // Count attendance records
-    const attendanceCount = await this.attendanceRepository.count({
-      where: { course_id: id },
-    });
+    // Count attendance records via session relation
+    const attendanceCount = await this.attendanceRepository
+      .createQueryBuilder('a')
+      .innerJoin('a.session', 'session')
+      .where('session.course_id = :id', { id })
+      .getCount();
 
     return {
       course: {

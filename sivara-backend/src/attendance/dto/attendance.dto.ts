@@ -104,31 +104,40 @@ export class AttendanceResponseDto {
 
   constructor(attendance: any) {
     this.id = attendance.id;
-    this.courseId = attendance.course_id;
-    this.studentId = attendance.student_id;
+    this.courseId = attendance.session?.course_id || attendance.courseId || attendance.course_id;
+    this.studentId = attendance.studentId || attendance.student_id;
     this.studentName = attendance.student?.fullName || attendance.student?.name || 'Unknown';
-    this.courseName = attendance.course?.name || 'Unknown';
-    this.subjectName = attendance.course?.subject?.name || 'Unknown';
+    this.courseName = attendance.session?.course?.name || attendance.course?.name || 'Unknown';
+    this.subjectName = attendance.session?.course?.subject?.name || attendance.course?.subject?.name || 'Unknown';
+    const dateVal = attendance.session?.date || attendance.session_date;
     this.sessionDate =
-      attendance.session_date instanceof Date
-        ? attendance.session_date.toISOString().split('T')[0]
-        : String(attendance.session_date).split('T')[0];
-    this.sessionStart = attendance.session_start;
-    this.sessionEnd = attendance.session_end;
+      dateVal instanceof Date
+        ? dateVal.toISOString().split('T')[0]
+        : dateVal
+        ? String(dateVal).split('T')[0]
+        : '';
+    this.sessionStart = attendance.session?.start_time || attendance.session_start;
+    this.sessionEnd = attendance.session?.end_time || attendance.session_end;
     this.status = attendance.status;
     this.notes = attendance.notes;
-    this.markedAt = attendance.marked_at;
-    this.markedBy = attendance.marked_by;
-    this.teacherName = attendance.teacher?.fullName || attendance.teacher?.name || 'Unknown';
-    this.academic_year_id = attendance.academic_year_id;
+    this.markedAt = attendance.markedAt || attendance.marked_at;
+    this.markedBy = attendance.markedBy || attendance.marked_by;
+    this.teacherName =
+      attendance.markedByTeacher?.fullName ||
+      attendance.teacher?.fullName ||
+      attendance.teacher?.name ||
+      'Unknown';
+    this.academic_year_id =
+      attendance.session?.course?.academic_year_id || attendance.academic_year_id;
 
-    if (attendance.academicYear) {
+    const ay = attendance.session?.course?.academic_year || attendance.academicYear;
+    if (ay) {
       this.academic_year = {
-        id: attendance.academicYear.id,
-        name: attendance.academicYear.name,
-        start_date: attendance.academicYear.start_date,
-        end_date: attendance.academicYear.end_date,
-        is_active: attendance.academicYear.is_active,
+        id: ay.id,
+        name: ay.name,
+        start_date: ay.start_date,
+        end_date: ay.end_date,
+        is_active: ay.is_active,
       };
     }
   }

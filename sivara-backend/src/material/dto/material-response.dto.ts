@@ -57,11 +57,11 @@ export class MaterialResponseDto {
   })
   subject_id: string;
 
-  @ApiProperty({
-    description: 'Academic year ID',
+  @ApiPropertyOptional({
+    description: 'Academic year ID (nullable for reusable curriculum materials)',
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
-  academic_year_id: string;
+  academic_year_id?: string | null;
 
   @ApiPropertyOptional({
     description: 'Academic year metadata',
@@ -123,7 +123,7 @@ export class MaterialResponseDto {
     this.status = material.status;
     this.is_active = material.is_active;
     this.subject_id = material.subject_id;
-    this.academic_year_id = material.academic_year_id;
+    this.academic_year_id = material.academic_year_id ?? null;
     this.course_id = material.course_id ?? null;
     this.created_by = material.created_by;
     this.created_at = material.created_at;

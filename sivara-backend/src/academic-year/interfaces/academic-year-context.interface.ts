@@ -1,3 +1,5 @@
+import { AcademicYearStatus } from '../entities/academic-year.entity';
+
 /**
  * Academic Year Context Interface
  *
@@ -23,4 +25,9 @@ export interface IAcademicYearContext {
    * The user ID making the request
    */
   userId: string;
+
+  /**
+   * The lifecycle status of the academic year (PLANNED, ACTIVE, GRADING_LOCKED, ARCHIVED)
+   */
+  status?: AcademicYearStatus;
 }

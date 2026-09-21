@@ -68,6 +68,22 @@ export class AcademicYearContextService {
   }
 
   /**
+   * Retrieves the academic year ID from the current context without throwing.
+   * Returns null if context is not set.
+   */
+  static getAcademicYearIdOrNull(): string | null {
+    return this.getContext()?.academicYearId || null;
+  }
+
+  /**
+   * Retrieves the academic year lifecycle status from the current context.
+   * Returns undefined if context is not set.
+   */
+  static getStatus(): any {
+    return this.getContext()?.status;
+  }
+
+  /**
    * Retrieves the tenant ID from the current context.
    * Throws an error if the context is not set or tenantId is missing.
    *

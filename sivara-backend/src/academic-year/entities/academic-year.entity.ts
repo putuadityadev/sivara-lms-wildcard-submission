@@ -8,8 +8,16 @@ import {
   Index,
 } from 'typeorm';
 
+export enum AcademicYearStatus {
+  PLANNED = 'PLANNED',
+  ACTIVE = 'ACTIVE',
+  GRADING_LOCKED = 'GRADING_LOCKED',
+  ARCHIVED = 'ARCHIVED',
+}
+
 @Entity('academic_years')
 @Index(['year', 'semester'], { unique: true })
+@Index(['status'])
 export class AcademicYear {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -34,6 +42,13 @@ export class AcademicYear {
 
   @Column({ type: 'boolean', default: false })
   is_active: boolean;
+
+  @Column({
+    type: 'enum',
+    enum: AcademicYearStatus,
+    default: AcademicYearStatus.PLANNED,
+  })
+  status: AcademicYearStatus;
 
   @CreateDateColumn()
   created_at: Date;

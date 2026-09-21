@@ -8,6 +8,7 @@ import {
   Min,
   Max,
   IsBoolean,
+  IsEnum,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -76,4 +77,14 @@ export class CreateAcademicYearDto {
   @IsOptional()
   @IsBoolean()
   is_active?: boolean;
+
+  @ApiProperty({
+    description: 'Lifecycle status of the academic year',
+    enum: ['PLANNED', 'ACTIVE', 'GRADING_LOCKED', 'ARCHIVED'],
+    example: 'PLANNED',
+    required: false,
+  })
+  @IsOptional()
+  @IsEnum(['PLANNED', 'ACTIVE', 'GRADING_LOCKED', 'ARCHIVED'])
+  status?: string;
 }

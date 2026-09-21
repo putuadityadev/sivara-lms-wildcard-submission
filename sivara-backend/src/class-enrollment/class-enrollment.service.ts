@@ -77,8 +77,7 @@ export class ClassEnrollmentService {
 
       // Validate student grade matches class level
       const studentEntity = await this.studentRepository.findOne({
-        where: { user_id: createEnrollmentDto.student_id },
-        relations: ['academicYear'],
+        where: { userId: createEnrollmentDto.student_id },
       });
       if (!studentEntity) {
         throw new NotFoundException(
