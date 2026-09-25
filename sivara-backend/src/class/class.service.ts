@@ -5,7 +5,7 @@ import {
   BadRequestException,
   Scope,
 } from '@nestjs/common';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import { Class } from './entities/class.entity';
 import { CreateClassDto } from './dto/create-class.dto';
 import { UpdateClassDto } from './dto/update-class.dto';
@@ -13,6 +13,13 @@ import { ClassResponseDto } from './dto/class-response.dto';
 import { AcademicYear } from '../academic-year/entities/academic-year.entity';
 import { User } from '../user/entities/user.entity';
 import { Subject } from '../subject/entities/subject.entity';
+import { ClassEnrollment } from '../class-enrollment/entities/class-enrollment.entity';
+import { Course } from '../course/entities/course.entity';
+import { CourseSchedule } from '../course/entities/course-schedule.entity';
+import { CourseSession } from '../course/entities/course-session.entity';
+import { Assignment } from '../assignment/entities/assignment.entity';
+import { AssignmentSubmission } from '../assignment/entities/assignment-submission.entity';
+import { LiveCourseAttendance } from '../attendance/entities/live-course-attendance.entity';
 import { InjectTenantRepository } from '../multi-tenant/decorators';
 import { AcademicYearContextService } from '../academic-year/services/academic-year-context.service';
 import { ClassQueryDto } from './dto/class-query.dto';
@@ -46,6 +53,20 @@ export class ClassService {
     private readonly userRepository: Repository<User>,
     @InjectTenantRepository(Subject)
     private readonly subjectRepository: Repository<Subject>,
+    @InjectTenantRepository(ClassEnrollment)
+    private readonly classEnrollmentRepository: Repository<ClassEnrollment>,
+    @InjectTenantRepository(Course)
+    private readonly courseRepository: Repository<Course>,
+    @InjectTenantRepository(CourseSchedule)
+    private readonly scheduleRepository: Repository<CourseSchedule>,
+    @InjectTenantRepository(CourseSession)
+    private readonly sessionRepository: Repository<CourseSession>,
+    @InjectTenantRepository(Assignment)
+    private readonly assignmentRepository: Repository<Assignment>,
+    @InjectTenantRepository(AssignmentSubmission)
+    private readonly assignmentSubmissionRepository: Repository<AssignmentSubmission>,
+    @InjectTenantRepository(LiveCourseAttendance)
+    private readonly attendanceRepository: Repository<LiveCourseAttendance>,
   ) {}
 
   async create(createClassDto: CreateClassDto): Promise<ClassResponseDto> {
@@ -288,13 +309,75 @@ export class ClassService {
     });
 
     if (!classEntity) {
-      throw new NotFoundException(`Class with ID '${id}' not found`);
+      throw new NotFoundException(`Rombongan belajar dengan ID '${id}' tidak ditemukan`);
     }
 
+    // 1. Cek apakah masih ada siswa yang terdaftar di rombel ini
+    const enrolledStudents = await this.classEnrollmentRepository.count({
+      where: { class_id: id },
+    });
+
+    if (enrolledStudents > 0) {
+      throw new BadRequestException(
+        `Tidak dapat menghapus rombel '${classEntity.name}' karena masih terdapat ${enrolledStudents} siswa aktif di dalamnya. Pindahkan atau hapus siswa dari rombel terlebih dahulu.`,
+      );
+    }
+
+    // 2. Ambil semua kursus/plotting mata pelajaran yang terhubung dengan rombel ini
+    const courses = await this.courseRepository.find({
+      where: { class_id: id },
+      relations: ['assignments'],
+    });
+
+    // 3. Cek apakah ada data tugas siswa yang sudah terkumpul
+    for (const course of courses) {
+      if (course.assignments && course.assignments.length > 0) {
+        const assignmentIds = course.assignments.map((a) => a.id);
+        const submissionCount = await this.assignmentSubmissionRepository.count({
+          where: { assignmentId: In(assignmentIds) },
+        });
+        if (submissionCount > 0) {
+          throw new BadRequestException(
+            `Tidak dapat menghapus rombel '${classEntity.name}' karena terdapat ${submissionCount} data pengumpulan tugas siswa pada mata pelajaran '${course.name}'.`,
+          );
+        }
+      }
+    }
+
+    // 4. Bersihkan relasi KBM rombel ini (absensi, sesi pertemuan, jadwal, dan kursus)
     try {
+      for (const course of courses) {
+        // Hapus absensi terkait sesi pertemuan kursus
+        await this.attendanceRepository
+          .createQueryBuilder()
+          .delete()
+          .where(
+            'session_id IN (SELECT id FROM course_sessions WHERE course_id = :courseId)',
+            { courseId: course.id },
+          )
+          .execute();
+
+        // Hapus tugas jika ada
+        if (course.assignments && course.assignments.length > 0) {
+          await this.assignmentRepository.delete({ course: { id: course.id } });
+        }
+
+        // Hapus sesi pertemuan kursus
+        await this.sessionRepository.delete({ courseId: course.id });
+
+        // Hapus jadwal KBM kursus
+        await this.scheduleRepository.delete({ course: { id: course.id } });
+
+        // Hapus kursus
+        await this.courseRepository.delete(course.id);
+      }
+
+      // 5. Hapus rombel
       await this.classRepository.remove(classEntity);
-    } catch {
-      throw new BadRequestException('Failed to delete class');
+    } catch (err) {
+      throw new BadRequestException(
+        `Gagal menghapus rombel '${classEntity.name}': ${err?.message || 'Terjadi kesalahan database'}`,
+      );
     }
   }
 
