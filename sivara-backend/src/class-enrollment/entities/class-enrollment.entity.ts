@@ -54,6 +54,7 @@ export class ClassEnrollment {
   @Column({ type: 'uuid' })
   class_id: string;
 
+  @Index()
   @Column({ type: 'uuid' })
   student_id: string;
 

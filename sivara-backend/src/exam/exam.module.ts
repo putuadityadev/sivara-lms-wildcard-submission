@@ -31,6 +31,12 @@ import { Tenant } from '../console/entities/tenant.entity';
     TypeOrmModule.forFeature([Tenant], 'central'),
     BullModule.registerQueue({
       name: 'exam-grading',
+      defaultJobOptions: {
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 2000 },
+        removeOnComplete: { age: 86400 }, // Clean completed jobs after 24h
+        removeOnFail: { age: 604800 }, // Keep failed jobs for 7 days
+      },
     }),
   ],
   controllers: [ExamController, ExamExecutionController],

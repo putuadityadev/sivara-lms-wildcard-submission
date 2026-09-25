@@ -9,9 +9,10 @@ import {
   Max,
   IsEnum,
   IsBoolean,
+  ValidateIf,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Type, Transform } from 'class-transformer';
 import { ClassLevel } from '../entities/class.entity';
 
 export class CreateClassDto {
@@ -32,6 +33,16 @@ export class CreateClassDto {
   })
   @IsEnum(ClassLevel)
   level: ClassLevel;
+
+  @ApiPropertyOptional({
+    description: 'Alokasi ruang kelas / gedung',
+    example: 'Ruang Teori 101',
+    maxLength: 100,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  room?: string;
 
   @ApiProperty({
     description: 'Kapasitas maksimal siswa',
@@ -67,8 +78,16 @@ export class CreateClassDto {
   @ApiPropertyOptional({
     description: 'ID Guru Wali Kelas',
     example: 'uuid-string',
+    nullable: true,
   })
+  @Transform(({ value }) => (!value || value === '' ? null : value))
   @IsOptional()
+  @ValidateIf(
+    (o) =>
+      o.homeroom_teacher_id !== null &&
+      o.homeroom_teacher_id !== undefined &&
+      o.homeroom_teacher_id !== '',
+  )
   @IsUUID()
-  homeroom_teacher_id?: string;
+  homeroom_teacher_id?: string | null;
 }

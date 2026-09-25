@@ -8,7 +8,7 @@ export class UpdateSchoolSettingDto {
   @MaxLength(20)
   npsn?: string;
 
-  @ApiPropertyOptional({ example: 'SMP Negeri 6 Denpasar' })
+  @ApiPropertyOptional({ example: 'SMP Negeri 1 Nusantara' })
   @IsOptional()
   @IsString()
   @MaxLength(150)
@@ -32,7 +32,7 @@ export class UpdateSchoolSettingDto {
   @MaxLength(30)
   accreditation?: string;
 
-  @ApiPropertyOptional({ example: 'Dra. Hj. Sri Wahyuni, M.Pd.' })
+  @ApiPropertyOptional({ example: 'Drs. Budi Santoso, M.Pd.' })
   @IsOptional()
   @IsString()
   @MaxLength(100)
@@ -44,54 +44,55 @@ export class UpdateSchoolSettingDto {
   @MaxLength(50)
   headmasterNip?: string;
 
-  @ApiPropertyOptional({ example: 'Jl. Pendidikan No. 45' })
+  @ApiPropertyOptional({ example: 'Jl. Pendidikan No. 1' })
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   address?: string;
 
-  @ApiPropertyOptional({ example: 'Kertajaya' })
+  @ApiPropertyOptional({ example: 'Sukamaju' })
   @IsOptional()
   @IsString()
   @MaxLength(100)
   village?: string;
 
-  @ApiPropertyOptional({ example: 'Padalarang' })
+  @ApiPropertyOptional({ example: 'Cilandak' })
   @IsOptional()
   @IsString()
   @MaxLength(100)
   district?: string;
 
-  @ApiPropertyOptional({ example: 'Kota Denpasar' })
+  @ApiPropertyOptional({ example: 'Jakarta Selatan' })
   @IsOptional()
   @IsString()
   @MaxLength(100)
   city?: string;
 
-  @ApiPropertyOptional({ example: 'Bali' })
+  @ApiPropertyOptional({ example: 'DKI Jakarta' })
   @IsOptional()
   @IsString()
   @MaxLength(100)
   province?: string;
 
-  @ApiPropertyOptional({ example: '80111' })
+  @ApiPropertyOptional({ example: '12430' })
   @IsOptional()
   @IsString()
   @MaxLength(10)
   postalCode?: string;
 
-  @ApiPropertyOptional({ example: '(0361) 223456' })
+  @ApiPropertyOptional({ example: '(021) 7654321' })
   @IsOptional()
   @IsString()
   @MaxLength(30)
   phone?: string;
 
-  @ApiPropertyOptional({ example: 'tatausaha@smpn6denpasar.sch.id' })
+  @ApiPropertyOptional({ example: 'tatausaha@sekolah.sch.id' })
   @IsOptional()
   @IsString()
   @MaxLength(100)
   email?: string;
 
-  @ApiPropertyOptional({ example: 'https://smpn6denpasar.sch.id' })
+  @ApiPropertyOptional({ example: 'https://sekolah.sch.id' })
   @IsOptional()
   @IsString()
   @MaxLength(150)

@@ -22,7 +22,9 @@ export class UserService {
     user.email = createUserDto.email;
     user.password = hashedPassword;
     user.role = createUserDto.role;
-    user.IDNumber = createUserDto.IDNumber;
+    user.IDNumber =
+      createUserDto.IDNumber ||
+      `ID-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
     user.createdAt = new Date();
     user.updatedAt = new Date();
 

@@ -315,17 +315,6 @@ export class SupervisionResponseDto {
 
     // Template info
     if (supervision.template) {
-      // Debug logging
-      console.log('[SupervisionResponseDto] Template found:', {
-        id: supervision.template.id,
-        name: supervision.template.name,
-        type: supervision.template.type,
-        hasStructure: !!supervision.template.structure,
-        hasSections: !!supervision.template.structure?.sections,
-        sectionsCount: supervision.template.structure?.sections?.length || 0,
-        evidenceRequired: supervision.template.evidenceRequired,
-      });
-
       dto.template = {
         id: supervision.template.id,
         name: supervision.template.name,
@@ -334,11 +323,6 @@ export class SupervisionResponseDto {
         scoringRules: supervision.template.scoringRules,
         evidenceRequired: supervision.template.evidenceRequired,
       };
-    } else {
-      console.log(
-        '[SupervisionResponseDto] No template found for supervision:',
-        supervision.id,
-      );
     }
 
     // Course info

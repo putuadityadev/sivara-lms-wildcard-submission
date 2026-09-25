@@ -8,7 +8,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { join, dirname } from 'path';
-import { mkdirSync, writeFileSync } from 'fs';
+import { mkdir, writeFile } from 'fs/promises';
 
 @Injectable()
 export class StorageService {
@@ -17,9 +17,7 @@ export class StorageService {
   private readonly logger = new Logger(StorageService.name);
 
   constructor(private readonly configService: ConfigService) {
-    const accountId =
-      this.configService.get<string>('R2_ACCOUNT_ID') ||
-      '8d6db17fe25d333750c98b23dd1fb041';
+    const accountId = this.configService.get<string>('R2_ACCOUNT_ID');
     const accessKeyId = this.configService.get<string>('R2_ACCESS_KEY_ID');
     const secretAccessKey = this.configService.get<string>(
       'R2_SECRET_ACCESS_KEY',
@@ -32,16 +30,23 @@ export class StorageService {
       (isProd ? 'prod-sivara' : 'local-sivara');
 
     this.logger.log(
-      `StorageService initialized. Target R2 Bucket: ${this.bucketName} (Mode: ${isProd ? 'PRODUCTION' : 'DEVELOPMENT'})`,
+      `StorageService initialized — Bucket: ${this.bucketName}, Mode: ${isProd ? 'PRODUCTION' : 'DEVELOPMENT'}`,
     );
 
-    if (!accountId || !accessKeyId || !secretAccessKey || !this.bucketName) {
-      this.logger.warn(
-        'Cloudflare R2 credentials are missing or incomplete. StorageService may not function correctly.',
-      );
+    // Validate required credentials — strict in production, warn in development
+    if (!accountId || !accessKeyId || !secretAccessKey) {
+      const message =
+        'Cloudflare R2 credentials are missing (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY). File storage will fall back to local disk only.';
+      if (isProd) {
+        this.logger.error(message);
+      } else {
+        this.logger.warn(message);
+      }
     }
 
-    const endpoint = `https://${accountId}.r2.cloudflarestorage.com`;
+    const endpoint = accountId
+      ? `https://${accountId}.r2.cloudflarestorage.com`
+      : '';
 
     this.s3Client = new S3Client({
       region: 'auto',
@@ -54,18 +59,22 @@ export class StorageService {
     });
   }
 
+  /**
+   * Upload file to R2 with local disk cache fallback.
+   * Local copy is saved first for immediate availability, then uploaded to R2 in background.
+   */
   async uploadFile(
     fileBuffer: Buffer,
     key: string,
     contentType: string,
   ): Promise<string> {
-    // 1. Always save local cache copy so file is immediately accessible locally
+    // 1. Save local cache copy (non-blocking async)
     try {
       const localPath = join(process.cwd(), 'uploads', key);
-      mkdirSync(dirname(localPath), { recursive: true });
-      writeFileSync(localPath, fileBuffer);
+      await mkdir(dirname(localPath), { recursive: true });
+      await writeFile(localPath, fileBuffer);
     } catch (e) {
-      this.logger.warn(`Could not save local cache for ${key}: ${e.message}`);
+      this.logger.warn(`Failed to save local cache for "${key}": ${e.message}`);
     }
 
     // 2. Upload to Cloudflare R2 bucket
@@ -88,15 +97,40 @@ export class StorageService {
         return `${cleanDomain}/${key}`;
       }
 
-      // Return streaming endpoint route /api/storage/${key}
       return `/api/storage/${key}`;
     } catch (error) {
       this.logger.error(
-        `Failed to upload file to R2 (${this.bucketName}): ${error.message}`,
-        error.stack,
+        `R2 upload failed for "${key}" in bucket "${this.bucketName}": ${error.message}`,
       );
-      // Fallback to local storage endpoint if cloud bucket upload fails
+      // Fallback to local storage endpoint if R2 upload fails
       return `/api/storage/${key}`;
+    }
+  }
+
+  /**
+   * Generate a presigned URL for direct client-to-R2 uploads.
+   * Bypasses the server for large file uploads — client uploads directly to R2.
+   */
+  async getUploadPresignedUrl(
+    key: string,
+    contentType: string,
+    expiresInSeconds = 600,
+  ): Promise<string> {
+    try {
+      const command = new PutObjectCommand({
+        Bucket: this.bucketName,
+        Key: key,
+        ContentType: contentType,
+      });
+
+      return await getSignedUrl(this.s3Client, command, {
+        expiresIn: expiresInSeconds,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Failed to generate upload presigned URL for "${key}": ${error.message}`,
+      );
+      throw error;
     }
   }
 
@@ -119,7 +153,7 @@ export class StorageService {
       };
     } catch (error) {
       this.logger.error(
-        `Failed to get file stream from R2 (${key}): ${error.message}`,
+        `R2 download failed for "${key}": ${error.message}`,
       );
       throw error;
     }
@@ -137,8 +171,7 @@ export class StorageService {
       });
     } catch (error) {
       this.logger.error(
-        `Failed to generate presigned URL: ${error.message}`,
-        error.stack,
+        `Failed to generate presigned URL for "${key}": ${error.message}`,
       );
       throw error;
     }
@@ -154,8 +187,7 @@ export class StorageService {
       await this.s3Client.send(command);
     } catch (error) {
       this.logger.error(
-        `Failed to delete file from R2: ${error.message}`,
-        error.stack,
+        `R2 delete failed for "${key}": ${error.message}`,
       );
       throw error;
     }
@@ -172,8 +204,7 @@ export class StorageService {
       return item.Body;
     } catch (error) {
       this.logger.error(
-        `Failed to get file stream from R2: ${error.message}`,
-        error.stack,
+        `R2 stream failed for "${key}": ${error.message}`,
       );
       throw error;
     }

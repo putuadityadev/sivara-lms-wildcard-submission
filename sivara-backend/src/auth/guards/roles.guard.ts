@@ -4,6 +4,7 @@ import {
   ExecutionContext,
   SetMetadata,
   ForbiddenException,
+  Logger,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { UserRole } from '../../user/entities/user.entity';
@@ -14,6 +15,8 @@ export const Roles = (...roles: UserRole[]) => {
 
 @Injectable()
 export class RolesGuard implements CanActivate {
+  private readonly logger = new Logger(RolesGuard.name);
+
   constructor(private reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
@@ -29,18 +32,23 @@ export class RolesGuard implements CanActivate {
     const { user } = context.switchToHttp().getRequest();
 
     if (!user) {
-      console.log('[RolesGuard] No user found in request');
-      throw new ForbiddenException('RolesGuard: No user found in request');
-    }
-    const hasRole = requiredRoles.some((role) => user.role === role);
-    console.log(
-      `[RolesGuard] Checking role: User Role = ${user.role}, Required Roles = ${JSON.stringify(requiredRoles)}, Result = ${hasRole}`,
-    );
-    if (!hasRole) {
+      this.logger.warn('No authenticated user found in request');
       throw new ForbiddenException(
-        `RolesGuard: User has role ${user.role} but needs ${requiredRoles.join(',')}`,
+        'Akses ditolak: Autentikasi diperlukan untuk mengakses resource ini.',
       );
     }
+
+    const hasRole = requiredRoles.some((role) => user.role === role);
+
+    if (!hasRole) {
+      this.logger.debug(
+        `Access denied: User role "${user.role}" does not match required roles [${requiredRoles.join(', ')}]`,
+      );
+      throw new ForbiddenException(
+        'Anda tidak memiliki hak akses untuk melakukan tindakan ini.',
+      );
+    }
+
     return true;
   }
 }

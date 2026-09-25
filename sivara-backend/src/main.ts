@@ -1,15 +1,33 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { ValidationPipe, ClassSerializerInterceptor } from '@nestjs/common';
+import {
+  ValidationPipe,
+  ClassSerializerInterceptor,
+  Logger,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
-import { join } from 'path';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
+import helmet from 'helmet';
 
 async function bootstrap() {
+  const logger = new Logger('Bootstrap');
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  const isProduction = process.env.NODE_ENV === 'production';
+
+  // Graceful shutdown hooks — ensures in-flight requests complete on SIGTERM/SIGINT
+  app.enableShutdownHooks();
+
+  // HTTP Security Headers via helmet
+  app.use(
+    helmet({
+      contentSecurityPolicy: isProduction ? undefined : false, // Disable CSP in dev for hot-reload
+      crossOriginEmbedderPolicy: false, // Allow loading external resources (R2 files)
+    }),
+  );
 
   // CORS Configuration with multi-tenant support
   app.enableCors({
@@ -22,13 +40,12 @@ async function bootstrap() {
       // Define allowed origins based on environment
       const allowedOrigins: RegExp[] = [];
 
-      if (process.env.NODE_ENV === 'production') {
+      if (isProduction) {
         allowedOrigins.push(
           /^https:\/\/([a-z0-9-]+\.)?sivara\.id$/,
           /^https:\/\/www\.sivara\.id$/,
         );
       } else if (process.env.NODE_ENV === 'staging') {
-        // Staging: Allow all subdomains of staging.seviraku.cloud
         allowedOrigins.push(
           /^https:\/\/([a-z0-9-]+\.)?staging\.seviraku\.cloud$/,
         );
@@ -36,7 +53,7 @@ async function bootstrap() {
         // Development: Allow localhost and all subdomains
         allowedOrigins.push(
           /^http:\/\/localhost:3000$/,
-          /^http:\/\/localhost:3001$/, // Bull Board dashboard (self-origin)
+          /^http:\/\/localhost:3001$/,
           /^http:\/\/127\.0\.0\.1:3000$/,
           /^http:\/\/127\.0\.0\.1:3001$/,
           /^http:\/\/([a-z0-9-]+\.)?localhost:3000$/,
@@ -44,13 +61,12 @@ async function bootstrap() {
         );
       }
 
-      // Check if origin matches any allowed pattern
       const isAllowed = allowedOrigins.some((pattern) => pattern.test(origin));
 
       if (isAllowed) {
         callback(null, true);
       } else {
-        console.warn(`CORS: Blocked origin: ${origin}`);
+        logger.warn(`CORS: Blocked origin: ${origin}`);
         callback(new Error('Not allowed by CORS'));
       }
     },
@@ -62,14 +78,12 @@ async function bootstrap() {
       'Accept',
       'Authorization',
       'Cache-Control',
-      'X-Tenant-Context', // Tenant context header
-      'X-Academic-Year-Id', // Academic year scoping header
+      'X-Tenant-Context',
+      'X-Academic-Year-Id',
     ],
     credentials: true,
     optionsSuccessStatus: 200,
   });
-
-  // Secure file access handled via StorageController (/api/storage/*) with directory traversal protection
 
   // Global prefix for API routes (exclude admin dashboard routes)
   app.setGlobalPrefix('api', {
@@ -79,7 +93,7 @@ async function bootstrap() {
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
-      forbidNonWhitelisted: false,
+      forbidNonWhitelisted: false, // Safely strip unwhitelisted properties instead of throwing 400 Bad Request
       transform: true,
     }),
   );
@@ -91,31 +105,35 @@ async function bootstrap() {
 
   app.useGlobalFilters(new GlobalExceptionFilter());
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('Sevira LMS API')
-    .setDescription('API documentation')
-    .setVersion('1.0')
-    .addBearerAuth(
-      {
-        type: 'http',
-        scheme: 'bearer',
-        bearerFormat: 'JWT',
-        in: 'header',
-      },
-      'access-token',
-    )
-    .build();
+  // Swagger — only enabled in non-production environments
+  if (!isProduction) {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('Sivara LMS API')
+      .setDescription('Learning Management System API Documentation')
+      .setVersion('1.0')
+      .addBearerAuth(
+        {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+          in: 'header',
+        },
+        'access-token',
+      )
+      .build();
 
-  const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, swaggerDocument, {
-    swaggerOptions: { persistAuthorization: true },
-  });
+    const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('api/docs', app, swaggerDocument, {
+      swaggerOptions: { persistAuthorization: true },
+    });
+
+    logger.log('Swagger UI enabled at /api/docs');
+  }
 
   const port = process.env.PORT || 3001;
   await app.listen(port, '0.0.0.0');
 
-  console.log(`Application is running on: http://localhost:${port}`);
-  console.log(`Swagger UI: http://localhost:${port}/api/docs`);
-  console.log(`Swagger JSON: http://localhost:${port}/api/docs-json`);
+  logger.log(`Application is running on: http://localhost:${port}`);
+  logger.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
 }
 bootstrap();

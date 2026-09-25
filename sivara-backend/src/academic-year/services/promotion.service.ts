@@ -95,6 +95,7 @@ export class PromotionService {
     });
 
     // Query average grade for all enrolled students in this academic year
+    // 1. First check frozen grades
     const gradesRaw = await this.gradeRepository
       .createQueryBuilder('g')
       .select('g.student_id', 'studentId')
@@ -108,6 +109,69 @@ export class PromotionService {
       scoreMap.set(row.studentId, Math.round(Number(row.avgScore) * 10) / 10);
     }
 
+    // 2. If no frozen grades yet, compute live real scores from student assignments & exam sessions
+    if (scoreMap.size === 0) {
+      try {
+        const liveAssignmentsRaw = await this.userRepository.manager
+          .createQueryBuilder()
+          .select('sub.student_id', 'studentId')
+          .addSelect('AVG(sub.score)', 'avgScore')
+          .from('assignment_submissions', 'sub')
+          .innerJoin('assignments', 'a', 'a.id = sub.assignment_id')
+          .innerJoin('courses', 'c', 'c.id = a.courseId')
+          .where('c.academic_year_id = :yearId', { yearId: currentAcademicYearId })
+          .andWhere('sub.score IS NOT NULL')
+          .groupBy('sub.student_id')
+          .getRawMany();
+
+        const liveExamsRaw = await this.userRepository.manager
+          .createQueryBuilder()
+          .select('es.student_id', 'studentId')
+          .addSelect('AVG(es.final_score)', 'avgScore')
+          .from('exam_sessions', 'es')
+          .innerJoin('exams', 'e', 'e.id = es.exam_id')
+          .innerJoin('courses', 'c', 'c.id = e.course_id')
+          .where('c.academic_year_id = :yearId', { yearId: currentAcademicYearId })
+          .andWhere("es.status = 'completed'")
+          .andWhere('es.final_score IS NOT NULL')
+          .groupBy('es.student_id')
+          .getRawMany();
+
+        const studentScoresMap = new Map<string, { total: number; count: number }>();
+
+        for (const row of liveAssignmentsRaw) {
+          const sId = row.studentId;
+          const sc = Number(row.avgScore);
+          if (!studentScoresMap.has(sId)) {
+            studentScoresMap.set(sId, { total: sc, count: 1 });
+          } else {
+            const cur = studentScoresMap.get(sId)!;
+            cur.total += sc;
+            cur.count += 1;
+          }
+        }
+
+        for (const row of liveExamsRaw) {
+          const sId = row.studentId;
+          const sc = Number(row.avgScore);
+          if (!studentScoresMap.has(sId)) {
+            studentScoresMap.set(sId, { total: sc, count: 1 });
+          } else {
+            const cur = studentScoresMap.get(sId)!;
+            cur.total += sc;
+            cur.count += 1;
+          }
+        }
+
+        for (const [sId, item] of studentScoresMap.entries()) {
+          const realAvg = Math.round((item.total / item.count) * 10) / 10;
+          scoreMap.set(sId, realAvg);
+        }
+      } catch (err) {
+        this.logger.warn(`Failed to compute live scores for promotion audit: ${err?.message}`);
+      }
+    }
+
     let promoteCount = 0;
     let graduateCount = 0;
     let riskCount = 0;
@@ -115,34 +179,41 @@ export class PromotionService {
     const roster = enrollments.map((enr) => {
       const student = enr.student;
       const cls = enr.class;
-      const avgScore = scoreMap.get(student.id) ?? 75; // Default neutral score if not yet populated
+      const avgScore = scoreMap.has(student.id) ? scoreMap.get(student.id)! : null;
 
       let defaultAction: 'PROMOTE' | 'RETAIN' | 'GRADUATE' = 'PROMOTE';
       let targetLevel: string | null = null;
       let targetClassName: string | null = null;
+      let isAtRisk = false;
+      let recommendationReason = 'Memenuhi kriteria kenaikan kelas';
 
-      const levelStr = String(cls.level);
-      const classSuffix = cls.name.replace(/^\d+/, ''); // '7A' -> 'A'
+      const levelNum = Number(cls.level) || 7;
 
-      if (levelStr === '7') {
-        defaultAction = 'PROMOTE';
-        targetLevel = '8';
-        targetClassName = `8${classSuffix}`;
-        promoteCount++;
-      } else if (levelStr === '8') {
-        defaultAction = 'PROMOTE';
-        targetLevel = '9';
-        targetClassName = `9${classSuffix}`;
-        promoteCount++;
-      } else if (levelStr === '9') {
+      if (levelNum >= 9) {
         defaultAction = 'GRADUATE';
         targetLevel = null;
         targetClassName = 'ALUMNI';
+        recommendationReason = 'Tingkat akhir (Kelas 9) memenuhi kriteria kelulusan';
         graduateCount++;
-      }
+      } else {
+        targetLevel = String(levelNum + 1);
+        targetClassName = this.computeNextTargetClassName(cls.name, levelNum);
 
-      const isAtRisk = avgScore < 70;
-      if (isAtRisk) riskCount++;
+        if (avgScore !== null && avgScore < 70) {
+          isAtRisk = true;
+          defaultAction = 'RETAIN';
+          targetClassName = cls.name; // Keep in current class if retained
+          recommendationReason = `Di bawah KKTP (Nilai: ${avgScore} < 70)`;
+          riskCount++;
+        } else {
+          if (avgScore !== null) {
+            recommendationReason = avgScore >= 85 ? `Sangat Baik (Nilai: ${avgScore})` : `Memenuhi KKTP (Nilai: ${avgScore})`;
+          } else {
+            recommendationReason = 'Belum ada penilaian tersimpan (Simulasi Awal)';
+          }
+          promoteCount++;
+        }
+      }
 
       return {
         enrollmentId: enr.id,
@@ -157,6 +228,7 @@ export class PromotionService {
         recommendedAction: defaultAction,
         defaultTargetClassName: targetClassName,
         targetLevel,
+        recommendationReason,
       };
     });
 
@@ -448,4 +520,27 @@ export class PromotionService {
       await queryRunner.release();
     }
   }
+
+  /**
+   * Smart target class name computation:
+   * Replaces the grade number (e.g. 7->8, 8->9) within any class name pattern
+   * like "Kelas 7D" -> "Kelas 8D", "7D" -> "8D", "Kelas 7-KELASA" -> "Kelas 8-KELASA"
+   */
+  public computeNextTargetClassName(currentClassName: string, currentLevel: number): string {
+    const levelNum = Number(currentLevel) || 7;
+    if (levelNum >= 9) {
+      return 'ALUMNI';
+    }
+    const nextLevel = levelNum + 1;
+    // Replace the level digit in the class name:
+    const regex = new RegExp(`\\b${levelNum}\\b|(?<=[^0-9]|^)${levelNum}(?=[^0-9]|$)`);
+    if (regex.test(currentClassName)) {
+      return currentClassName.replace(regex, String(nextLevel));
+    }
+    if (currentClassName.includes(String(levelNum))) {
+      return currentClassName.replace(String(levelNum), String(nextLevel));
+    }
+    return `Kelas ${nextLevel}-${currentClassName.replace(/^Kelas\s*/i, '')}`;
+  }
 }
+

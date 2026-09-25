@@ -27,6 +27,7 @@ import { CreateCourseDto } from './dto/create-course.dto';
 import { UpdateCourseDto } from './dto/update-course.dto';
 import { CourseResponseDto } from './dto/course-response.dto';
 import { CourseWithStudentsResponseDto } from './dto/course-with-students-response.dto';
+import { AssignPlottingDto, BatchAssignPlottingDto } from './dto/assign-plotting.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -49,12 +50,9 @@ export class CourseController {
     description: 'Course created successfully',
     type: CourseResponseDto,
   })
-  @ApiResponse({ status: 400, description: 'Bad request' })
-  @ApiResponse({
-    status: 404,
-    description: 'Academic year, subject, class, or teacher not found',
-  })
-  @ApiResponse({ status: 409, description: 'Course already exists' })
+  @ApiResponse({ status: 400, description: 'Bad Request' })
+  @ApiResponse({ status: 404, description: 'Not Found' })
+  @ApiResponse({ status: 409, description: 'Conflict - Course already exists' })
   async create(
     @Body() createCourseDto: CreateCourseDto,
   ): Promise<CourseResponseDto> {
@@ -66,15 +64,14 @@ export class CourseController {
   @Roles(UserRole.ADMIN, UserRole.PRINCIPAL)
   @ApiOperation({ summary: 'Assign or update single cell course plotting' })
   async assignPlotting(
-    @Body()
-    dto: {
-      academic_year_id: string;
-      subject_id: string;
-      class_id: string;
-      teacher_id: string | null;
-    },
+    @Body() dto: AssignPlottingDto,
   ) {
-    return this.courseService.assignPlotting(dto);
+    return this.courseService.assignPlotting({
+      academic_year_id: dto.academic_year_id,
+      subject_id: dto.subject_id,
+      class_id: dto.class_id,
+      teacher_id: dto.teacher_id ?? null,
+    });
   }
 
   @Post('batch-assign')
@@ -84,13 +81,7 @@ export class CourseController {
     summary: 'Batch assign teacher to multiple classes for a subject',
   })
   async batchAssign(
-    @Body()
-    dto: {
-      academic_year_id: string;
-      subject_id: string;
-      class_ids: string[];
-      teacher_id: string;
-    },
+    @Body() dto: BatchAssignPlottingDto,
   ) {
     return this.courseService.batchAssignPlotting(dto);
   }

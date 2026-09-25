@@ -91,6 +91,7 @@ export class GradebookService {
     const assignmentIds = assignments.map((a) => a.id);
 
     let assignmentAvg = 0;
+    let hasAssignments = false;
     if (assignmentIds.length > 0) {
       const submissions = await this.submissionRepository.find({
         where: {
@@ -103,6 +104,7 @@ export class GradebookService {
         (s) => s.score !== null && s.score !== undefined && !isNaN(Number(s.score)),
       );
       if (gradedSubs.length > 0) {
+        hasAssignments = true;
         const sumScores = gradedSubs.reduce((acc, s) => acc + Number(s.score), 0);
         assignmentAvg = Math.round((sumScores / gradedSubs.length) * 100) / 100;
       }
@@ -166,23 +168,29 @@ export class GradebookService {
     const formativeScore = assignmentAvg;
 
     // 4. Kurikulum Merdeka Weighted Final Score
-    let finalScore = 0;
-    if (midExamScore !== null) {
-      finalScore = assignmentAvg * 0.3 + formativeScore * 0.2 + midExamScore * 0.2 + finalExamScore * 0.3;
-    } else {
-      finalScore = assignmentAvg * 0.4 + formativeScore * 0.2 + finalExamScore * 0.4;
-    }
-    // Fallback if no exams taken yet
-    if (finalScore === 0 && assignmentAvg > 0) {
-      finalScore = assignmentAvg;
-    }
-    finalScore = Math.round(finalScore * 100) / 100;
+    const hasExams = (midExamScore !== null) || (finalExamScore > 0);
+    const hasEvaluation = hasAssignments || hasExams;
 
-    const letterGrade = this.computeLetterGrade(finalScore);
-    const subjectName = course.subject?.name || course.name || 'Mata Pelajaran';
-    const competencyNotes = this.computeCompetencyNotes(subjectName, finalScore);
+    let finalScore: number | null = null;
+    let letterGrade = '-';
+    let competencyNotes = 'Belum ada penilaian aktivitas pembelajaran terinput pada semester ini.';
+
+    if (hasEvaluation) {
+      if (midExamScore !== null) {
+        finalScore = assignmentAvg * 0.3 + formativeScore * 0.2 + midExamScore * 0.2 + finalExamScore * 0.3;
+      } else if (hasExams) {
+        finalScore = assignmentAvg * 0.4 + formativeScore * 0.2 + finalExamScore * 0.4;
+      } else {
+        finalScore = assignmentAvg;
+      }
+      finalScore = Math.round(finalScore * 100) / 100;
+      letterGrade = this.computeLetterGrade(finalScore);
+      const subjectName = course.subject?.name || course.name || 'Mata Pelajaran';
+      competencyNotes = this.computeCompetencyNotes(subjectName, finalScore);
+    }
 
     return {
+      has_evaluation: hasEvaluation,
       assignment_avg: assignmentAvg,
       formative_score: formativeScore,
       mid_exam_score: midExamScore,
@@ -262,7 +270,7 @@ export class GradebookService {
         gradeRecord.mid_exam_score = computed.mid_exam_score;
         gradeRecord.final_exam_score = computed.final_exam_score;
         gradeRecord.attendance_rate = computed.attendance_rate;
-        gradeRecord.final_score = computed.final_score;
+        gradeRecord.final_score = computed.final_score ?? 0;
         gradeRecord.letter_grade = computed.letter_grade;
         gradeRecord.competency_notes = computed.competency_notes;
         gradeRecord.is_frozen = true;
@@ -412,15 +420,15 @@ export class GradebookService {
 
     return {
       school: {
-        name: school?.schoolName || 'SMP Negeri 6 Denpasar',
-        npsn: school?.npsn || '50103456',
-        address: school?.address || 'Jl. Barito No. 1, Denpasar',
-        city: school?.city || 'Denpasar',
-        province: school?.province || 'Bali',
-        accreditation: school?.accreditation || 'A',
+        name: school?.schoolName || '',
+        npsn: school?.npsn || '',
+        address: school?.address || '',
+        city: school?.city || '',
+        province: school?.province || '',
+        accreditation: school?.accreditation || '',
         logoUrl: school?.logoUrl || null,
-        headmasterName: school?.headmasterName || 'Drs. I Ketut Suardana, M.Pd.',
-        headmasterNip: school?.headmasterNip || '196805121994031008',
+        headmasterName: school?.headmasterName || '',
+        headmasterNip: school?.headmasterNip || '',
       },
       student: {
         id: student.id,
@@ -478,6 +486,7 @@ export class GradebookService {
       const student = enrollment.student;
       const subjectScores: Record<string, any> = {};
       let studentTotal = 0;
+      let evaluatedCount = 0;
 
       for (const course of courses) {
         const frozen = await this.gradeRepository.findOne({
@@ -489,24 +498,32 @@ export class GradebookService {
         });
 
         if (frozen) {
+          const score = Number(frozen.final_score);
           subjectScores[course.subject_id] = {
-            finalScore: Number(frozen.final_score),
+            finalScore: score,
+            hasEvaluation: true,
             letterGrade: frozen.letter_grade,
             attendanceRate: Number(frozen.attendance_rate),
           };
-          studentTotal += Number(frozen.final_score);
+          studentTotal += score;
+          evaluatedCount++;
         } else {
           const computed = await this.calculateStudentCourseGrade(student.id, course);
           subjectScores[course.subject_id] = {
-            finalScore: computed.final_score,
-            letterGrade: computed.letter_grade,
+            finalScore: computed.has_evaluation ? computed.final_score : null,
+            hasEvaluation: computed.has_evaluation,
+            letterGrade: computed.has_evaluation ? computed.letter_grade : '-',
             attendanceRate: computed.attendance_rate,
           };
-          studentTotal += computed.final_score;
+          if (computed.has_evaluation && computed.final_score !== null) {
+            studentTotal += computed.final_score;
+            evaluatedCount++;
+          }
         }
       }
 
-      const avgScore = courses.length > 0 ? Math.round((studentTotal / courses.length) * 10) / 10 : 0;
+      const avgScore = evaluatedCount > 0 ? Math.round((studentTotal / evaluatedCount) * 10) / 10 : null;
+      const letterGrade = avgScore !== null ? this.computeLetterGrade(avgScore) : '-';
 
       studentLedgers.push({
         studentId: student.id,
@@ -514,7 +531,7 @@ export class GradebookService {
         fullName: student.fullName,
         grades: subjectScores,
         averageScore: avgScore,
-        letterGrade: this.computeLetterGrade(avgScore),
+        letterGrade: letterGrade,
       });
     }
 

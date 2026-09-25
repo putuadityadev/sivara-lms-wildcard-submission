@@ -507,7 +507,17 @@ export class DashboardService {
 
     const academicYearLabel = targetAcademicYear
       ? `${targetAcademicYear.name} (${targetAcademicYear.semester === 1 ? 'Semester Ganjil' : 'Semester Genap'})`
-      : 'Semester Genap 2025/2026';
+      : 'Tahun Ajaran Aktif (Belum Dikonfigurasi)';
+
+    let schoolName = '';
+    try {
+      const schoolSetting = await this.schoolSettingRepository.findOne({ where: {} });
+      if (schoolSetting?.schoolName) {
+        schoolName = schoolSetting.schoolName;
+      }
+    } catch {
+      // Non-blocking
+    }
 
     return {
       teacher: {
@@ -519,7 +529,7 @@ export class DashboardService {
         employeeNumber: user.teacherProfile?.employeeNumber || user.IDNumber || null,
       },
       academicYear: academicYearLabel,
-      schoolName: 'SMP Negeri 6 Denpasar',
+      schoolName,
       stats: {
         totalCourses: courses.length,
         totalStudents,
@@ -769,7 +779,7 @@ export class DashboardService {
     todaySchedule.sort((a, b) => a.schedule.startTime.localeCompare(b.schedule.startTime));
 
     // Dynamic School Name and Academic Year
-    let schoolName = 'SMP Negeri 6 Denpasar';
+    let schoolName = '';
     try {
       const schoolSetting = await this.schoolSettingRepository.findOne({ where: {} });
       if (schoolSetting?.schoolName) {
@@ -781,7 +791,7 @@ export class DashboardService {
 
     const academicYearLabel = targetAcademicYear
       ? `${targetAcademicYear.name} (${targetAcademicYear.semester === 1 ? 'Semester Ganjil' : 'Semester Genap'})`
-      : 'Semester Genap 2025/2026';
+      : 'Tahun Ajaran Aktif (Belum Dikonfigurasi)';
 
     return {
       student: {
@@ -1177,8 +1187,8 @@ export class DashboardService {
       admin: {
         name: adminUser?.fullName || 'Administrator',
         role: 'Administrator Sekolah / Tata Usaha',
-        school: school?.schoolName || 'SMP Negeri 6 Denpasar',
-        npsn: school?.npsn || '50103456',
+        school: school?.schoolName || '',
+        npsn: school?.npsn || '',
         activePeriod: activeYear
           ? `${activeYear.year} • Semester ${activeYear.semester === 1 ? 'Ganjil' : 'Genap'}`
           : '2026/2027 • Semester Ganjil',

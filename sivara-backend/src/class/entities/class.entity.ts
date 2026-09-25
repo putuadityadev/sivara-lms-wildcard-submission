@@ -33,6 +33,9 @@ export class Class {
   })
   level: ClassLevel;
 
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  room?: string | null;
+
   @Column({ type: 'smallint', default: 30 })
   max_students: number;
 

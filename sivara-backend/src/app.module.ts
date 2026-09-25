@@ -1,9 +1,11 @@
 import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ScheduleModule } from '@nestjs/schedule';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { UserModule } from './user/user.module';
 import { User } from './user/entities/user.entity';
 import { AuthModule } from './auth/auth.module';
@@ -56,6 +58,7 @@ import { ExamResponse } from './exam/entities/exam-response.entity';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { SchoolSetting } from './school-setting/entities/school-setting.entity';
 import { SchoolSettingModule } from './school-setting/school-setting.module';
+import { HealthModule } from './health/health.module';
 import { StudentSemesterGrade } from './academic-year/entities/student-semester-grade.entity';
 
 /**
@@ -107,6 +110,23 @@ export const TenantEntities = [
       isGlobal: true,
     }),
     ScheduleModule.forRoot(),
+    ThrottlerModule.forRoot([
+      {
+        name: 'short',
+        ttl: 1000, // 1 second
+        limit: 5, // Max 5 requests per second per IP
+      },
+      {
+        name: 'medium',
+        ttl: 10000, // 10 seconds
+        limit: 30, // Max 30 requests per 10 seconds
+      },
+      {
+        name: 'long',
+        ttl: 60000, // 1 minute
+        limit: 100, // Max 100 requests per minute
+      },
+    ]),
     BullModule.forRootAsync({
       imports: [ConfigModule],
       useFactory: (configService: ConfigService) => ({
@@ -132,7 +152,7 @@ export const TenantEntities = [
         database: configService.get('DB_NAME'), // sivara_central
         entities: CentralEntities,
         synchronize: false,
-        logging: true,
+        logging: configService.get('NODE_ENV') !== 'production',
       }),
       inject: [ConfigService],
     }),
@@ -156,7 +176,7 @@ export const TenantEntities = [
         database: configService.get('CENTRAL_DB_NAME') || 'sivara_central',
         entities: CentralEntities,
         synchronize: false,
-        logging: true,
+        logging: configService.get('NODE_ENV') !== 'production',
       }),
       inject: [ConfigService],
     }),
@@ -212,9 +232,16 @@ export const TenantEntities = [
     TeacherModule,
     DashboardModule,
     SchoolSettingModule,
+    HealthModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+  ],
 })
 export class AppModule {
   // Middleware is configured in AcademicYearModule.configure()

@@ -11,14 +11,14 @@ export class SchoolSetting {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ type: 'varchar', length: 20, default: '50103456' })
+  @Column({ type: 'varchar', length: 20, default: '' })
   npsn: string;
 
   @Column({
     name: 'school_name',
     type: 'varchar',
     length: 150,
-    default: 'SMP Negeri 6 Denpasar',
+    default: '',
   })
   schoolName: string;
 
@@ -26,7 +26,7 @@ export class SchoolSetting {
     name: 'education_level',
     type: 'varchar',
     length: 50,
-    default: 'Sekolah Menengah Pertama (SMP)',
+    default: '',
   })
   educationLevel: string;
 
@@ -38,14 +38,14 @@ export class SchoolSetting {
   })
   schoolStatus: string;
 
-  @Column({ type: 'varchar', length: 30, default: 'A (Unggul)' })
+  @Column({ type: 'varchar', length: 30, default: '' })
   accreditation: string;
 
   @Column({
     name: 'headmaster_name',
     type: 'varchar',
     length: 100,
-    default: 'Dra. Hj. Sri Wahyuni, M.Pd.',
+    default: '',
   })
   headmasterName: string;
 
@@ -53,50 +53,50 @@ export class SchoolSetting {
     name: 'headmaster_nip',
     type: 'varchar',
     length: 50,
-    default: '196805121994032001',
+    default: '',
   })
   headmasterNip: string;
 
   @Column({
     type: 'text',
-    default: 'Jl. Pendidikan No. 45, Kompleks Pendidikan Terpadu',
+    default: '',
   })
   address: string;
 
-  @Column({ type: 'varchar', length: 100, default: 'Kertajaya' })
+  @Column({ type: 'varchar', length: 100, default: '' })
   village: string;
 
-  @Column({ type: 'varchar', length: 100, default: 'Padalarang' })
+  @Column({ type: 'varchar', length: 100, default: '' })
   district: string;
 
-  @Column({ type: 'varchar', length: 100, default: 'Kota Denpasar' })
+  @Column({ type: 'varchar', length: 100, default: '' })
   city: string;
 
-  @Column({ type: 'varchar', length: 100, default: 'Bali' })
+  @Column({ type: 'varchar', length: 100, default: '' })
   province: string;
 
   @Column({
     name: 'postal_code',
     type: 'varchar',
     length: 10,
-    default: '80111',
+    default: '',
   })
   postalCode: string;
 
-  @Column({ type: 'varchar', length: 30, default: '(0361) 223456' })
+  @Column({ type: 'varchar', length: 30, default: '' })
   phone: string;
 
   @Column({
     type: 'varchar',
     length: 100,
-    default: 'tatausaha@smpn6denpasar.sch.id',
+    default: '',
   })
   email: string;
 
   @Column({
     type: 'varchar',
     length: 150,
-    default: 'https://smpn6denpasar.sch.id',
+    default: '',
   })
   website: string;
 

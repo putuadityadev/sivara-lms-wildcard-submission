@@ -52,9 +52,18 @@ export class ResponseInterceptor<T>
         }
 
         // Pass-through: Controller already returns a wrapped response
-        // (e.g. SuccessResponseDto or BaseResponseDto)
-        if (data && data.success !== undefined && data.timestamp) {
-          return data;
+        // (e.g. SuccessResponseDto, BaseResponseDto, or ApiResponseDto)
+        if (
+          data &&
+          typeof data === 'object' &&
+          !Array.isArray(data) &&
+          'success' in data
+        ) {
+          return {
+            statusCode: (data as any).statusCode ?? response.statusCode,
+            timestamp: (data as any).timestamp ?? new Date().toISOString(),
+            ...(data as any),
+          };
         }
 
         // If data has pagination shape { data: T[], meta: {...} }

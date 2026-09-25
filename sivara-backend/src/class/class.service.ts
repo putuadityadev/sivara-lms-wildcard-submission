@@ -104,14 +104,19 @@ export class ClassService {
     }
   }
 
-  async findAll(includeRelations = false): Promise<ClassResponseDto[]> {
-    // Try to get academic year from context (optional)
-    let academicYearId: string | null = null;
-    try {
-      academicYearId = AcademicYearContextService.getAcademicYearId();
-    } catch (error) {
-      // Academic year context not set - will return all classes
-      console.log('Academic year context not set, returning all classes');
+  async findAll(
+    includeRelations = false,
+    customAcademicYearId?: string,
+  ): Promise<ClassResponseDto[]> {
+    // Try to get academic year from parameter or context (optional)
+    let academicYearId: string | null = customAcademicYearId || null;
+    if (!academicYearId) {
+      try {
+        academicYearId = AcademicYearContextService.getAcademicYearId();
+      } catch (error) {
+        // Academic year context not set - will return all classes
+        console.log('Academic year context not set, returning all classes');
+      }
     }
 
     const relations = ['academic_year', 'homeroom_teacher'];
@@ -134,14 +139,18 @@ export class ClassService {
     includeRelations = false,
   ): Promise<PaginatedResponse<ClassResponseDto>> {
     const { page = 1, limit = 10, search, level } = queryDto;
+    const targetAcademicYearId =
+      queryDto.academic_year_id || queryDto.academicYearId;
 
-    // Try to get academic year from context (optional)
-    let academicYearId: string | null = null;
-    try {
-      academicYearId = AcademicYearContextService.getAcademicYearId();
-    } catch (error) {
-      // Academic year context not set - will return all classes
-      console.log('Academic year context not set, returning all classes');
+    // Try to get academic year from queryDto or context (optional)
+    let academicYearId: string | null = targetAcademicYearId || null;
+    if (!academicYearId) {
+      try {
+        academicYearId = AcademicYearContextService.getAcademicYearId();
+      } catch (error) {
+        // Academic year context not set - will return all classes
+        console.log('Academic year context not set, returning all classes');
+      }
     }
 
     const queryBuilder = this.classRepository

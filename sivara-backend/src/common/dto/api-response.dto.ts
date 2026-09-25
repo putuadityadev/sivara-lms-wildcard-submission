@@ -22,9 +22,24 @@ export class ApiResponseDto<T> {
   })
   data: T;
 
-  constructor(data: T, message: string, success: boolean = true) {
+  @ApiProperty({
+    description: 'Response generation time (ISO 8601)',
+  })
+  timestamp: string;
+
+  @ApiProperty({ example: 200 })
+  statusCode: number;
+
+  constructor(
+    data: T,
+    message: string,
+    success: boolean = true,
+    statusCode: number = 200,
+  ) {
     this.success = success;
     this.message = message;
     this.data = data;
+    this.timestamp = new Date().toISOString();
+    this.statusCode = statusCode;
   }
 }

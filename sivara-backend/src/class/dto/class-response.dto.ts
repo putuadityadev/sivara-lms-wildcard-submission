@@ -28,6 +28,13 @@ export class ClassResponseDto {
   })
   max_students: number;
 
+  @ApiPropertyOptional({
+    description: 'Nama atau alokasi ruang kelas',
+    example: 'Ruang Teori 101',
+    nullable: true,
+  })
+  room?: string | null;
+
   @ApiProperty({
     description: 'Jumlah siswa terdaftar saat ini',
     example: 25,
@@ -86,6 +93,7 @@ export class ClassResponseDto {
     this.name = classEntity.name;
     this.level = classEntity.level;
     this.max_students = classEntity.max_students;
+    this.room = classEntity.room || null;
     this.current_students = classEntity.current_students;
     this.is_active = classEntity.is_active;
     this.academic_year_id = classEntity.academic_year_id;

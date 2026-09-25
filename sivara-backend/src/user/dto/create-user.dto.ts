@@ -2,6 +2,7 @@ import {
   IsEmail,
   IsEnum,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Matches,
   MinLength,
@@ -56,10 +57,29 @@ export class CreateUserDto {
   role: UserRole;
 
   @ApiProperty({
-    description: 'ID number (must be unique)',
+    description: 'ID number (unique identifier, auto-generated if omitted)',
     example: 'ID-12345',
+    required: false,
   })
-  @IsNotEmpty()
+  @IsOptional()
   @IsString()
-  IDNumber: string;
+  IDNumber?: string;
+
+  @ApiProperty({
+    description: 'Nomor telepon kontak (opsional)',
+    example: '081234567890',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  phoneNumber?: string;
+
+  @ApiProperty({
+    description: 'Jenis kelamin (L / P)',
+    example: 'L',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  gender?: string;
 }

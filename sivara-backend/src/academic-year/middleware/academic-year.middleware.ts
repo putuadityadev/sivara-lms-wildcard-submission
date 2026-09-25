@@ -119,13 +119,21 @@ export class AcademicYearMiddleware implements NestMiddleware {
     }
 
     // Requirement 5.2: Require academic_year_id for year-scoped endpoints
+    // For read (GET) requests, allow proceeding with empty context if no academic year exists yet
+    // so new tenants can render empty states and onboarding banners gracefully without 400 Bad Request.
     if (isYearScoped && !academicYearId) {
-      this.logger.warn(
-        `[Tenant: ${tenantContext.slug}] Academic year ID missing and no active academic year found for endpoint: ${req.path}`,
-      );
-      throw new BadRequestException(
-        'Academic year ID is required. Please provide X-Academic-Year-Id header or configure an active academic year.',
-      );
+      if (req.method !== 'GET') {
+        this.logger.warn(
+          `[Tenant: ${tenantContext.slug}] Academic year ID missing and no active academic year found for mutating endpoint: ${req.path}`,
+        );
+        throw new BadRequestException(
+          'Academic year ID is required. Please provide X-Academic-Year-Id header or configure an active academic year.',
+        );
+      } else {
+        this.logger.debug(
+          `[Tenant: ${tenantContext.slug}] No active academic year for read request ${req.path}, proceeding with empty context`,
+        );
+      }
     }
 
     // If academic year is resolved, validate it

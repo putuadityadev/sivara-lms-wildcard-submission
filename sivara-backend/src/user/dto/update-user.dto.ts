@@ -65,4 +65,20 @@ export class UpdateUserDto extends PartialType(CreateUserDto) {
   @IsOptional()
   @IsString()
   IDNumber?: string;
+
+  @ApiPropertyOptional({
+    description: 'Nomor telepon kontak',
+    example: '081234567890',
+  })
+  @IsOptional()
+  @IsString()
+  phoneNumber?: string;
+
+  @ApiPropertyOptional({
+    description: 'Jenis kelamin (L / P)',
+    example: 'L',
+  })
+  @IsOptional()
+  @IsString()
+  gender?: string;
 }

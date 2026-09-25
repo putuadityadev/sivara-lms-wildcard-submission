@@ -4,9 +4,10 @@ import {
   NotFoundException,
   BadRequestException,
   UnauthorizedException,
+  Logger,
 } from '@nestjs/common';
 import { InjectTenantRepository } from '../multi-tenant/decorators';
-import { Repository, IsNull, In } from 'typeorm';
+import { Repository, IsNull, In, DataSource } from 'typeorm';
 import { Exam, ExamStatus } from './entities/exam.entity';
 import { ExamSession, SessionStatus } from './entities/exam-session.entity';
 import { ExamResponse } from './entities/exam-response.entity';
@@ -28,6 +29,8 @@ import { ClassEnrollment } from '../class-enrollment/entities/class-enrollment.e
 
 @Injectable({ scope: Scope.REQUEST })
 export class ExamExecutionService {
+  private readonly logger = new Logger(ExamExecutionService.name);
+
   constructor(
     @InjectTenantRepository(Exam)
     private examRepository: Repository<Exam>,
@@ -51,7 +54,6 @@ export class ExamExecutionService {
     });
     if (!student) throw new NotFoundException('Data siswa tidak ditemukan');
 
-    // Find student classes/courses via enrollments
     const enrollments = await this.enrollmentRepository.find({
       where: { student_id: userId },
     });
@@ -64,7 +66,6 @@ export class ExamExecutionService {
         : [];
     const courseIds = courses.map((c) => c.id);
 
-    // Build where conditions dynamically
     const whereConditions: any[] = [
       {
         status: ExamStatus.PUBLISHED,
@@ -80,14 +81,12 @@ export class ExamExecutionService {
       });
     }
 
-    // Find published exams for this student
     const exams = await this.examRepository.find({
       where: whereConditions,
       relations: ['subject', 'course'],
       order: { date: 'DESC', start_time: 'DESC' },
     });
 
-    // Get sessions for these exams
     const sessions = await this.sessionRepository.find({
       where: { student_id: userId },
     });
@@ -110,18 +109,15 @@ export class ExamExecutionService {
 
   /**
    * Find all published exams for a student with enriched status information
-   * Implements Requirements 1.1-1.8, 10.1, 10.2, 10.4
    */
   async findStudentExamsWithStatus(
     userId: string,
   ): Promise<ExamWithStatusResponseDto[]> {
-    // 1. Find student record
     const student = await this.studentRepository.findOne({
       where: { userId } as any,
     });
     if (!student) throw new NotFoundException('Data siswa tidak ditemukan');
 
-    // 2. Find student's enrolled courses via enrollments
     const enrollments = await this.enrollmentRepository.find({
       where: { student_id: userId },
     });
@@ -134,7 +130,6 @@ export class ExamExecutionService {
         : [];
     const courseIds = courses.map((c) => c.id);
 
-    // 3. Build where conditions for exams
     const whereConditions: any[] = [
       {
         status: ExamStatus.PUBLISHED,
@@ -150,14 +145,12 @@ export class ExamExecutionService {
       });
     }
 
-    // 4. Query exams with all required relations
     const exams = await this.examRepository.find({
       where: whereConditions,
       relations: ['subject', 'created_by', 'questions'],
       order: { date: 'ASC', start_time: 'ASC' },
     });
 
-    // 5. Fetch all exam sessions for the student
     const examIds = exams.map((e) => e.id);
     const sessions = await this.sessionRepository.find({
       where: {
@@ -166,25 +159,21 @@ export class ExamExecutionService {
       },
     });
 
-    // 6. Build session map for quick lookup
     const sessionMap = new Map<string, ExamSession>();
     sessions.forEach((session) => {
       sessionMap.set(session.exam_id, session);
     });
 
-    // 7. Calculate status and build response for each exam
     const currentTime = new Date();
     const results: ExamWithStatusResponseDto[] = exams.map((exam) => {
       const session = sessionMap.get(exam.id) || null;
 
-      // Calculate status using ExamStatusCalculator
       const statusResult = this.examStatusCalculator.calculateStatus(
         exam,
         session,
         currentTime,
       );
 
-      // Build question breakdown
       const questionBreakdown: QuestionBreakdownDto = {
         total: exam.questions.length,
         multiple_choice: exam.questions.filter(
@@ -194,19 +183,16 @@ export class ExamExecutionService {
           .length,
       };
 
-      // Build subject DTO
       const subjectDto: SubjectDto = {
         id: exam.subject.id,
         name: exam.subject.name,
       };
 
-      // Build created_by user DTO
       const userDto: UserDto = {
         id: exam.created_by.id,
         name: exam.created_by.fullName,
       };
 
-      // Build session DTO if session exists
       const sessionDto: ExamSessionDto | null = session
         ? {
             id: session.id,
@@ -220,7 +206,6 @@ export class ExamExecutionService {
           }
         : null;
 
-      // Build response DTO
       const response: ExamWithStatusResponseDto = {
         id: exam.id,
         title: exam.title,
@@ -228,7 +213,7 @@ export class ExamExecutionService {
         date:
           exam.date instanceof Date
             ? exam.date.toISOString().split('T')[0]
-            : new Date(exam.date).toISOString().split('T')[0], // Format as YYYY-MM-DD
+            : new Date(exam.date).toISOString().split('T')[0],
         start_time: exam.start_time,
         end_time: exam.end_time,
         duration_minutes: exam.duration_minutes,
@@ -249,6 +234,10 @@ export class ExamExecutionService {
     return results;
   }
 
+  /**
+   * Start exam session via token lookup.
+   * Uses INSERT ... ON CONFLICT to prevent race condition creating duplicate sessions.
+   */
   async startByToken(studentId: string, dto: TokenVerificationDto) {
     const exam = await this.examRepository.findOne({
       where: { token: dto.token },
@@ -257,26 +246,17 @@ export class ExamExecutionService {
       throw new NotFoundException('Token tidak valid atau ujian belum aktif');
     }
 
-    let session = await this.sessionRepository.findOne({
-      where: { exam_id: exam.id, student_id: studentId },
-      relations: ['exam'],
-    });
+    const session = await this.findOrCreateSession(exam.id, studentId);
 
-    if (!session) {
-      session = this.sessionRepository.create({
-        exam_id: exam.id,
-        student_id: studentId,
-        status: SessionStatus.ONGOING,
-        started_at: new Date(),
-      });
-      session = await this.sessionRepository.save(session);
-      // Attach exam for returning
-      session.exam = exam;
-    }
-
+    // Attach exam relation for response
+    session.exam = exam;
     return session;
   }
 
+  /**
+   * Verify token and start exam session for a specific exam.
+   * Uses INSERT ... ON CONFLICT to prevent race condition creating duplicate sessions.
+   */
   async verifyTokenAndStart(
     studentId: string,
     examId: string,
@@ -284,25 +264,64 @@ export class ExamExecutionService {
   ) {
     const exam = await this.examRepository.findOne({ where: { id: examId } });
     if (!exam || exam.status !== ExamStatus.PUBLISHED) {
-      throw new NotFoundException('Exam not found or not published');
+      throw new NotFoundException('Ujian tidak ditemukan atau belum dipublikasikan');
     }
 
     if (exam.token !== dto.token) {
-      throw new UnauthorizedException('Token is invalid');
+      throw new UnauthorizedException('Token ujian tidak valid');
     }
 
-    let session = await this.sessionRepository.findOne({
+    return this.findOrCreateSession(examId, studentId);
+  }
+
+  /**
+   * Atomically find or create an exam session using UPSERT pattern.
+   * Prevents race condition where two concurrent requests create duplicate sessions.
+   */
+  private async findOrCreateSession(
+    examId: string,
+    studentId: string,
+  ): Promise<ExamSession> {
+    // First, try to find existing session
+    const existing = await this.sessionRepository.findOne({
+      where: { exam_id: examId, student_id: studentId },
+    });
+
+    if (existing) {
+      return existing;
+    }
+
+    // Use query builder UPSERT to atomically insert — safe against concurrent requests
+    // The unique index on (exam_id, student_id) prevents duplicates at DB level
+    try {
+      await this.sessionRepository
+        .createQueryBuilder()
+        .insert()
+        .into(ExamSession)
+        .values({
+          exam_id: examId,
+          student_id: studentId,
+          status: SessionStatus.ONGOING,
+          started_at: new Date(),
+        })
+        .orIgnore() // If row already exists (unique constraint), silently skip
+        .execute();
+    } catch (error) {
+      // Handle unique constraint violation gracefully (concurrent insert race)
+      this.logger.debug(
+        `Session already exists for exam ${examId}, student ${studentId}`,
+      );
+    }
+
+    // Fetch the session (either just created or already existing)
+    const session = await this.sessionRepository.findOne({
       where: { exam_id: examId, student_id: studentId },
     });
 
     if (!session) {
-      session = this.sessionRepository.create({
-        exam_id: examId,
-        student_id: studentId,
-        status: SessionStatus.ONGOING,
-        started_at: new Date(),
-      });
-      session = await this.sessionRepository.save(session);
+      throw new BadRequestException(
+        'Gagal memulai sesi ujian. Silakan coba lagi.',
+      );
     }
 
     return session;
@@ -312,30 +331,33 @@ export class ExamExecutionService {
     const session = await this.sessionRepository.findOne({
       where: { exam_id: examId, student_id: studentId },
     });
-    if (!session) throw new UnauthorizedException('Session not started');
+    if (!session) {
+      throw new UnauthorizedException(
+        'Sesi ujian belum dimulai. Silakan masukkan token ujian terlebih dahulu.',
+      );
+    }
 
     const exam = await this.examRepository.findOne({
       where: { id: examId },
       relations: ['questions'],
     });
 
-    if (!exam) throw new NotFoundException('Exam not found');
+    if (!exam) throw new NotFoundException('Ujian tidak ditemukan');
 
+    // Strip answer keys to prevent cheating
     const safeQuestions = exam.questions.map((q) => {
       const { correct_answer, ...safeQ } = q;
-      // Strip rubric/options for essay questions to prevent answer key leak
       if (safeQ.type === QuestionType.ESSAY) {
         return { ...safeQ, options: [] };
       }
       return safeQ;
     });
 
-    // Make sure we include previous answers from ExamResponse if student already answered
+    // Include previous answers if student already answered
     const responses = await this.responseRepository.find({
       where: { session_id: session.id },
     });
 
-    // Map responses to questions
     const questionsWithAnswers = safeQuestions.map((q) => {
       const resp = responses.find((r) => r.question_id === q.id);
       return {
@@ -361,133 +383,195 @@ export class ExamExecutionService {
     };
   }
 
+  /**
+   * Sync draft answer using UPSERT pattern.
+   * Uses ON CONFLICT DO UPDATE to atomically create or update an answer
+   * — prevents race condition from concurrent draft syncs.
+   */
   async syncDraft(studentId: string, examId: string, dto: SyncDraftDto) {
     const session = await this.sessionRepository.findOne({
       where: { exam_id: examId, student_id: studentId },
     });
     if (!session || session.status !== SessionStatus.ONGOING) {
-      throw new BadRequestException('Session does not exist or has ended');
+      throw new BadRequestException(
+        'Sesi ujian tidak ditemukan atau sudah berakhir.',
+      );
     }
 
-    let response = await this.responseRepository.findOne({
-      where: { session_id: session.id, question_id: dto.question_id },
-    });
-
-    if (!response) {
-      response = this.responseRepository.create({
+    // Atomic UPSERT: insert or update based on unique (session_id, question_id) constraint
+    await this.responseRepository
+      .createQueryBuilder()
+      .insert()
+      .into(ExamResponse)
+      .values({
         session_id: session.id,
         question_id: dto.question_id,
-        answer: dto.answer,
+        answer: dto.answer ?? null,
         is_flagged: dto.is_flagged ?? false,
-      });
-    } else {
-      if (dto.answer !== undefined) response.answer = dto.answer;
-      if (dto.is_flagged !== undefined) response.is_flagged = dto.is_flagged;
-    }
+      })
+      .orUpdate(['answer', 'is_flagged', 'updated_at'], [
+        'session_id',
+        'question_id',
+      ])
+      .execute();
 
-    await this.responseRepository.save(response);
     return { success: true };
   }
 
+  /**
+   * Submit exam with database transaction and pessimistic locking.
+   * Prevents race conditions from double-submission and validates
+   * timing server-side to prevent client clock manipulation.
+   */
   async submitExam(studentId: string, examId: string, tenantId: string) {
-    const session = await this.sessionRepository.findOne({
-      where: { exam_id: examId, student_id: studentId },
-    });
-    if (!session || session.status !== SessionStatus.ONGOING) {
-      throw new BadRequestException('Session does not exist or has ended');
-    }
+    // Use the repository's DataSource for transaction management
+    const dataSource = this.sessionRepository.manager.connection;
+    const queryRunner = dataSource.createQueryRunner();
 
-    // Fetch exam with questions to check for essay questions and time constraints
-    const exam = await this.examRepository.findOne({
-      where: { id: examId },
-      relations: ['questions'],
-    });
-    if (!exam) {
-      throw new NotFoundException('Exam not found');
-    }
-
-    // Calculate exam end time and late submission deadline
-    const examDate = new Date(exam.date);
-    const [endHours, endMinutes] = exam.end_time.split(':').map(Number);
-    const examEndTime = new Date(examDate);
-    examEndTime.setHours(endHours, endMinutes, 0, 0);
-
-    const lateSubmissionDeadline = new Date(examEndTime);
-    lateSubmissionDeadline.setMinutes(
-      lateSubmissionDeadline.getMinutes() +
-        exam.late_submission_allowed_minutes,
-    );
-
-    const currentTime = new Date();
-
-    // Check if submission exceeds late window
-    if (currentTime > lateSubmissionDeadline) {
-      throw new BadRequestException('Waktu pengumpulan telah berakhir');
-    }
-
-    // Set submission timestamp
-    session.submitted_at = currentTime;
-
-    // Check if submission is late (after end_time but within late window)
-    if (currentTime > examEndTime) {
-      session.is_late_submission = true;
-    }
-
-    // Check if exam has essay questions
-    const hasEssayQuestions = exam.questions.some(
-      (q) => q.type === QuestionType.ESSAY,
-    );
-
-    // Update session status based on essay question presence
-    if (hasEssayQuestions) {
-      session.status = SessionStatus.NEEDS_GRADING;
-    } else {
-      session.status = SessionStatus.COMPLETED;
-    }
-
-    await this.sessionRepository.save(session);
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
     try {
-      await this.gradingQueue.add('grade-exam', {
-        sessionId: session.id,
-        examId: examId,
-        studentId: studentId,
-        tenantId: tenantId,
+      // Lock the session row with FOR UPDATE to prevent concurrent modifications
+      const session = await queryRunner.manager.findOne(ExamSession, {
+        where: { exam_id: examId, student_id: studentId },
+        lock: { mode: 'pessimistic_write' },
       });
-    } catch (queueErr) {
-      // Synchronous fallback if BullMQ/Redis is down/unavailable (ISS-020)
-      const responses = await this.responseRepository.find({
-        where: { session_id: session.id },
+
+      if (!session) {
+        throw new BadRequestException(
+          'Sesi ujian tidak ditemukan. Pastikan Anda sudah memulai ujian.',
+        );
+      }
+
+      if (session.status !== SessionStatus.ONGOING) {
+        throw new BadRequestException(
+          'Ujian sudah disubmit sebelumnya atau sesi sudah berakhir.',
+        );
+      }
+
+      // Fetch exam with questions
+      const exam = await queryRunner.manager.findOne(Exam, {
+        where: { id: examId },
+        relations: ['questions'],
       });
-      const questions = exam.questions || [];
 
-      let totalScore = 0;
-      let hasEssay = false;
+      if (!exam) {
+        throw new NotFoundException('Ujian tidak ditemukan.');
+      }
 
-      for (const response of responses) {
-        const q = questions.find((question) => question.id === response.question_id);
-        if (!q) continue;
+      // Server-side time validation — prevents client clock manipulation
+      const currentTime = new Date();
 
-        if (q.type === QuestionType.MULTIPLE_CHOICE) {
-          if (response.answer === q.correct_answer) {
-            response.is_correct = true;
-            response.score = q.weight;
-            totalScore += Number(q.weight || 0);
-          } else {
-            response.is_correct = false;
-            response.score = 0;
-          }
-          await this.responseRepository.save(response);
-        } else if (q.type === QuestionType.ESSAY) {
-          hasEssay = true;
+      // Validate against session duration (server-authoritative timer)
+      if (session.started_at) {
+        const elapsedMs =
+          currentTime.getTime() - session.started_at.getTime();
+        const maxDurationMs =
+          (exam.duration_minutes + (exam.late_submission_allowed_minutes || 0)) *
+          60 *
+          1000;
+
+        // Add 60s grace period for network latency
+        if (elapsedMs > maxDurationMs + 60000) {
+          this.logger.warn(
+            `Late submission rejected: exam ${examId}, student ${studentId}, elapsed ${elapsedMs}ms > max ${maxDurationMs}ms`,
+          );
+          throw new BadRequestException(
+            'Waktu pengumpulan ujian telah berakhir.',
+          );
         }
       }
 
-      session.final_score = totalScore;
-      session.status = hasEssay ? SessionStatus.NEEDS_GRADING : SessionStatus.COMPLETED;
-      await this.sessionRepository.save(session);
+      // Calculate late submission based on exam schedule
+      const examDate = new Date(exam.date);
+      const [endHours, endMinutes] = exam.end_time.split(':').map(Number);
+      const examEndTime = new Date(examDate);
+      examEndTime.setHours(endHours, endMinutes, 0, 0);
+
+      // Set submission metadata
+      session.submitted_at = currentTime;
+      session.is_late_submission = currentTime > examEndTime;
+
+      // Determine status based on question types
+      const hasEssayQuestions = exam.questions.some(
+        (q) => q.type === QuestionType.ESSAY,
+      );
+      session.status = hasEssayQuestions
+        ? SessionStatus.NEEDS_GRADING
+        : SessionStatus.COMPLETED;
+
+      await queryRunner.manager.save(ExamSession, session);
+      await queryRunner.commitTransaction();
+
+      // Queue grading job AFTER successful transaction commit
+      try {
+        await this.gradingQueue.add('grade-exam', {
+          sessionId: session.id,
+          examId: examId,
+          studentId: studentId,
+          tenantId: tenantId,
+        });
+      } catch (queueErr) {
+        // Synchronous fallback if BullMQ/Redis is unavailable
+        this.logger.warn(
+          `Queue unavailable, running synchronous grading for session ${session.id}: ${queueErr.message}`,
+        );
+        await this.gradeSynchronously(session.id, exam);
+      }
+
+      return { message: 'Jawaban ujian berhasil dikirim.' };
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * Synchronous grading fallback when BullMQ/Redis is unavailable.
+   * Only grades multiple choice questions; essays are flagged for manual grading.
+   */
+  private async gradeSynchronously(
+    sessionId: string,
+    exam: Exam,
+  ): Promise<void> {
+    const responses = await this.responseRepository.find({
+      where: { session_id: sessionId },
+    });
+    const questions = exam.questions || [];
+
+    let totalScore = 0;
+    let hasEssay = false;
+
+    for (const response of responses) {
+      const q = questions.find(
+        (question) => question.id === response.question_id,
+      );
+      if (!q) continue;
+
+      if (q.type === QuestionType.MULTIPLE_CHOICE) {
+        if (response.answer === q.correct_answer) {
+          response.is_correct = true;
+          response.score = q.weight;
+          totalScore += Number(q.weight || 0);
+        } else {
+          response.is_correct = false;
+          response.score = 0;
+        }
+        await this.responseRepository.save(response);
+      } else if (q.type === QuestionType.ESSAY) {
+        hasEssay = true;
+      }
     }
 
-    return { message: 'Exam submitted successfully' };
+    // Update session with computed score
+    await this.sessionRepository.update(sessionId, {
+      final_score: totalScore,
+      status: hasEssay
+        ? SessionStatus.NEEDS_GRADING
+        : SessionStatus.COMPLETED,
+    });
   }
 }

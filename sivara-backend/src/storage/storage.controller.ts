@@ -1,22 +1,61 @@
 import {
   Controller,
   Get,
+  Post,
+  Body,
   Req,
   Res,
   NotFoundException,
   ForbiddenException,
+  BadRequestException,
+  UseGuards,
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { join, resolve } from 'path';
 import { existsSync, createReadStream } from 'fs';
 import { StorageService } from './storage.service';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 @Controller('storage')
 export class StorageController {
   private readonly logger = new Logger(StorageController.name);
 
   constructor(private readonly storageService: StorageService) {}
+
+  /**
+   * Request a presigned URL to upload a file directly to Cloudflare R2 bucket.
+   * Large files (PDF, video, RPP) can bypass the application server entirely.
+   */
+  @Post('upload-url')
+  @UseGuards(JwtAuthGuard)
+  async getUploadPresignedUrl(
+    @Body('key') key: string,
+    @Body('contentType') contentType: string,
+  ) {
+    if (!key || !contentType) {
+      throw new BadRequestException(
+        'Parameter key dan contentType wajib diisi.',
+      );
+    }
+
+    if (key.includes('..') || key.includes('\0')) {
+      throw new ForbiddenException(
+        'Invalid asset key: path traversal detected',
+      );
+    }
+
+    const uploadUrl = await this.storageService.getUploadPresignedUrl(
+      key,
+      contentType,
+    );
+
+    return {
+      uploadUrl,
+      key,
+      publicUrl: `/api/storage/${key}`,
+    };
+  }
 
   @Get('*')
   async getFile(@Req() req: Request, @Res() res: Response) {

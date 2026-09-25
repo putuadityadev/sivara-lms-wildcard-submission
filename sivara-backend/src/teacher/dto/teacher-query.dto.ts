@@ -48,4 +48,15 @@ export class TeacherQueryDto {
   @IsOptional()
   @IsEnum(['ASC', 'DESC'])
   sortOrder?: 'ASC' | 'DESC' = 'DESC';
+
+  @IsOptional()
+  all?: any;
+
+  @IsOptional()
+  @IsString()
+  academic_year_id?: string;
+
+  @IsOptional()
+  @IsString()
+  academicYearId?: string;
 }

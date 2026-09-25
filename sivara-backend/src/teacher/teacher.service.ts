@@ -218,12 +218,17 @@ export class TeacherService {
     // Hash password before saving
     const hashedPassword = await bcrypt.hash(createTeacherDto.password, 10);
 
+    const teacherIdNumber =
+      createTeacherDto.IDNumber ||
+      createTeacherDto.employeeNumber ||
+      `GUR-${Date.now().toString().slice(-6)}`;
+
     // Create User first
     const user = this.userRepository.create({
       fullName: createTeacherDto.fullName,
       email: createTeacherDto.email,
       password: hashedPassword,
-      IDNumber: createTeacherDto.IDNumber,
+      IDNumber: teacherIdNumber,
       role: UserRole.TEACHER,
     });
 
@@ -232,8 +237,10 @@ export class TeacherService {
     try {
       // Create Teacher record with additional details
       const teacher = this.teacherRepository.create({
+        userId: savedUser.id,
         user_id: savedUser.id,
-        employee_number: createTeacherDto.employeeNumber,
+        user: savedUser,
+        employee_number: createTeacherDto.employeeNumber || teacherIdNumber,
         department: createTeacherDto.department,
         specialization: createTeacherDto.specialization,
         education_level: createTeacherDto.educationLevel,

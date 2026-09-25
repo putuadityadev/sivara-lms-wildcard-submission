@@ -65,6 +65,7 @@ export class Course {
   @Column({ type: 'uuid' })
   subject_id: string;
 
+  @Index()
   @Column({ type: 'uuid' })
   class_id: string;
 

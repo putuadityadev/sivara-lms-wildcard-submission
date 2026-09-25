@@ -185,11 +185,27 @@ export class ClassController {
     @Query() query: ClassQueryDto,
     @Query('include_relations', new ParseBoolPipe({ optional: true }))
     includeRelations?: boolean,
+    @Query('all')
+    all?: string,
   ): Promise<PaginatedResponse<ClassResponseDto> | ClassResponseDto[]> {
-    if (Object.keys(query).length === 0) {
-      return this.classService.findAll(includeRelations || false);
+    const isAll =
+      query.all === true ||
+      (query.all as any) === 'true' ||
+      (query.all as any) === '1' ||
+      all === 'true' ||
+      all === '1' ||
+      (!query.page && !query.limit && !query.search && !query.level);
+    const withRelations =
+      query.include_relations ??
+      query.includeRelations ??
+      includeRelations ??
+      false;
+    const academicYearId = query.academic_year_id || query.academicYearId;
+
+    if (isAll) {
+      return this.classService.findAll(withRelations, academicYearId);
     }
-    return this.classService.findAllPaginated(query, includeRelations || false);
+    return this.classService.findAllPaginated(query, withRelations);
   }
 
   @Get('academic-year/:academicYearId')
