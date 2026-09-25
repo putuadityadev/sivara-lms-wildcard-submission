@@ -264,7 +264,7 @@ export default function ProfilePage() {
                 Institusi / Sekolah
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: 600, color: 'grey.800' }}>
-                {user?.schoolName || 'SMP Negeri 1 Nusantara'}
+                {user?.schoolName || '—'}
               </Typography>
             </Box>
           </Stack>

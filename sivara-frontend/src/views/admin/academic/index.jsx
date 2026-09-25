@@ -46,6 +46,7 @@ import {
   deleteCourseApi
 } from 'api/adminAcademic';
 import { getTeachersApi } from 'api/adminUsers';
+import { ACADEMIC_YEAR_EVENTS } from 'contexts/AcademicYearContext';
 
 export default function AdminAcademic() {
   const theme = useTheme();
@@ -114,11 +115,14 @@ export default function AdminAcademic() {
     setIsLoading(true);
     setFetchError(null);
     try {
-      // 1. Load active academic year
       let activeYear = await getActiveAcademicYearApi();
-      if (!activeYear) {
+      if (activeYear?.data && typeof activeYear.data === 'object' && activeYear.data.id) {
+        activeYear = activeYear.data;
+      }
+      if (!activeYear || !activeYear.id) {
         const allYears = await getAcademicYearsApi();
-        activeYear = allYears?.[0] || null;
+        const list = Array.isArray(allYears) ? allYears : allYears?.data || [];
+        activeYear = list[0] || null;
       }
 
       if (activeYear) {
@@ -134,11 +138,15 @@ export default function AdminAcademic() {
       }
 
       // 2. Load classes, subjects, teachers in parallel
-      const [rawClasses, rawSubjects, rawTeachers] = await Promise.all([
+      const [classesRes, subjectsRes, teachersRes] = await Promise.allSettled([
         getClassesApi(),
         getSubjectsApi(),
         getTeachersApi()
       ]);
+
+      const rawClasses = classesRes.status === 'fulfilled' ? classesRes.value : [];
+      const rawSubjects = subjectsRes.status === 'fulfilled' ? subjectsRes.value : [];
+      const rawTeachers = teachersRes.status === 'fulfilled' ? teachersRes.value : [];
 
       // Teacher Map for fallback lookup
       const teacherMap = {};
@@ -219,6 +227,15 @@ export default function AdminAcademic() {
 
   useEffect(() => {
     loadAcademicData();
+
+    const handleYearUpdate = () => {
+      loadAcademicData();
+    };
+
+    window.addEventListener(ACADEMIC_YEAR_EVENTS.UPDATED, handleYearUpdate);
+    return () => {
+      window.removeEventListener(ACADEMIC_YEAR_EVENTS.UPDATED, handleYearUpdate);
+    };
   }, [loadAcademicData]);
 
   // 1. Period Save Handler
@@ -243,11 +260,15 @@ export default function AdminAcademic() {
           start_date: updatedPeriod.startDate,
           end_date: updatedPeriod.endDate
         });
-        periodId = created?.id;
+        const createdObj = created?.data !== undefined ? created.data : created;
+        periodId = createdObj?.id;
       }
 
       if (periodId) {
         await activateAcademicYearApi(periodId);
+        window.dispatchEvent(
+          new CustomEvent(ACADEMIC_YEAR_EVENTS.UPDATED, { detail: { id: periodId } })
+        );
       }
 
       showToast(`Periode aktif diperbarui: ${updatedPeriod.year} Semester ${updatedPeriod.semester}`);
@@ -396,6 +417,7 @@ export default function AdminAcademic() {
         await updateClassApi(classToEdit.id, {
           name: payload.name,
           level: payload.level,
+          room: payload.room,
           max_students: payload.max_students,
           homeroom_teacher_id: payload.homeroom_teacher_id || null
         });
@@ -404,6 +426,7 @@ export default function AdminAcademic() {
         await createClassApi({
           name: payload.name,
           level: payload.level,
+          room: payload.room,
           academic_year_id: academicPeriod.id,
           max_students: payload.max_students,
           homeroom_teacher_id: payload.homeroom_teacher_id || null

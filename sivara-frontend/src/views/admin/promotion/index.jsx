@@ -33,6 +33,11 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import FormControl from '@mui/material/FormControl';
 import Select from '@mui/material/Select';
+import Radio from '@mui/material/Radio';
+import RadioGroup from '@mui/material/RadioGroup';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import FormLabel from '@mui/material/FormLabel';
+import Divider from '@mui/material/Divider';
 
 // assets & icons
 import {
@@ -60,6 +65,7 @@ import {
   GradeIllustration,
   ActiveExamIllustration
 } from 'ui-component/illustrations/MetricIllustrations';
+import AcademicYearLifecycleProgress from './components/AcademicYearLifecycleProgress';
 
 import {
   getAcademicYearsApi,
@@ -68,6 +74,44 @@ import {
   getPromotionEligibilityApi,
   executePromotionApi
 } from 'api/adminAcademic';
+
+/**
+ * Smart target class generator that cleanly replaces only the grade number.
+ * Examples:
+ *   "Kelas 7D" -> "Kelas 8D"
+ *   "7D" -> "8D"
+ *   "7 Kelas D" -> "8 Kelas D"
+ *   "Kelas 7-KELASA" -> "Kelas 8-KELASA"
+ *   "Kelas 9A" -> "ALUMNI"
+ */
+export function computeTargetClassName(currentClassName, currentLevel = null) {
+  if (!currentClassName) return '';
+  const trimmed = currentClassName.trim();
+
+  let levelNum = currentLevel;
+  if (!levelNum) {
+    const match = trimmed.match(/\b(7|8|9|10|11|12)\b/) || trimmed.match(/(\d+)/);
+    if (match) {
+      levelNum = parseInt(match[1], 10);
+    }
+  }
+
+  // Level 9 (SMP) or 12 (SMA) is graduation
+  if (levelNum === 9 || levelNum === 12) {
+    return 'ALUMNI';
+  }
+
+  if (levelNum && levelNum >= 1 && levelNum < 12) {
+    const nextNum = String(levelNum + 1);
+    const regex = new RegExp(`(?<!\\d)${levelNum}(?!\\d)`);
+    if (regex.test(trimmed)) {
+      return trimmed.replace(regex, nextNum);
+    }
+    return `${nextNum}-${trimmed}`;
+  }
+
+  return trimmed;
+}
 
 export default function PromotionPage() {
   const theme = useTheme();
@@ -98,6 +142,10 @@ export default function PromotionPage() {
   const [targetDescription, setTargetDescription] = useState('Tahun Ajaran Baru Kurikulum Merdeka');
   const [confirmText, setConfirmText] = useState('');
 
+  // Promote All Batch Dialog Setup
+  const [isPromoteAllDialogOpen, setIsPromoteAllDialogOpen] = useState(false);
+  const [promoteAllScope, setPromoteAllScope] = useState('FILTERED'); // 'FILTERED' or 'ALL'
+
   // Toast
   const [toast, setToast] = useState({ open: false, message: '', severity: 'success' });
   const showToast = (message, severity = 'success') => setToast({ open: true, message, severity });
@@ -107,11 +155,13 @@ export default function PromotionPage() {
     setLoading(true);
     try {
       let cur = currentAcademicYear;
-      if (!cur) {
-        cur = await getActiveAcademicYearApi();
-        if (!cur) {
+      if (!cur || !cur.id) {
+        const fetched = await getActiveAcademicYearApi();
+        cur = fetched?.data && typeof fetched.data === 'object' && fetched.data.id ? fetched.data : fetched;
+        if (!cur || !cur.id) {
           const all = await getAcademicYearsApi();
-          cur = all?.[0] || null;
+          const list = Array.isArray(all) ? all : all?.data || [];
+          cur = list[0] || null;
         }
       }
       setActiveYear(cur);
@@ -139,9 +189,13 @@ export default function PromotionPage() {
         // Map initial decisions from eligibility roster
         const initialDecisions = {};
         (data?.roster || []).forEach((item) => {
+          const isFinalGrade = item.currentLevel === 9 || item.isFinalGrade || item.recommendedAction === 'GRADUATE';
+          const defaultTarget = item.defaultTargetClassName || 
+            (isFinalGrade ? 'ALUMNI' : computeTargetClassName(item.currentClassName, item.currentLevel));
+
           initialDecisions[item.studentId] = {
             action: item.recommendedAction, // 'PROMOTE' | 'GRADUATE' | 'RETAIN'
-            targetClassName: item.defaultTargetClassName || '',
+            targetClassName: defaultTarget,
             originalAction: item.recommendedAction
           };
         });
@@ -167,14 +221,13 @@ export default function PromotionPage() {
 
       // Auto update target class if action changes
       if (field === 'action') {
+        const studentItem = eligibilityData?.roster?.find((s) => s.studentId === studentId);
         if (value === 'GRADUATE') {
           updated.targetClassName = 'ALUMNI';
         } else if (value === 'RETAIN') {
-          const studentItem = eligibilityData?.roster?.find((s) => s.studentId === studentId);
           updated.targetClassName = studentItem?.currentClassName || '';
         } else if (value === 'PROMOTE') {
-          const studentItem = eligibilityData?.roster?.find((s) => s.studentId === studentId);
-          updated.targetClassName = studentItem?.defaultTargetClassName || '';
+          updated.targetClassName = computeTargetClassName(studentItem?.currentClassName, studentItem?.currentLevel);
         }
       }
 
@@ -183,6 +236,42 @@ export default function PromotionPage() {
         [studentId]: updated
       };
     });
+  };
+
+  // Batch "Naikkan Semua" Handler
+  const handlePromoteAllConfirm = () => {
+    const roster = eligibilityData?.roster || [];
+    const targetList = promoteAllScope === 'ALL' ? roster : filteredRoster;
+
+    if (!targetList.length) {
+      showToast('Tidak ada siswa yang dipilih untuk diproses', 'warning');
+      setIsPromoteAllDialogOpen(false);
+      return;
+    }
+
+    setDecisions((prev) => {
+      const updated = { ...prev };
+      targetList.forEach((st) => {
+        const isFinalGrade = st.currentLevel === 9 || st.isFinalGrade || /9|12/.test(st.currentClassName || '');
+        const action = isFinalGrade ? 'GRADUATE' : 'PROMOTE';
+        const targetClassName = isFinalGrade
+          ? 'ALUMNI'
+          : computeTargetClassName(st.currentClassName, st.currentLevel);
+
+        updated[st.studentId] = {
+          action,
+          targetClassName,
+          originalAction: st.recommendedAction
+        };
+      });
+      return updated;
+    });
+
+    showToast(
+      `Berhasil mengatur keputusan massal untuk ${targetList.length} siswa (${promoteAllScope === 'ALL' ? 'Semua Rombel' : 'Siswa Terfilter'})`,
+      'success'
+    );
+    setIsPromoteAllDialogOpen(false);
   };
 
   // Filtered Roster
@@ -360,21 +449,8 @@ export default function PromotionPage() {
         </Stack>
       </Stack>
 
-      {/* Period Notice Alert */}
-      {activeYear?.semester === 1 && (
-        <Alert
-          severity="info"
-          sx={{
-            mb: 2.5,
-            borderRadius: `${borderRadius}px`,
-            border: '1px solid',
-            borderColor: 'info.light'
-          }}
-        >
-          <strong>Informasi Siklus Akademik:</strong> Tahun ajaran berjalan saat ini berada di <strong>Semester Ganjil (Semester 1)</strong>. 
-          Sesuai standar Dapodik & Kurikulum Merdeka, kenaikan kelas dan kelulusan resmi dieksekusi pada akhir <strong>Semester Genap (Semester 2)</strong>. Namun Anda dapat memanfaatkan matriks di bawah ini untuk simulasi capaian dan audit siswa.
-        </Alert>
-      )}
+      {/* 1. Academic Year Lifecycle & Semester Progress Tracker Bar */}
+      <AcademicYearLifecycleProgress activeYear={activeYear} />
 
       {/* 2. Standardized Metric Segment Bar with Rich Illustrations */}
       <MetricSegmentBar metrics={metrics} sx={{ mb: 2.5 }} />
@@ -405,7 +481,7 @@ export default function PromotionPage() {
               setSearchQuery(e.target.value);
               setPage(0);
             }}
-            sx={{ minWidth: { xs: '100%', md: 320 } }}
+            sx={{ minWidth: { xs: '100%', md: 300 } }}
             slotProps={{
               input: {
                 startAdornment: (
@@ -417,8 +493,8 @@ export default function PromotionPage() {
             }}
           />
 
-          {/* Filter Dropdowns */}
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems="center">
+          {/* Filter Dropdowns & Batch Actions */}
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} alignItems="center" flexWrap="wrap">
             {/* Filter Rombel Asal */}
             <TextField
               select
@@ -431,11 +507,14 @@ export default function PromotionPage() {
               sx={{ minWidth: 160 }}
             >
               <MenuItem value="ALL">Semua Rombel ({classes.length})</MenuItem>
-              {classes.map((c) => (
-                <MenuItem key={c.id} value={c.name}>
-                  Kelas {c.name}
-                </MenuItem>
-              ))}
+              {classes.map((c) => {
+                const displayName = c.name?.toLowerCase().startsWith('kelas') ? c.name : `Kelas ${c.name}`;
+                return (
+                  <MenuItem key={c.id} value={c.name}>
+                    {displayName}
+                  </MenuItem>
+                );
+              })}
             </TextField>
 
             {/* Filter Keputusan */}
@@ -447,7 +526,7 @@ export default function PromotionPage() {
                 setActionFilter(e.target.value);
                 setPage(0);
               }}
-              sx={{ minWidth: 180 }}
+              sx={{ minWidth: 175 }}
             >
               <MenuItem value="ALL">Semua Rekomendasi</MenuItem>
               <MenuItem value="PROMOTE">Naik Kelas ({stats.promote})</MenuItem>
@@ -455,13 +534,37 @@ export default function PromotionPage() {
               <MenuItem value="RETAIN">Perlu Evaluasi ({stats.retain})</MenuItem>
             </TextField>
 
+            {/* Batch "Naikkan Semua" Action Button */}
+            <Button
+              variant="contained"
+              color="primary"
+              size="small"
+              startIcon={<IconCheck size={16} />}
+              onClick={() => {
+                setPromoteAllScope(
+                  selectedClassFilter !== 'ALL' || actionFilter !== 'ALL' || searchQuery ? 'FILTERED' : 'ALL'
+                );
+                setIsPromoteAllDialogOpen(true);
+              }}
+              disabled={loading || !filteredRoster.length}
+              sx={{
+                borderRadius: `${borderRadius}px`,
+                fontWeight: 600,
+                minHeight: 38,
+                whiteSpace: 'nowrap',
+                boxShadow: 'none'
+              }}
+            >
+              Naikkan Semua
+            </Button>
+
             {/* Reset Button */}
             {(searchQuery || selectedClassFilter !== 'ALL' || actionFilter !== 'ALL') && (
               <Button
                 variant="text"
                 size="small"
                 color="secondary"
-                startIcon={<IconRefresh size="15px" />}
+                startIcon={<IconRefresh size={15} />}
                 onClick={() => {
                   setSearchQuery('');
                   setSelectedClassFilter('ALL');
@@ -570,7 +673,7 @@ export default function PromotionPage() {
                     const targetClass = dec.targetClassName ?? item.defaultTargetClassName ?? '';
                     const studentName = item.fullName || item.studentName || '-';
                     const studentNis = item.studentNumber || item.studentNis || '-';
-                    const score = item.averageScore ?? item.academicAverage ?? 75;
+                    const score = item.averageScore ?? item.academicAverage ?? null;
 
                     return (
                       <TableRow
@@ -642,57 +745,84 @@ export default function PromotionPage() {
 
                         {/* Rata-rata Nilai */}
                         <TableCell align="center">
-                          <Chip
-                            label={Number(score).toFixed(1)}
-                            size="small"
-                            sx={{
-                              fontWeight: 700,
-                              height: 22,
-                              fontSize: '0.75rem',
-                              bgcolor: score >= 75 ? '#e8f5e9' : score >= 70 ? '#fff3e0' : '#ffebee',
-                              color: score >= 75 ? '#2e7d32' : score >= 70 ? '#e65100' : '#c62828'
-                            }}
-                          />
+                          {score !== null && score !== undefined ? (
+                            <Chip
+                              label={Number(score).toFixed(1)}
+                              size="small"
+                              sx={{
+                                fontWeight: 700,
+                                height: 22,
+                                fontSize: '0.75rem',
+                                bgcolor: score >= 75 ? '#e8f5e9' : score >= 70 ? '#fff3e0' : '#ffebee',
+                                color: score >= 75 ? '#2e7d32' : score >= 70 ? '#e65100' : '#c62828'
+                              }}
+                            />
+                          ) : (
+                            <Tooltip title="Belum ada rekaman nilai tugas atau ujian untuk siswa ini (Simulasi Awal)">
+                              <Chip
+                                label="-"
+                                size="small"
+                                sx={{
+                                  fontWeight: 600,
+                                  height: 22,
+                                  fontSize: '0.75rem',
+                                  bgcolor: 'grey.100',
+                                  color: 'text.secondary'
+                                }}
+                              />
+                            </Tooltip>
+                          )}
                         </TableCell>
 
                         {/* Rekomendasi Sistem */}
                         <TableCell>
-                          <Chip
-                            icon={
-                              item.recommendedAction === 'PROMOTE' ? (
-                                <IconCheck size={13} />
-                              ) : item.recommendedAction === 'GRADUATE' ? (
-                                <IconAward size={13} />
-                              ) : (
-                                <IconAlertTriangle size={13} />
-                              )
+                          <Tooltip
+                            title={
+                              item.recommendationReason ||
+                              (score === null
+                                ? 'Belum ada penilaian tersimpan di semester ini (Simulasi Awal)'
+                                : `Capaian Nilai Rata-rata: ${Number(score).toFixed(1)}`)
                             }
-                            label={
-                              item.recommendedAction === 'PROMOTE'
-                                ? 'Naik Kelas'
-                                : item.recommendedAction === 'GRADUATE'
-                                ? 'Lulus'
-                                : 'Tinggal / Evaluasi'
-                            }
-                            size="small"
-                            sx={{
-                              height: 24,
-                              fontWeight: 600,
-                              fontSize: '0.75rem',
-                              bgcolor:
+                          >
+                            <Chip
+                              icon={
+                                item.recommendedAction === 'PROMOTE' ? (
+                                  <IconCheck size={13} />
+                                ) : item.recommendedAction === 'GRADUATE' ? (
+                                  <IconAward size={13} />
+                                ) : (
+                                  <IconAlertTriangle size={13} />
+                                )
+                              }
+                              label={
                                 item.recommendedAction === 'PROMOTE'
-                                  ? '#e8f5e9'
+                                  ? score === null
+                                    ? 'Naik (Simulasi)'
+                                    : 'Naik Kelas'
                                   : item.recommendedAction === 'GRADUATE'
-                                  ? '#e1f5fe'
-                                  : '#ffebee',
-                              color:
-                                item.recommendedAction === 'PROMOTE'
-                                  ? '#2e7d32'
-                                  : item.recommendedAction === 'GRADUATE'
-                                  ? '#0277bd'
-                                  : '#c62828'
-                            }}
-                          />
+                                  ? 'Lulus'
+                                  : 'Tinggal / Evaluasi'
+                              }
+                              size="small"
+                              sx={{
+                                height: 24,
+                                fontWeight: 600,
+                                fontSize: '0.75rem',
+                                bgcolor:
+                                  item.recommendedAction === 'PROMOTE'
+                                    ? '#e8f5e9'
+                                    : item.recommendedAction === 'GRADUATE'
+                                    ? '#e1f5fe'
+                                    : '#ffebee',
+                                color:
+                                  item.recommendedAction === 'PROMOTE'
+                                    ? '#2e7d32'
+                                    : item.recommendedAction === 'GRADUATE'
+                                    ? '#0277bd'
+                                    : '#c62828'
+                              }}
+                            />
+                          </Tooltip>
                         </TableCell>
 
                         {/* Keputusan Akhir (Override) */}
@@ -796,6 +926,115 @@ export default function PromotionPage() {
           </AnimateButton>
         </Stack>
       </Paper>
+
+      {/* ==================== DIALOG KONFIRMASI NAIKKAN SEMUA ==================== */}
+      <Dialog
+        open={isPromoteAllDialogOpen}
+        onClose={() => setIsPromoteAllDialogOpen(false)}
+        maxWidth="sm"
+        fullWidth
+        slotProps={{
+          paper: {
+            sx: { borderRadius: `${borderRadius}px` }
+          }
+        }}
+      >
+        <DialogTitle sx={{ fontWeight: 700, pb: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
+          <IconCheck size={22} color={theme.palette.primary.main} />
+          Konfirmasi Massal: Naikkan / Luluskan Siswa
+        </DialogTitle>
+        <DialogContent dividers>
+          <Alert severity="info" sx={{ mb: 2.5, borderRadius: '8px' }}>
+            Tindakan ini akan mengatur <strong>Keputusan Akhir (Override)</strong> seluruh siswa terpilih menjadi:
+            <Box component="ul" sx={{ pl: 2.5, my: 0.5 }}>
+              <li><strong>Tingkat Akhir (Kelas 9):</strong> Otomatis diatur <strong>Lulus</strong> dengan rombel tujuan <strong>ALUMNI</strong>.</li>
+              <li><strong>Kelas 7 & 8:</strong> Otomatis diatur <strong>Naik Kelas</strong> dengan penyesuaian rombel tujuan naik 1 tingkat (misal: 7D ➔ 8D, Kelas 7-A ➔ Kelas 8-A).</li>
+            </Box>
+          </Alert>
+
+          <FormControl component="fieldset" fullWidth sx={{ mb: 1 }}>
+            <FormLabel component="legend" sx={{ fontWeight: 600, fontSize: '0.875rem', mb: 1, color: 'text.primary' }}>
+              Pilih Cakupan Siswa:
+            </FormLabel>
+            <RadioGroup
+              value={promoteAllScope}
+              onChange={(e) => setPromoteAllScope(e.target.value)}
+            >
+              <Paper
+                elevation={0}
+                sx={{
+                  p: 1.5,
+                  mb: 1.5,
+                  borderRadius: '8px',
+                  border: '1px solid',
+                  borderColor: promoteAllScope === 'FILTERED' ? 'primary.main' : 'grey.200',
+                  bgcolor: promoteAllScope === 'FILTERED' ? `${theme.palette.primary.light}20` : 'background.paper'
+                }}
+              >
+                <FormControlLabel
+                  value="FILTERED"
+                  control={<Radio size="small" />}
+                  label={
+                    <Box>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+                        Hanya Siswa Terfilter ({filteredRoster.length} Siswa)
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        Terapkan hanya pada rombel atau hasil pencarian yang saat ini tampil di tabel.
+                      </Typography>
+                    </Box>
+                  }
+                />
+              </Paper>
+
+              <Paper
+                elevation={0}
+                sx={{
+                  p: 1.5,
+                  borderRadius: '8px',
+                  border: '1px solid',
+                  borderColor: promoteAllScope === 'ALL' ? 'primary.main' : 'grey.200',
+                  bgcolor: promoteAllScope === 'ALL' ? `${theme.palette.primary.light}20` : 'background.paper'
+                }}
+              >
+                <FormControlLabel
+                  value="ALL"
+                  control={<Radio size="small" />}
+                  label={
+                    <Box>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+                        Seluruh Siswa Terdaftar ({eligibilityData?.roster?.length || 0} Siswa)
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        Terapkan secara serentak ke seluruh rombel belajar di tahun ajaran aktif ini.
+                      </Typography>
+                    </Box>
+                  }
+                />
+              </Paper>
+            </RadioGroup>
+          </FormControl>
+
+          <Alert severity="warning" sx={{ borderRadius: '8px' }}>
+            Perubahan ini dapat Anda tinjau kembali atau sesuaikan per individu pada tabel sebelum menekan tombol rollover.
+          </Alert>
+        </DialogContent>
+
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button onClick={() => setIsPromoteAllDialogOpen(false)} sx={{ borderRadius: '8px' }}>
+            Batal
+          </Button>
+          <Button
+            variant="contained"
+            color="primary"
+            onClick={handlePromoteAllConfirm}
+            startIcon={<IconCheck size={16} />}
+            sx={{ fontWeight: 600, borderRadius: `${borderRadius}px` }}
+          >
+            Ya, Terapkan Keputusan Massal
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       {/* ==================== DIALOG KONFIRMASI ROLLOVER ==================== */}
       <Dialog

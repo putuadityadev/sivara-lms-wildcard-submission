@@ -105,10 +105,18 @@ export default function AcademicYearSwitcher() {
     };
   };
 
-  const currentStatus = getStatusConfig(
-    activeAcademicYear?.status,
-    activeAcademicYear?.is_active,
-  );
+  const currentStatus = activeAcademicYear
+    ? getStatusConfig(
+        activeAcademicYear?.status,
+        activeAcademicYear?.is_active,
+      )
+    : {
+        label: 'Belum Diatur',
+        color: 'default',
+        icon: null,
+        bg: 'grey.200',
+        textColor: 'grey.700',
+      };
 
   return (
     <>

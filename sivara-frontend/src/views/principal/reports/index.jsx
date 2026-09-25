@@ -255,7 +255,7 @@ export default function PrincipalReports() {
                   Laporan & Rekapitulasi
                 </Typography>
                 <Typography variant="body2" sx={{ color: 'text.secondary', display: 'block', mt: 0.25 }}>
-                  Rekapitulasi supervisi akademik semester berjalan • {schoolSetting?.schoolName || 'SMP NEGERI 6 DENPASAR'}
+                  Rekapitulasi supervisi akademik semester berjalan{schoolSetting?.schoolName ? ` • ${schoolSetting.schoolName}` : ''}
                 </Typography>
               </Box>
             </Stack>

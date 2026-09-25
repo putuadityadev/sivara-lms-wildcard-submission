@@ -29,8 +29,12 @@ export default function PrincipalDashboardHeader({ principal, stats }) {
     year: 'numeric'
   }).format(new Date());
 
-  const schoolName = principal?.schoolName || principal?.school || 'SMP Negeri 6 Denpasar';
-  const academicPeriod = principal?.academicPeriod || principal?.academicYear || 'Tahun Ajaran 2026/2027 • Semester Ganjil';
+  const schoolName = principal?.schoolName || principal?.school || '';
+  const academicPeriod =
+    safeStats?.activeAcademicYear?.name ||
+    principal?.academicPeriod ||
+    principal?.academicYear ||
+    'Tahun Ajaran Aktif';
 
   return (
     <Card
@@ -62,7 +66,7 @@ export default function PrincipalDashboardHeader({ principal, stats }) {
             Selamat Datang, {principal?.name || principal?.fullName || 'Kepala Sekolah'}!
           </Typography>
           <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.8125rem' }}>
-            {currentDateStr} • {schoolName} • {academicPeriod}
+            {currentDateStr}{schoolName ? ` • ${schoolName}` : ''} • {academicPeriod}
           </Typography>
         </Box>
 

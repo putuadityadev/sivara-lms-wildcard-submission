@@ -146,7 +146,7 @@ export default function StudentExams() {
               Ruang Ujian & Kuis Online (CBT)
             </Typography>
             <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-              Portal pelaksanaan evaluasi mandiri, penilaian formatif, kuis harian, dan ujian semester {schoolProfile?.schoolName || 'SMP Negeri 6 Denpasar'}.
+              Portal pelaksanaan evaluasi mandiri, penilaian formatif, kuis harian, dan evaluasi pembelajaran{schoolProfile?.schoolName ? ` ${schoolProfile.schoolName}` : ''}.
             </Typography>
           </Box>
         </Stack>

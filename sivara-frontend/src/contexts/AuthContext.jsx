@@ -88,7 +88,7 @@ export function normalizeUser(apiUser) {
     identifierValue: config.getIdentifier(apiUser),
     roleTitle: config.getRoleTitle(apiUser),
     className: config.getClassName(apiUser),
-    schoolName: 'SMP Negeri 6 Denpasar',
+    schoolName: apiUser.schoolName || '',
     homePath: `/${role}/dashboard`,
     avatar: name.charAt(0).toUpperCase(),
     teacherProfile: apiUser.teacherProfile || null,

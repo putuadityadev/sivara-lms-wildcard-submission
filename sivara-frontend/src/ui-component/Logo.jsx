@@ -14,7 +14,7 @@ export default function Logo({ showSchoolName = true, iconOnly = false, size = 3
   
   const { schoolProfile } = useSchoolProfile();
   const hasCustomLogo = Boolean(schoolProfile?.logoUrl);
-  const schoolName = schoolProfile?.schoolName || 'SMP Negeri 6 Denpasar';
+  const schoolName = schoolProfile?.schoolName || 'SIVARA LMS';
 
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>

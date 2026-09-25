@@ -29,6 +29,7 @@ export function normalizePrincipalStats(stats = {}) {
     completedSupervision: toNumber(source.completedSupervision, defaultPrincipalStats.completedSupervision),
     inProgressSupervision: toNumber(source.inProgressSupervision, defaultPrincipalStats.inProgressSupervision),
     rppComplianceRate: toNumber(source.rppComplianceRate, defaultPrincipalStats.rppComplianceRate),
-    rppVerifiedCount: toNumber(source.rppVerifiedCount, defaultPrincipalStats.rppVerifiedCount)
+    rppVerifiedCount: toNumber(source.rppVerifiedCount, defaultPrincipalStats.rppVerifiedCount),
+    activeAcademicYear: source.activeAcademicYear || null
   };
 }

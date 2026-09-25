@@ -1,6 +1,6 @@
 // ==============================|| SIVARA LMS — STUDENT EXAM RUNNER MODAL ||============================== //
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import PropTypes from 'prop-types';
 
 // material-ui
@@ -66,6 +66,14 @@ export default function ExamRunnerModal({ open, onClose, exam, onExamSubmitted }
         if (data?.exam?.duration_minutes) {
           setTimeLeft(data.exam.duration_minutes * 60);
         }
+
+        try {
+          const saved = localStorage.getItem(`sivara_exam_draft_${exam.id}`);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            setAnswers((prev) => ({ ...parsed, ...prev }));
+          }
+        } catch { /* ignore */ }
       } catch (err) {
         console.warn('Failed to load questions from backend:', err);
         setErrorMsg('Gagal memuat butir soal ujian. Silakan coba beberapa saat lagi.');
@@ -91,13 +99,14 @@ export default function ExamRunnerModal({ open, onClose, exam, onExamSubmitted }
       await submitStudentExamApi(exam.id, { answers: payloadAnswers });
       setIsSubmitted(true);
       setConfirmSubmitOpen(false);
+      try {
+        localStorage.removeItem(`sivara_exam_draft_${exam.id}`);
+      } catch { /* ignore */ }
       if (onExamSubmitted) onExamSubmitted();
     } catch (err) {
       console.warn('Failed to submit exam answers:', err);
-      // Even if already submitted or network hiccup, show graceful feedback
-      setIsSubmitted(true);
+      setErrorMsg('Gagal mengirim jawaban. Periksa koneksi dan coba lagi.');
       setConfirmSubmitOpen(false);
-      if (onExamSubmitted) onExamSubmitted();
     } finally {
       setIsSubmitting(false);
     }
@@ -120,6 +129,22 @@ export default function ExamRunnerModal({ open, onClose, exam, onExamSubmitted }
     return () => clearInterval(timer);
   }, [open, isLoading, isSubmitted, timeLeft, handleSubmitExam]);
 
+  const answersRef = useRef(answers);
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
+
+  useEffect(() => {
+    if (!open || isSubmitted || isLoading || !exam?.id) return;
+    const interval = setInterval(() => {
+      const currentAnswers = answersRef.current; // use a ref to avoid stale closure
+      Object.entries(currentAnswers).forEach(([questionId, answer]) => {
+        syncExamDraftApi(exam.id, { question_id: questionId, answer }).catch(() => {});
+      });
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [open, isSubmitted, isLoading, exam?.id]);
+
   // Format MM:SS
   const formattedTime = useMemo(() => {
     const mins = Math.floor(timeLeft / 60);
@@ -133,10 +158,16 @@ export default function ExamRunnerModal({ open, onClose, exam, onExamSubmitted }
 
   const handleSelectOption = (optId) => {
     if (!currentQuestion) return;
-    setAnswers((prev) => ({
-      ...prev,
-      [currentQuestion.id]: optId
-    }));
+    setAnswers((prev) => {
+      const newAnswers = {
+        ...prev,
+        [currentQuestion.id]: optId
+      };
+      try {
+        localStorage.setItem(`sivara_exam_draft_${exam.id}`, JSON.stringify(newAnswers));
+      } catch { /* quota exceeded — ignore */ }
+      return newAnswers;
+    });
 
     // Optional draft sync
     try {

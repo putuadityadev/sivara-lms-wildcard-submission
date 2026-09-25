@@ -422,7 +422,7 @@ export default function ProvisionModal({ open, onClose, onSuccess }) {
               <TextField
                 fullWidth
                 size="small"
-                placeholder="Contoh: SMA Negeri 1 Denpasar"
+                placeholder="Contoh: SMP Negeri 1 Nusantara"
                 value={name}
                 onChange={handleNameChange}
                 required
@@ -446,7 +446,7 @@ export default function ProvisionModal({ open, onClose, onSuccess }) {
               <TextField
                 fullWidth
                 size="small"
-                placeholder="sman1-denpasar"
+                placeholder="smpn1-nusantara"
                 value={slug}
                 onChange={(e) => setSlug(e.target.value.toLowerCase())}
                 required
@@ -478,7 +478,7 @@ export default function ProvisionModal({ open, onClose, onSuccess }) {
               <TextField
                 fullWidth
                 size="small"
-                placeholder="Contoh: I Wayan Sudarma, S.Pd"
+                placeholder="Contoh: Budi Santoso, S.Pd"
                 value={adminName}
                 onChange={(e) => setAdminName(e.target.value)}
                 required
@@ -502,7 +502,7 @@ export default function ProvisionModal({ open, onClose, onSuccess }) {
                 fullWidth
                 size="small"
                 type="email"
-                placeholder="admin@sman1denpasar.sch.id"
+                placeholder="admin@sekolah.sch.id"
                 value={adminEmail}
                 onChange={(e) => setAdminEmail(e.target.value)}
                 required

@@ -44,10 +44,10 @@ export default function DashboardPage() {
         }).format(new Date());
 
         const transformedTeacher = {
-          name: res.teacher?.fullName || user?.name || 'Pendidik Sivara',
-          role: `Guru Mata Pelajaran ${res.teacher?.department || 'PJOK'}`,
-          school: res.schoolName || user?.schoolName || 'SMP Negeri 6 Denpasar',
-          activeSemester: res.academicYear || 'Semester Genap 2025/2026',
+          name: res.teacher?.fullName || user?.name || 'Pendidik',
+          role: res.teacher?.department ? `Guru Mata Pelajaran ${res.teacher.department}` : (user?.roleTitle || 'Pendidik'),
+          school: res.schoolName || user?.schoolName || '',
+          activeSemester: res.academicYear || 'Tahun Ajaran Aktif',
           currentDate: currentDateStr
         };
 

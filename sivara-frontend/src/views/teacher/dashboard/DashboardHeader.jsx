@@ -28,8 +28,8 @@ export default function DashboardHeader({ teacher, todaySchedule, todayCount, to
       month: 'long',
       year: 'numeric'
     }).format(new Date()),
-    school: 'SMP Negeri 6 Denpasar',
-    activeSemester: 'Tahun Ajaran 2025/2026'
+    school: '',
+    activeSemester: 'Tahun Ajaran Aktif'
   };
 
   const activeTodayCount =
@@ -77,7 +77,7 @@ export default function DashboardHeader({ teacher, todaySchedule, todayCount, to
             Selamat Datang, {safeTeacher.name || 'Pendidik'}!
           </Typography>
           <Typography variant="body2" sx={{ color: 'grey.600', fontWeight: 500 }}>
-            {safeTeacher.currentDate}   {safeTeacher.school}   {safeTeacher.activeSemester}
+            {[safeTeacher.currentDate, safeTeacher.school, safeTeacher.activeSemester].filter(Boolean).join(' • ')}
           </Typography>
         </Box>
 

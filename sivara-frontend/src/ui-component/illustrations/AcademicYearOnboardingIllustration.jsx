@@ -19,6 +19,7 @@ export default function AcademicYearOnboardingIllustration({ step = 'welcome', w
   const primaryColor = theme.palette.primary.main || '#673ab7';
   const primaryLight = theme.palette.primary.light || '#ede7f6';
   const primaryDark = theme.palette.primary.dark || '#512da8';
+  const lightPurple = theme.palette.primary.light || '#ede7f6';
 
   const secondaryColor = theme.palette.secondary.main || '#2196f3';
   const secondaryLight = theme.palette.secondary.light || '#e3f2fd';

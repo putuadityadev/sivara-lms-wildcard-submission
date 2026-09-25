@@ -38,7 +38,7 @@ export default function NavItem({ item, level, isParents = false, setSelectedID 
     const targetUrl = item?.link || item?.url;
     if (!targetUrl) return false;
 
-    // 1. Direct matchPath check
+    // 1. Dashboard items: strict exact alias matching only
     const isDashboard =
       item.id === 'dashboard' ||
       item.id === 'teacher-dashboard' ||
@@ -50,43 +50,44 @@ export default function NavItem({ item, level, isParents = false, setSelectedID 
       targetUrl === '/principal/dashboard' ||
       targetUrl === '/admin/dashboard';
 
-    if (matchPath({ path: targetUrl, end: isDashboard }, pathname)) {
-      return true;
-    }
-
-    // 2. Root / Dashboard aliases match
-    if (
-      isDashboard &&
-      (pathname === '/' ||
+    if (isDashboard) {
+      return (
+        pathname === '/' ||
         pathname === '/dashboard' ||
         pathname === '/teacher/dashboard' ||
         pathname === '/teacher' ||
         pathname === '/principal/dashboard' ||
         pathname === '/principal' ||
         pathname === '/admin/dashboard' ||
-        pathname === '/admin')
-    ) {
+        pathname === '/admin'
+      );
+    }
+
+    // 2. Direct exact match
+    if (pathname === targetUrl) {
       return true;
     }
 
-    // 3. Feature segment matching across child/detail sub-pages
-    // e.g. targetUrl = '/teacher/assignments' or '/assignments'
-    // matches pathname = '/teacher/assignments', '/assignments', '/teacher/assignments/123', etc.
-    const targetSegments = targetUrl.split('/').filter(Boolean);
-    const pathSegments = pathname.split('/').filter(Boolean);
+    // 3. Child/sub-route match with strict path delimiter boundary ('/')
+    // e.g. targetUrl = '/admin/academic' matches '/admin/academic/123',
+    // but MUST NOT match '/admin/academic-years'
+    if (pathname.startsWith(`${targetUrl}/`)) {
+      return true;
+    }
 
-    const mainTargetSegment = targetSegments[targetSegments.length - 1];
-    if (mainTargetSegment && mainTargetSegment !== 'dashboard') {
-      if (pathSegments.includes(mainTargetSegment)) {
+    // 4. Role-prefix stripped match with strict path delimiter boundary ('/')
+    // e.g. targetUrl = '/classes' matches '/teacher/classes' and '/teacher/classes/123'
+    const strippedTarget = targetUrl.replace(/^\/(teacher|student|principal|admin)/, '');
+    const strippedPath = pathname.replace(/^\/(teacher|student|principal|admin)/, '');
+
+    if (strippedTarget && strippedTarget !== '/') {
+      if (strippedPath === strippedTarget || strippedPath.startsWith(`${strippedTarget}/`)) {
         return true;
       }
     }
 
-    // 4. Role prefix stripped match
-    const strippedTarget = targetUrl.replace(/^\/(teacher|student|principal|admin)/, '');
-    const strippedPath = pathname.replace(/^\/(teacher|student|principal|admin)/, '');
-
-    if (strippedTarget && strippedTarget !== '/' && strippedPath.startsWith(strippedTarget)) {
+    // 5. React-Router exact matchPath for parameterized pattern routes
+    if (matchPath({ path: targetUrl, end: true }, pathname)) {
       return true;
     }
 

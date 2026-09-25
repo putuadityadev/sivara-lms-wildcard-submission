@@ -31,7 +31,7 @@ export default function Login() {
     return <Navigate to={user.homePath || `/${user.role}/dashboard`} replace />;
   }
 
-  const schoolName = schoolProfile?.schoolName || 'SMP Negeri 6 Denpasar';
+  const schoolName = schoolProfile?.schoolName || 'SIVARA LMS';
   const activeBg = schoolProfile?.backgroundUrl || schoolBg;
 
   return (

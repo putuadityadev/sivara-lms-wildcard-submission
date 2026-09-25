@@ -20,6 +20,7 @@ import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
+import TablePagination from '@mui/material/TablePagination';
 import Paper from '@mui/material/Paper';
 import Tooltip from '@mui/material/Tooltip';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -56,6 +57,10 @@ export default function AdminGradebookView() {
   const [selectedYearId, setSelectedYearId] = useState('');
   const [classes, setClasses] = useState([]);
   const [selectedClassId, setSelectedClassId] = useState('');
+
+  // Pagination States
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(25);
 
   // Data States
   const [gradebookData, setGradebookData] = useState(null);
@@ -222,6 +227,7 @@ export default function AdminGradebookView() {
         <CardContent sx={{ p: 2.5 }}>
           <Grid container spacing={2} alignItems="center">
             {/* Year Selector */}
+            {/* Year Selector */}
             <Grid item xs={12} sm={5} md={4}>
               <FormControl size="small" fullWidth>
                 <InputLabel id="year-filter-label">Periode Akademik / Semester</InputLabel>
@@ -229,7 +235,10 @@ export default function AdminGradebookView() {
                   labelId="year-filter-label"
                   value={selectedYearId}
                   label="Periode Akademik / Semester"
-                  onChange={(e) => setSelectedYearId(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedYearId(e.target.value);
+                    setPage(0);
+                  }}
                 >
                   {academicYears.map((ay) => (
                     <MenuItem key={ay.id} value={ay.id}>
@@ -249,13 +258,19 @@ export default function AdminGradebookView() {
                   labelId="class-filter-label"
                   value={selectedClassId}
                   label="Rombongan Belajar (Kelas)"
-                  onChange={(e) => setSelectedClassId(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedClassId(e.target.value);
+                    setPage(0);
+                  }}
                 >
-                  {classes.map((c) => (
-                    <MenuItem key={c.id} value={c.id}>
-                      Kelas {c.name} {c.homeroom_teacher?.fullName ? `(${c.homeroom_teacher.fullName})` : ''}
-                    </MenuItem>
-                  ))}
+                  {classes.map((c) => {
+                    const displayName = c.name?.toLowerCase().startsWith('kelas') ? c.name : `Kelas ${c.name}`;
+                    return (
+                      <MenuItem key={c.id} value={c.id}>
+                        {displayName} {c.homeroom_teacher?.fullName ? `(${c.homeroom_teacher.fullName})` : ''}
+                      </MenuItem>
+                    );
+                  })}
                 </Select>
               </FormControl>
             </Grid>
@@ -285,7 +300,12 @@ export default function AdminGradebookView() {
       >
         <Box sx={{ px: 3, py: 2, borderBottom: '1px solid', borderColor: 'divider' }}>
           <Typography variant="h4" sx={{ fontWeight: 700 }}>
-            Matriks Nilai Rombel: {gradebookData?.class?.name || 'Kelas'}
+            Matriks Nilai Rombel:{' '}
+            {gradebookData?.class?.name
+              ? gradebookData.class.name.toLowerCase().startsWith('kelas')
+                ? gradebookData.class.name
+                : `Kelas ${gradebookData.class.name}`
+              : 'Kelas'}
           </Typography>
           <Typography variant="caption" color="text.secondary">
             {selectedYear?.name || 'Periode Akademik'} • Klik tombol Rapor untuk melihat & mencetak dokumen resmi Kurikulum Merdeka
@@ -297,134 +317,175 @@ export default function AdminGradebookView() {
             <CircularProgress size={36} color="secondary" />
           </Box>
         ) : gradebookData ? (
-          <TableContainer sx={{ maxHeight: '60vh' }}>
-            <Table stickyHeader size="small">
-              <TableHead sx={{ bgcolor: 'grey.50' }}>
-                <TableRow
-                  sx={{
-                    '& th': {
-                      borderBottom: `1px solid ${theme.palette.grey[300]}`,
-                      py: 1.5,
-                      fontWeight: 600,
-                      color: 'grey.700',
-                      fontSize: '0.8125rem'
-                    },
-                    '& th:not(:last-of-type)': {
-                      borderRight: `1px solid ${theme.palette.grey[200]}`
-                    }
-                  }}
-                >
-                  <TableCell sx={{ width: 50, textAlign: 'center' }}>No</TableCell>
-                  <TableCell sx={{ minWidth: 100 }}>NISN</TableCell>
-                  <TableCell sx={{ minWidth: 180 }}>Nama Peserta Didik</TableCell>
-                  {gradebookData.subjects?.map((subj) => (
-                    <TableCell key={subj.id} align="center" sx={{ minWidth: 90 }}>
-                      <Tooltip title={`${subj.name} (${subj.teacher || 'Guru Pengampu'})`}>
-                        <span>{subj.code || subj.name.slice(0, 5)}</span>
-                      </Tooltip>
+          <>
+            <TableContainer sx={{ maxHeight: '60vh' }}>
+              <Table stickyHeader size="small">
+                <TableHead sx={{ bgcolor: 'grey.50' }}>
+                  <TableRow
+                    sx={{
+                      '& th': {
+                        borderBottom: `1px solid ${theme.palette.grey[300]}`,
+                        py: 1.5,
+                        fontWeight: 600,
+                        color: 'grey.700',
+                        fontSize: '0.8125rem'
+                      },
+                      '& th:not(:last-of-type)': {
+                        borderRight: `1px solid ${theme.palette.grey[200]}`
+                      }
+                    }}
+                  >
+                    <TableCell sx={{ width: 50, textAlign: 'center' }}>No</TableCell>
+                    <TableCell sx={{ minWidth: 100 }}>NISN</TableCell>
+                    <TableCell sx={{ minWidth: 180 }}>Nama Peserta Didik</TableCell>
+                    {gradebookData.subjects?.map((subj) => (
+                      <TableCell key={subj.id} align="center" sx={{ minWidth: 90 }}>
+                        <Tooltip title={`${subj.name} (${subj.teacher || 'Guru Pengampu'})`}>
+                          <span>{subj.code || subj.name.slice(0, 5)}</span>
+                        </Tooltip>
+                      </TableCell>
+                    ))}
+                    <TableCell align="center" sx={{ minWidth: 85, color: 'secondary.main' }}>
+                      Rata-rata
                     </TableCell>
-                  ))}
-                  <TableCell align="center" sx={{ minWidth: 85, color: 'secondary.main' }}>
-                    Rata-rata
-                  </TableCell>
-                  <TableCell align="center" sx={{ minWidth: 75 }}>
-                    Predikat
-                  </TableCell>
-                  <TableCell align="center" sx={{ minWidth: 100 }}>
-                    Dokumen
-                  </TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {gradebookData.students && gradebookData.students.length > 0 ? (
-                  gradebookData.students.map((st, idx) => (
-                    <TableRow
-                      key={st.studentId}
-                      hover
-                      sx={{
-                        '&:hover': { bgcolor: 'grey.50' },
-                        transition: 'background-color 0.15s ease',
-                        '& td, & th': {
-                          borderBottom: `1px solid ${theme.palette.grey[200]}`,
-                          py: 1.2
-                        },
-                        '& td:not(:last-of-type), & th:not(:last-of-type)': {
-                          borderRight: `1px solid ${theme.palette.grey[200]}`
-                        },
-                        '&:last-child td, &:last-child th': {
-                          borderBottom: 0
-                        }
-                      }}
-                    >
-                      <TableCell align="center">{idx + 1}</TableCell>
-                      <TableCell>{st.studentNumber}</TableCell>
-                      <TableCell sx={{ fontWeight: 600 }}>{st.fullName}</TableCell>
-                      {gradebookData.subjects?.map((subj) => {
-                        const gradeObj = st.grades?.[subj.id];
-                        return (
-                          <TableCell key={subj.id} align="center">
-                            {gradeObj ? (
-                              <Tooltip
-                                title={`Nilai: ${gradeObj.finalScore} | Predikat: ${gradeObj.letterGrade} | Presensi: ${gradeObj.attendanceRate}%`}
-                              >
-                                <Typography
-                                  variant="body2"
-                                  sx={{
-                                    fontWeight: 600,
-                                    color:
-                                      gradeObj.finalScore < 70
-                                        ? 'error.main'
-                                        : gradeObj.finalScore >= 85
-                                        ? 'success.dark'
-                                        : 'text.primary',
-                                  }}
-                                >
-                                  {gradeObj.finalScore}
-                                </Typography>
-                              </Tooltip>
-                            ) : (
-                              '-'
-                            )}
-                          </TableCell>
-                        );
-                      })}
-                      <TableCell align="center" sx={{ fontWeight: 700, color: 'secondary.main' }}>
-                        {st.averageScore}
-                      </TableCell>
-                      <TableCell align="center">
-                        <Chip
-                          label={st.letterGrade}
-                          size="small"
-                          color={st.letterGrade === 'A' ? 'success' : st.letterGrade === 'B' ? 'primary' : 'warning'}
-                          sx={{ fontWeight: 700, height: 22 }}
-                        />
-                      </TableCell>
-                      <TableCell align="center">
-                        <Button
-                          variant="outlined"
-                          color="secondary"
-                          size="small"
-                          startIcon={<IconCertificate size={14} />}
-                          onClick={() => handleOpenReportCard(st)}
-                          sx={{ borderRadius: '6px', fontSize: '0.75rem', py: 0.2 }}
-                        >
-                          Rapor
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell colSpan={6 + (gradebookData.subjects?.length || 0)} align="center" sx={{ py: 4 }}>
-                      <Typography variant="body2" color="text.secondary">
-                        Tidak ada siswa terdaftar dalam rombel ini.
-                      </Typography>
+                    <TableCell align="center" sx={{ minWidth: 75 }}>
+                      Predikat
+                    </TableCell>
+                    <TableCell align="center" sx={{ minWidth: 100 }}>
+                      Dokumen
                     </TableCell>
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </TableContainer>
+                </TableHead>
+                <TableBody>
+                  {gradebookData.students && gradebookData.students.length > 0 ? (
+                    gradebookData.students
+                      .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
+                      .map((st, idx) => (
+                        <TableRow
+                          key={st.studentId}
+                          hover
+                          sx={{
+                            '&:hover': { bgcolor: 'grey.50' },
+                            transition: 'background-color 0.15s ease',
+                            '& td, & th': {
+                              borderBottom: `1px solid ${theme.palette.grey[200]}`,
+                              py: 1.2
+                            },
+                            '& td:not(:last-of-type), & th:not(:last-of-type)': {
+                              borderRight: `1px solid ${theme.palette.grey[200]}`
+                            },
+                            '&:last-child td, &:last-child th': {
+                              borderBottom: 0
+                            }
+                          }}
+                        >
+                          <TableCell align="center">{page * rowsPerPage + idx + 1}</TableCell>
+                          <TableCell>{st.studentNumber}</TableCell>
+                          <TableCell sx={{ fontWeight: 600 }}>{st.fullName}</TableCell>
+                          {gradebookData.subjects?.map((subj) => {
+                            const gradeObj = st.grades?.[subj.id];
+                            const hasEvaluation =
+                              gradeObj &&
+                              gradeObj.hasEvaluation !== false &&
+                              gradeObj.finalScore !== null &&
+                              gradeObj.finalScore !== undefined;
+
+                            return (
+                              <TableCell key={subj.id} align="center">
+                                {hasEvaluation ? (
+                                  <Tooltip
+                                    title={`Nilai: ${gradeObj.finalScore} | Predikat: ${gradeObj.letterGrade || '-'} | Presensi: ${gradeObj.attendanceRate ?? 100}%`}
+                                  >
+                                    <Typography
+                                      variant="body2"
+                                      sx={{
+                                        fontWeight: 600,
+                                        color:
+                                          gradeObj.finalScore < 70
+                                            ? 'error.main'
+                                            : gradeObj.finalScore >= 85
+                                            ? 'success.dark'
+                                            : 'text.primary',
+                                      }}
+                                    >
+                                      {gradeObj.finalScore}
+                                    </Typography>
+                                  </Tooltip>
+                                ) : (
+                                  <Tooltip title="Belum ada rekaman nilai tugas atau ujian untuk mata pelajaran ini">
+                                    <Typography variant="body2" sx={{ color: 'text.disabled', fontWeight: 500 }}>
+                                      -
+                                    </Typography>
+                                  </Tooltip>
+                                )}
+                              </TableCell>
+                            );
+                          })}
+                          <TableCell align="center" sx={{ fontWeight: 700, color: 'secondary.main' }}>
+                            {st.averageScore !== null && st.averageScore !== undefined && st.letterGrade !== '-'
+                              ? st.averageScore
+                              : '-'}
+                          </TableCell>
+                          <TableCell align="center">
+                            {st.letterGrade && st.letterGrade !== '-' ? (
+                              <Chip
+                                label={st.letterGrade}
+                                size="small"
+                                color={st.letterGrade === 'A' ? 'success' : st.letterGrade === 'B' ? 'primary' : 'warning'}
+                                sx={{ fontWeight: 700, height: 22 }}
+                              />
+                            ) : (
+                              <Chip
+                                label="-"
+                                size="small"
+                                sx={{ fontWeight: 600, height: 22, bgcolor: 'grey.100', color: 'text.secondary' }}
+                              />
+                            )}
+                          </TableCell>
+                          <TableCell align="center">
+                            <Button
+                              variant="outlined"
+                              color="secondary"
+                              size="small"
+                              startIcon={<IconCertificate size={14} />}
+                              onClick={() => handleOpenReportCard(st)}
+                              sx={{ borderRadius: '6px', fontSize: '0.75rem', py: 0.2 }}
+                            >
+                              Rapor
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={6 + (gradebookData.subjects?.length || 0)} align="center" sx={{ py: 4 }}>
+                        <Typography variant="body2" color="text.secondary">
+                          Tidak ada siswa terdaftar dalam rombel ini.
+                        </Typography>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
+
+            {/* Table Pagination */}
+            <TablePagination
+              component="div"
+              count={gradebookData.students?.length || 0}
+              rowsPerPage={rowsPerPage}
+              page={page}
+              onPageChange={(e, newPage) => setPage(newPage)}
+              onRowsPerPageChange={(e) => {
+                setRowsPerPage(parseInt(e.target.value, 10));
+                setPage(0);
+              }}
+              rowsPerPageOptions={[10, 25, 50, 100]}
+              labelRowsPerPage="Baris per halaman:"
+              labelDisplayedRows={({ from, to, count }) => `${from}–${to} dari ${count !== -1 ? count : `lebih dari ${to}`}`}
+              sx={{ borderTop: `1px solid ${theme.palette.grey[200]}` }}
+            />
+          </>
         ) : null}
       </Paper>
 

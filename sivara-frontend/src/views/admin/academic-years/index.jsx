@@ -52,7 +52,7 @@ import {
   deleteAcademicYearApi,
   freezeGradesApi,
 } from 'api/adminAcademic';
-import { useAcademicYear } from 'contexts/AcademicYearContext';
+import { useAcademicYear, ACADEMIC_YEAR_EVENTS } from 'contexts/AcademicYearContext';
 import useConfig from 'hooks/useConfig';
 import AcademicPeriodModal from '../academic/AcademicPeriodModal';
 
@@ -115,6 +115,9 @@ export default function AcademicYearsView() {
       showToast(`Periode ${yearItem.name} berhasil diaktifkan!`);
       await loadData();
       refreshActiveAcademicYear();
+      window.dispatchEvent(
+        new CustomEvent(ACADEMIC_YEAR_EVENTS.UPDATED, { detail: yearItem })
+      );
     } catch (err) {
       showToast(err?.message || 'Gagal mengaktifkan periode', 'error');
     }

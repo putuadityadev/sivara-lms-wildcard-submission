@@ -68,9 +68,16 @@ export async function executePromotionApi(academicYearId, payload) {
 
 // ==============================|| 2. CLASSES / ROMBEL ||============================== //
 
-export async function getClassesApi() {
-  const res = await httpClient.get('/classes?include_relations=true');
-  return Array.isArray(res) ? res : res?.data || [];
+export async function getClassesApi(params = {}) {
+  const res = await httpClient.get('/classes', {
+    params: {
+      all: true,
+      include_relations: true,
+      ...params
+    }
+  });
+  const data = res?.data !== undefined ? res.data : res;
+  return Array.isArray(data) ? data : data?.data || [];
 }
 
 export async function createClassApi(data) {

@@ -13,6 +13,9 @@ import { AcademicYearProvider } from 'contexts/AcademicYearContext';
 import { isConsoleSubdomain } from 'utils/subdomain';
 import ConsoleApp from 'console/ConsoleApp';
 
+import ErrorBoundary from 'ui-component/ErrorBoundary';
+import NetworkStatusBanner from 'ui-component/NetworkStatusBanner';
+
 // ==============================|| SIVARA LMS — ROOT APP ||============================== //
 
 export default function App() {
@@ -22,7 +25,10 @@ export default function App() {
     return (
       <ThemeCustomization>
         <NavigationScroll>
-          <ConsoleApp />
+          <ErrorBoundary>
+            <NetworkStatusBanner />
+            <ConsoleApp />
+          </ErrorBoundary>
         </NavigationScroll>
       </ThemeCustomization>
     );
@@ -31,13 +37,16 @@ export default function App() {
   return (
     <ThemeCustomization>
       <NavigationScroll>
-        <SchoolProvider>
-          <AuthProvider>
-            <AcademicYearProvider>
-              <RouterProvider router={router} />
-            </AcademicYearProvider>
-          </AuthProvider>
-        </SchoolProvider>
+        <ErrorBoundary>
+          <NetworkStatusBanner />
+          <SchoolProvider>
+            <AuthProvider>
+              <AcademicYearProvider>
+                <RouterProvider router={router} />
+              </AcademicYearProvider>
+            </AuthProvider>
+          </SchoolProvider>
+        </ErrorBoundary>
       </NavigationScroll>
     </ThemeCustomization>
   );

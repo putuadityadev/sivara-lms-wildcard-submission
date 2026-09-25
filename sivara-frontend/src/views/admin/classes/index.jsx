@@ -64,13 +64,15 @@ export default function AdminClassesPage() {
   const {
     state: { borderRadius }
   } = useConfig();
-  const { openOnboardingModal } = useAcademicYear();
+  const { openOnboardingModal, activeAcademicYear: contextAcademicYear } = useAcademicYear();
 
   // State
   const [classes, setClasses] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const [activeAcademicYear, setActiveAcademicYear] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  const effectiveAcademicYear = activeAcademicYear || contextAcademicYear || null;
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -99,13 +101,14 @@ export default function AdminClassesPage() {
   const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [classesRes, teachersRes, yearRes] = await Promise.all([
+      const [classesRes, teachersRes, yearRes] = await Promise.allSettled([
         getClassesApi(),
         getTeachersApi(),
         getActiveAcademicYearApi()
       ]);
 
-      const normalizedClasses = (classesRes || []).map((c) => {
+      const rawClasses = classesRes.status === 'fulfilled' ? classesRes.value : [];
+      const normalizedClasses = (rawClasses || []).map((c) => {
         const nameParts = (c.name || '').split('-');
         const suffix = nameParts.length > 1 ? nameParts[1] : (c.name || '').replace(/[^A-Za-z]/g, '') || 'A';
         return {
@@ -123,23 +126,35 @@ export default function AdminClassesPage() {
         };
       });
 
-      const normalizedTeachers = (teachersRes || []).map((t) => ({
+      const rawTeachers = teachersRes.status === 'fulfilled' ? teachersRes.value : [];
+      const normalizedTeachers = (rawTeachers || []).map((t) => ({
         id: t.id,
         name: t.fullName || t.name,
         subject: t.teacherProfile?.specialization || t.specialization || '',
         nip: t.IDNumber || t.id_number || '-'
       }));
 
+      let rawYear = yearRes.status === 'fulfilled' ? (yearRes.value?.data !== undefined ? yearRes.value.data : yearRes.value) : null;
+      if (rawYear?.data && typeof rawYear.data === 'object' && rawYear.data.id) {
+        rawYear = rawYear.data;
+      }
+      const resolvedYear = (rawYear && rawYear.id ? rawYear : null) || contextAcademicYear || null;
+
       setClasses(normalizedClasses);
       setTeachers(normalizedTeachers);
-      setActiveAcademicYear(yearRes || null);
+      setActiveAcademicYear(resolvedYear);
+
+      if (classesRes.status === 'rejected') {
+        console.error('Error loading classes data:', classesRes.reason);
+        showToast(classesRes.reason?.message || 'Gagal memuat data rombel.', 'error');
+      }
     } catch (err) {
       console.error('Error loading classes data:', err);
       showToast(err?.message || 'Gagal memuat data rombel.', 'error');
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [contextAcademicYear]);
 
   useEffect(() => {
     loadData();
@@ -190,7 +205,7 @@ export default function AdminClassesPage() {
 
   // Handlers
   const handleOpenAdd = () => {
-    if (!activeAcademicYear?.id) {
+    if (!effectiveAcademicYear?.id) {
       openOnboardingModal();
       return;
     }
@@ -209,7 +224,7 @@ export default function AdminClassesPage() {
   };
 
   const handleSaveClass = async (payload) => {
-    if (!classToEdit?.id && !activeAcademicYear?.id) {
+    if (!classToEdit?.id && !effectiveAcademicYear?.id) {
       openOnboardingModal();
       showToast('Tahun Ajaran aktif belum dikonfigurasi. Silakan atur tahun ajaran terlebih dahulu.', 'warning');
       return;
@@ -230,7 +245,7 @@ export default function AdminClassesPage() {
           name: payload.name,
           level: payload.level,
           room: payload.room,
-          academic_year_id: activeAcademicYear.id,
+          academic_year_id: effectiveAcademicYear.id,
           max_students: payload.max_students,
           homeroom_teacher_id: payload.homeroom_teacher_id || null
         });
@@ -359,7 +374,7 @@ export default function AdminClassesPage() {
       </Card>
 
       {/* Missing Academic Year Warning Banner */}
-      {!activeAcademicYear && !isLoading && (
+      {!effectiveAcademicYear && !isLoading && (
         <Alert
           severity="warning"
           icon={<IconAlertCircle size="20px" />}

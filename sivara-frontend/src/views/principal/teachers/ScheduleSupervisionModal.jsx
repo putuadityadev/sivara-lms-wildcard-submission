@@ -63,8 +63,11 @@ export default function ScheduleSupervisionModal({
         if (!isMounted) return;
 
         if (activeYearRes.status === 'fulfilled' && activeYearRes.value) {
-          const year = activeYearRes.value;
-          setAcademicYearId(year.id);
+          const raw = activeYearRes.value;
+          const year = raw?.data && typeof raw.data === 'object' && raw.data.id ? raw.data : raw;
+          if (year?.id) {
+            setAcademicYearId(year.id);
+          }
         }
 
         if (teachersRes.status === 'fulfilled' && Array.isArray(teachersRes.value) && teachersRes.value.length > 0) {

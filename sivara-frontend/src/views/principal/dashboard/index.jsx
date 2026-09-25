@@ -163,8 +163,8 @@ export default function PrincipalDashboard() {
       <PrincipalDashboardHeader
         principal={{
           name: user?.name || user?.fullName || 'Kepala Sekolah',
-          schoolName: user?.schoolName || 'SMP Negeri 6 Denpasar',
-          academicPeriod: stats?.activeAcademicYear || 'Tahun Ajaran 2026/2027 • Semester Ganjil'
+          schoolName: user?.schoolName || '',
+          academicPeriod: stats?.activeAcademicYear || 'Tahun Ajaran Aktif'
         }}
         stats={stats}
       />

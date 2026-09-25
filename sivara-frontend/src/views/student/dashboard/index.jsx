@@ -135,7 +135,7 @@ export default function StudentDashboard() {
   const studentNis = dashboardData?.student?.studentNumber && dashboardData.student.studentNumber !== '-' 
     ? dashboardData.student.studentNumber 
     : user?.identifierValue || null;
-  const schoolName = dashboardData?.schoolName || schoolProfile?.schoolName || 'SMP Negeri 6 Denpasar';
+  const schoolName = dashboardData?.schoolName || schoolProfile?.schoolName || '';
 
   return (
     <Stack spacing={2.5}>
@@ -151,7 +151,7 @@ export default function StudentDashboard() {
           Hai, {studentName.split(' ')[0]}! 👋
         </Typography>
         <Typography variant="body2" sx={{ color: 'grey.600', mt: 0.25, fontSize: '0.82rem' }}>
-          {studentClass} • {studentNis ? `NIS: ${studentNis} • ` : ''}{schoolName}
+          {studentClass}{studentNis ? ` • NIS: ${studentNis}` : ''}{schoolName ? ` • ${schoolName}` : ''}
         </Typography>
       </Box>
 

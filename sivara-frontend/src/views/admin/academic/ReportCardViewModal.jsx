@@ -173,7 +173,7 @@ export default function ReportCardViewModal({
               }}
             >
               <Typography variant="h3" sx={{ fontWeight: 800, textTransform: 'uppercase' }}>
-                {reportData.school?.name || 'PEMERINTAH KOTA DENPASAR'}
+                {reportData.school?.name || 'LEMBAGA PENDIDIKAN'}
               </Typography>
               <Typography variant="h5" sx={{ fontWeight: 700, mt: 0.5 }}>
                 DINAS PENDIDIKAN, KEPEMUDAAN, DAN OLAHRAGA
@@ -357,7 +357,7 @@ export default function ReportCardViewModal({
 
               <Grid item xs={4}>
                 <Typography variant="body2">
-                  {reportData.school?.city || 'Denpasar'}, {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+                  {reportData.school?.city ? `${reportData.school.city}, ` : ''}{new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
                 </Typography>
                 <Typography variant="body2">Wali Kelas,</Typography>
                 <Box sx={{ height: 60 }} />

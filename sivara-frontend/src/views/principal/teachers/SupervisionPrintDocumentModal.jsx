@@ -87,13 +87,13 @@ export default function SupervisionPrintDocumentModal({
           {/* Official School Letterhead (Kop Surat) */}
           <Box sx={{ textAlign: 'center', pb: 2, mb: 2, borderBottom: '2px double #121926' }}>
             <Typography variant="h5" sx={{ fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#121926' }}>
-              PEMERINTAH {schoolSetting?.city ? schoolSetting.city.toUpperCase() : 'KOTA DENPASAR'} • DINAS PENDIDIKAN
+              {schoolSetting?.city ? `PEMERINTAH ${schoolSetting.city.toUpperCase()} • ` : ''}DINAS PENDIDIKAN
             </Typography>
             <Typography variant="h4" sx={{ fontWeight: 800, textTransform: 'uppercase', color: '#121926' }}>
-              {schoolSetting?.schoolName || 'SMP NEGERI 6 DENPASAR'}
+              {schoolSetting?.schoolName || 'LEMBAGA PENDIDIKAN'}
             </Typography>
             <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.75rem' }}>
-              {schoolSetting?.address || 'Jl. Pendidikan No. 45'} • {schoolSetting?.city || 'Kota Denpasar'}{schoolSetting?.province ? `, ${schoolSetting.province}` : ''} • Telp: {schoolSetting?.phone || '(0361) 223456'} • NPSN: {schoolSetting?.npsn || '50103456'}
+              {[schoolSetting?.address, schoolSetting?.city, schoolSetting?.province, schoolSetting?.phone ? `Telp: ${schoolSetting.phone}` : '', schoolSetting?.npsn ? `NPSN: ${schoolSetting.npsn}` : ''].filter(Boolean).join(' • ')}
             </Typography>
           </Box>
 
@@ -258,17 +258,17 @@ export default function SupervisionPrintDocumentModal({
 
               <Box sx={{ textAlign: 'center', width: 240 }}>
                 <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>
-                  {schoolSetting?.city ? schoolSetting.city.replace('Kota ', '').replace('Kabupaten ', '') : 'Denpasar'}, {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+                  {schoolSetting?.city ? `${schoolSetting.city.replace(/^(Kota|Kabupaten)\s+/i, '')}, ` : ''}{new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
                 </Typography>
                 <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>
-                  Kepala {schoolSetting?.schoolName || 'SMP Negeri 6 Denpasar'},
+                  Kepala {schoolSetting?.schoolName || 'Sekolah'},
                 </Typography>
                 <Box sx={{ height: 60 }} />
                 <Typography variant="body2" sx={{ fontWeight: 700, textDecoration: 'underline' }}>
-                  {schoolSetting?.headmasterName || 'Dra. Hj. Sri Wahyuni, M.Pd.'}
+                  {schoolSetting?.headmasterName || '(Nama Kepala Sekolah)'}
                 </Typography>
                 <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>
-                  NIP. {schoolSetting?.headmasterNip || '19680512 199403 2 001'}
+                  NIP. {schoolSetting?.headmasterNip || '—'}
                 </Typography>
               </Box>
             </Stack>

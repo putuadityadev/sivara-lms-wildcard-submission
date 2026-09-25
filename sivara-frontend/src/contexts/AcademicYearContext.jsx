@@ -34,7 +34,10 @@ export function AcademicYearProvider({ children }) {
     try {
       setIsLoading(true);
       const res = await getActiveAcademicYearApi();
-      const yearData = res?.data !== undefined ? res.data : res;
+      let yearData = res?.data !== undefined ? res.data : res;
+      if (yearData?.data && typeof yearData.data === 'object' && yearData.data.id) {
+        yearData = yearData.data;
+      }
 
       if (yearData && yearData.id) {
         setActiveAcademicYear(yearData);
