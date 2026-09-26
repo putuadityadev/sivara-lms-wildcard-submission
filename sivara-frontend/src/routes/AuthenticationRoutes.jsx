@@ -3,6 +3,7 @@ import { lazy } from 'react';
 // project imports
 import Loadable from 'ui-component/Loadable';
 import MinimalLayout from 'layout/MinimalLayout';
+import GuestGuard from './guards/GuestGuard';
 
 // authentication routing
 const LoginPage = Loadable(lazy(() => import('views/auth/Login')));
@@ -12,7 +13,11 @@ const RegisterPage = Loadable(lazy(() => import('views/auth/Register')));
 
 const AuthenticationRoutes = {
   path: '/',
-  element: <MinimalLayout />,
+  element: (
+    <GuestGuard>
+      <MinimalLayout />
+    </GuestGuard>
+  ),
   children: [
     {
       path: '/login',

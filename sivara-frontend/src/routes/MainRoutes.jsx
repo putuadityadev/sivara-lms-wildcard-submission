@@ -1,9 +1,20 @@
 import { lazy } from 'react';
+import { Navigate } from 'react-router-dom';
 
 // project imports
-import MainLayout from 'layout/MainLayout';
 import Loadable from 'ui-component/Loadable';
+import MainLayout from 'layout/MainLayout';
+import SharedRoleLayout from 'layout/SharedRoleLayout';
+import StudentMobileLayout from 'views/student/components/StudentMobileLayout';
+
+import AuthGuard from './guards/AuthGuard';
+import RoleGuard from './guards/RoleGuard';
 import useAuth from 'hooks/useAuth';
+import { ROLES } from 'contexts/AuthContext';
+
+// error views
+import UnauthorizedPage from 'views/error/UnauthorizedPage';
+import NotFoundPage from 'views/error/NotFoundPage';
 
 // ==============================|| SIVARA LMS — MULTI-ROLE MAIN ROUTING ||============================== //
 
@@ -44,28 +55,70 @@ const AdminSettingsPage = Loadable(lazy(() => import('views/admin/settings')));
 // 5. Shared Views
 const ProfilePage = Loadable(lazy(() => import('views/profile')));
 
-// Dynamic Home Dispatcher based on active authenticated role
+/**
+ * Dynamic Home Dispatcher:
+ * Automatically redirects '/' or '/dashboard' to the user's canonical role dashboard
+ * (e.g., /student/dashboard, /teacher/dashboard, /admin/dashboard, /principal/dashboard)
+ */
 function RoleHomeDispatcher() {
-  const { role } = useAuth();
+  const { user, role, isLoading } = useAuth();
+  if (isLoading) return null;
+  const target = user?.homePath || (role ? `/${role}/dashboard` : '/login');
+  return <Navigate to={target} replace />;
+}
 
-  switch (role) {
-    case 'student':
-      return <StudentDashboardPage />;
-    case 'principal':
-      return <PrincipalDashboardPage />;
-    case 'admin':
-      return <AdminDashboardPage />;
-    case 'teacher':
-    default:
-      return <TeacherDashboardPage />;
-  }
+/**
+ * Role-Aware Legacy Redirect Dispatcher:
+ * Safely resolves un-prefixed legacy routes (e.g. /classes, /assignments) to the
+ * corresponding role-specific route based on active user role.
+ */
+function RoleRedirectDispatcher({ feature }) {
+  const { user, role, isLoading } = useAuth();
+  if (isLoading) return null;
+  const userRole = role || ROLES.TEACHER;
+
+  const featureMap = {
+    classes: {
+      student: '/student/classes',
+      teacher: '/teacher/classes',
+      admin: '/admin/classes',
+      principal: '/principal/classes'
+    },
+    attendance: {
+      teacher: '/teacher/attendance',
+      admin: '/admin/dashboard',
+      principal: '/principal/reports',
+      student: '/student/dashboard'
+    },
+    assignments: {
+      student: '/student/assignments',
+      teacher: '/teacher/assignments',
+      admin: '/admin/dashboard',
+      principal: '/principal/dashboard'
+    },
+    materials: {
+      student: '/student/materials',
+      teacher: '/teacher/materials',
+      admin: '/admin/dashboard',
+      principal: '/principal/dashboard'
+    },
+    exams: {
+      student: '/student/exams',
+      teacher: '/teacher/exams',
+      admin: '/admin/dashboard',
+      principal: '/principal/dashboard'
+    }
+  };
+
+  const target = featureMap[feature]?.[userRole] || user?.homePath || `/${userRole}/dashboard`;
+  return <Navigate to={target} replace />;
 }
 
 const MainRoutes = {
   path: '/',
-  element: <MainLayout />,
+  element: <AuthGuard />,
   children: [
-    // Dynamic Root / Dashboard
+    // ─── 1. Canonical Root / Dashboard Dispatchers ───
     {
       path: '/',
       element: <RoleHomeDispatcher />
@@ -75,165 +128,103 @@ const MainRoutes = {
       element: <RoleHomeDispatcher />
     },
 
-    // ==================== TEACHER ROUTES ==================== //
+    // ─── 2. ADMIN ROUTES (Admin RoleGuard + Desktop Layout) ───
     {
-      path: 'teacher/dashboard',
-      element: <TeacherDashboardPage />
-    },
-    {
-      path: 'teacher/classes',
-      element: <TeacherClassesPage />
-    },
-    {
-      path: 'teacher/attendance',
-      element: <TeacherAttendancePage />
-    },
-    {
-      path: 'teacher/assignments',
-      element: <TeacherAssignmentsPage />
-    },
-    {
-      path: 'teacher/assignments/:assignmentId',
-      element: <TeacherAssignmentsPage />
-    },
-    {
-      path: 'teacher/assessment',
-      element: <TeacherAssignmentsPage />
-    },
-    {
-      path: 'teacher/assessment/:assignmentId',
-      element: <TeacherAssignmentsPage />
-    },
-    {
-      path: 'teacher/materials',
-      element: <TeacherMaterialsPage />
-    },
-    {
-      path: 'teacher/exams',
-      element: <TeacherExamsPage />
+      element: <RoleGuard allowedRoles={[ROLES.ADMIN]} />,
+      children: [
+        {
+          element: <MainLayout />,
+          children: [
+            { path: 'admin/dashboard', element: <AdminDashboardPage /> },
+            { path: 'admin/academic-years', element: <AdminAcademicYearsPage /> },
+            { path: 'admin/users', element: <AdminUsersPage /> },
+            { path: 'admin/classes', element: <AdminClassesPage /> },
+            { path: 'admin/subjects', element: <AdminSubjectsPage /> },
+            { path: 'admin/academic', element: <AdminAcademicPage /> },
+            { path: 'admin/gradebook', element: <AdminGradebookPage /> },
+            { path: 'admin/promotion', element: <AdminPromotionPage /> },
+            { path: 'admin/settings', element: <AdminSettingsPage /> }
+          ]
+        }
+      ]
     },
 
-    // Legacy / direct aliases for teacher
+    // ─── 3. TEACHER ROUTES (Teacher RoleGuard + Desktop Layout) ───
     {
-      path: 'classes',
-      element: <TeacherClassesPage />
-    },
-    {
-      path: 'attendance',
-      element: <TeacherAttendancePage />
-    },
-    {
-      path: 'assignments',
-      element: <TeacherAssignmentsPage />
-    },
-    {
-      path: 'assignments/:assignmentId',
-      element: <TeacherAssignmentsPage />
-    },
-    {
-      path: 'materials',
-      element: <TeacherMaterialsPage />
-    },
-    {
-      path: 'exams',
-      element: <TeacherExamsPage />
+      element: <RoleGuard allowedRoles={[ROLES.TEACHER]} />,
+      children: [
+        {
+          element: <MainLayout />,
+          children: [
+            { path: 'teacher/dashboard', element: <TeacherDashboardPage /> },
+            { path: 'teacher/classes', element: <TeacherClassesPage /> },
+            { path: 'teacher/attendance', element: <TeacherAttendancePage /> },
+            { path: 'teacher/assignments', element: <TeacherAssignmentsPage /> },
+            { path: 'teacher/assignments/:assignmentId', element: <TeacherAssignmentsPage /> },
+            { path: 'teacher/assessment', element: <TeacherAssignmentsPage /> },
+            { path: 'teacher/assessment/:assignmentId', element: <TeacherAssignmentsPage /> },
+            { path: 'teacher/materials', element: <TeacherMaterialsPage /> },
+            { path: 'teacher/exams', element: <TeacherExamsPage /> }
+          ]
+        }
+      ]
     },
 
-    // ==================== STUDENT ROUTES ==================== //
+    // ─── 4. PRINCIPAL ROUTES (Principal RoleGuard + Desktop Layout) ───
     {
-      path: 'student/dashboard',
-      element: <StudentDashboardPage />
-    },
-    {
-      path: 'student/classes',
-      element: <StudentClassesPage />
-    },
-    {
-      path: 'student/assignments',
-      element: <StudentAssignmentsPage />
-    },
-    {
-      path: 'student/materials',
-      element: <StudentMaterialsPage />
-    },
-    {
-      path: 'student/exams',
-      element: <StudentExamsPage />
-    },
-    {
-      path: 'student/grades',
-      element: <StudentGradesPage />
+      element: <RoleGuard allowedRoles={[ROLES.PRINCIPAL]} />,
+      children: [
+        {
+          element: <MainLayout />,
+          children: [
+            { path: 'principal/dashboard', element: <PrincipalDashboardPage /> },
+            { path: 'principal/teachers', element: <PrincipalTeachersPage /> },
+            { path: 'principal/teachers/:id', element: <PrincipalTeacherDetailPage /> },
+            { path: 'principal/classes', element: <PrincipalClassesPage /> },
+            { path: 'principal/reports', element: <PrincipalReportsPage /> }
+          ]
+        }
+      ]
     },
 
-    // ==================== PRINCIPAL ROUTES ==================== //
+    // ─── 5. STUDENT ROUTES (Student RoleGuard + Mobile-First App Layout) ───
     {
-      path: 'principal/dashboard',
-      element: <PrincipalDashboardPage />
-    },
-    {
-      path: 'principal/teachers',
-      element: <PrincipalTeachersPage />
-    },
-    {
-      path: 'principal/teachers/:id',
-      element: <PrincipalTeacherDetailPage />
-    },
-    {
-      path: 'principal/classes',
-      element: <PrincipalClassesPage />
-    },
-    {
-      path: 'principal/reports',
-      element: <PrincipalReportsPage />
+      element: <RoleGuard allowedRoles={[ROLES.STUDENT]} />,
+      children: [
+        {
+          element: <StudentMobileLayout />,
+          children: [
+            { path: 'student/dashboard', element: <StudentDashboardPage /> },
+            { path: 'student/classes', element: <StudentClassesPage /> },
+            { path: 'student/assignments', element: <StudentAssignmentsPage /> },
+            { path: 'student/materials', element: <StudentMaterialsPage /> },
+            { path: 'student/exams', element: <StudentExamsPage /> },
+            { path: 'student/grades', element: <StudentGradesPage /> }
+          ]
+        }
+      ]
     },
 
-    // ==================== ADMIN ROUTES ==================== //
+    // ─── 6. SHARED ROUTES (Profile / Settings - Adaptive Layout by Role) ───
     {
-      path: 'admin/dashboard',
-      element: <AdminDashboardPage />
-    },
-    {
-      path: 'admin/academic-years',
-      element: <AdminAcademicYearsPage />
-    },
-    {
-      path: 'admin/users',
-      element: <AdminUsersPage />
-    },
-    {
-      path: 'admin/classes',
-      element: <AdminClassesPage />
-    },
-    {
-      path: 'admin/subjects',
-      element: <AdminSubjectsPage />
-    },
-    {
-      path: 'admin/academic',
-      element: <AdminAcademicPage />
-    },
-    {
-      path: 'admin/gradebook',
-      element: <AdminGradebookPage />
-    },
-    {
-      path: 'admin/promotion',
-      element: <AdminPromotionPage />
-    },
-    {
-      path: 'admin/settings',
-      element: <AdminSettingsPage />
+      element: <SharedRoleLayout />,
+      children: [
+        { path: 'profile', element: <ProfilePage /> },
+        { path: 'my-profile', element: <ProfilePage /> }
+      ]
     },
 
-    // ==================== SHARED ROUTES ==================== //
-    {
-      path: 'profile',
-      element: <ProfilePage />
-    },
-    {
-      path: 'my-profile',
-      element: <ProfilePage />
-    }
+    // ─── 7. SMART ROLE-AWARE LEGACY REDIRECT DISPATCHERS ───
+    { path: 'classes', element: <RoleRedirectDispatcher feature="classes" /> },
+    { path: 'attendance', element: <RoleRedirectDispatcher feature="attendance" /> },
+    { path: 'assignments', element: <RoleRedirectDispatcher feature="assignments" /> },
+    { path: 'assignments/:assignmentId', element: <RoleRedirectDispatcher feature="assignments" /> },
+    { path: 'materials', element: <RoleRedirectDispatcher feature="materials" /> },
+    { path: 'exams', element: <RoleRedirectDispatcher feature="exams" /> },
+
+    // ─── 8. ERROR & CATCH-ALL ROUTES ───
+    { path: 'unauthorized', element: <UnauthorizedPage /> },
+    { path: '*', element: <NotFoundPage /> }
   ]
 };
 

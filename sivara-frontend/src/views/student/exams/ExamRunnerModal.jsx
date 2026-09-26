@@ -21,19 +21,9 @@ import FormControlLabel from '@mui/material/FormControlLabel';
 import CircularProgress from '@mui/material/CircularProgress';
 import Skeleton from '@mui/material/Skeleton';
 import Alert from '@mui/material/Alert';
-import Divider from '@mui/material/Divider';
 
 // icons
-import {
-  IconClock,
-  IconCheck,
-  IconArrowLeft,
-  IconArrowRight,
-  IconSend,
-  IconAlertCircle,
-  IconAward,
-  IconX
-} from '@tabler/icons-react';
+import { IconClock, IconArrowLeft, IconArrowRight, IconSend, IconAward, IconX } from '@tabler/icons-react';
 
 import { getExamQuestionsApi, syncExamDraftApi, submitStudentExamApi } from 'api/exams';
 
@@ -73,7 +63,9 @@ export default function ExamRunnerModal({ open, onClose, exam, onExamSubmitted }
             const parsed = JSON.parse(saved);
             setAnswers((prev) => ({ ...parsed, ...prev }));
           }
-        } catch { /* ignore */ }
+        } catch {
+          /* ignore */
+        }
       } catch (err) {
         console.warn('Failed to load questions from backend:', err);
         setErrorMsg('Gagal memuat butir soal ujian. Silakan coba beberapa saat lagi.');
@@ -101,7 +93,9 @@ export default function ExamRunnerModal({ open, onClose, exam, onExamSubmitted }
       setConfirmSubmitOpen(false);
       try {
         localStorage.removeItem(`sivara_exam_draft_${exam.id}`);
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
       if (onExamSubmitted) onExamSubmitted();
     } catch (err) {
       console.warn('Failed to submit exam answers:', err);
@@ -165,7 +159,9 @@ export default function ExamRunnerModal({ open, onClose, exam, onExamSubmitted }
       };
       try {
         localStorage.setItem(`sivara_exam_draft_${exam.id}`, JSON.stringify(newAnswers));
-      } catch { /* quota exceeded — ignore */ }
+      } catch {
+        /* quota exceeded — ignore */
+      }
       return newAnswers;
     });
 
@@ -264,12 +260,7 @@ export default function ExamRunnerModal({ open, onClose, exam, onExamSubmitted }
             <Typography variant="body1" sx={{ color: 'text.secondary', maxWidth: 440, mx: 'auto', mb: 3 }}>
               Evaluasi Anda telah tersimpan dan tercatat di sistem SIVARA LMS. Hasil penilaian akan diumumkan oleh guru pengampu.
             </Typography>
-            <Button
-              variant="contained"
-              size="large"
-              onClick={onClose}
-              sx={{ borderRadius: '8px', px: 4, fontWeight: 700 }}
-            >
+            <Button variant="contained" size="large" onClick={onClose} sx={{ borderRadius: '8px', px: 4, fontWeight: 700 }}>
               Kembali ke Daftar Ujian
             </Button>
           </Box>
@@ -306,10 +297,7 @@ export default function ExamRunnerModal({ open, onClose, exam, onExamSubmitted }
             </Card>
 
             {/* Options Radio List */}
-            <RadioGroup
-              value={answers[currentQuestion.id] || ''}
-              onChange={(e) => handleSelectOption(e.target.value)}
-            >
+            <RadioGroup value={answers[currentQuestion.id] || ''} onChange={(e) => handleSelectOption(e.target.value)}>
               <Stack spacing={1.5}>
                 {(currentQuestion.options || []).map((opt) => {
                   const optId = typeof opt === 'object' ? opt.id : opt;
@@ -340,7 +328,15 @@ export default function ExamRunnerModal({ open, onClose, exam, onExamSubmitted }
                         control={<Radio size="small" />}
                         label={
                           <Typography variant="body2" sx={{ fontWeight: isSelected ? 700 : 500, color: 'text.primary' }}>
-                            <Box component="span" sx={{ textTransform: 'uppercase', fontWeight: 700, mr: 1, color: isSelected ? 'primary.main' : 'text.secondary' }}>
+                            <Box
+                              component="span"
+                              sx={{
+                                textTransform: 'uppercase',
+                                fontWeight: 700,
+                                mr: 1,
+                                color: isSelected ? 'primary.main' : 'text.secondary'
+                              }}
+                            >
                               {optId}.
                             </Box>
                             {optText}
@@ -394,7 +390,9 @@ export default function ExamRunnerModal({ open, onClose, exam, onExamSubmitted }
 
       {/* 3. Footer Action Controls */}
       {!isSubmitted && (
-        <DialogActions sx={{ p: 2.5, bgcolor: 'grey.50', borderTop: `1px solid ${theme.palette.grey[200]}`, justifyContent: 'space-between' }}>
+        <DialogActions
+          sx={{ p: 2.5, bgcolor: 'grey.50', borderTop: `1px solid ${theme.palette.grey[200]}`, justifyContent: 'space-between' }}
+        >
           <Button
             startIcon={<IconArrowLeft size="16px" />}
             disabled={currentIndex === 0 || isLoading}
@@ -439,9 +437,7 @@ export default function ExamRunnerModal({ open, onClose, exam, onExamSubmitted }
         fullWidth
         sx={{ '& .MuiDialog-paper': { borderRadius: '12px', p: 1 } }}
       >
-        <DialogTitle sx={{ fontWeight: 700 }}>
-          Konfirmasi Pengiriman Ujian
-        </DialogTitle>
+        <DialogTitle sx={{ fontWeight: 700 }}>Konfirmasi Pengiriman Ujian</DialogTitle>
         <DialogContent>
           <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
             Anda telah menjawab <b>{answeredCount}</b> dari <b>{totalCount}</b> soal.

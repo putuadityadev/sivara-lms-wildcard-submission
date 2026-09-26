@@ -16,18 +16,12 @@ import MainContentStyled from './MainContentStyled';
 import Loader from 'ui-component/Loader';
 
 import useConfig from 'hooks/useConfig';
+import useAuth from 'hooks/useAuth';
 import { handlerDrawerOpen, useGetMenuMaster } from 'api/menu';
 
-import useAuth from 'hooks/useAuth';
-import StudentMobileLayout from 'views/student/components/StudentMobileLayout';
-
-// ==============================|| MAIN LAYOUT ||============================== //
-
 export default function MainLayout() {
-  const { role, isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
-
-  const isStudentMode = role === 'student' || location.pathname.startsWith('/student');
 
   const theme = useTheme();
   const downMD = useMediaQuery(theme.breakpoints.down('md'));
@@ -46,17 +40,10 @@ export default function MainLayout() {
     downMD && handlerDrawerOpen(false);
   }, [downMD]);
 
-  // horizontal menu-list bar : drawer
-
   if (isLoading || menuMasterLoading) return <Loader />;
 
   if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location }} replace />;
-  }
-
-  // Pure Mobile First Experience for Student (No desktop backoffice sidebar or header)
-  if (isStudentMode) {
-    return <StudentMobileLayout />;
   }
 
   return (

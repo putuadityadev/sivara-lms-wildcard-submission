@@ -15,11 +15,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Alert from '@mui/material/Alert';
 
 // assets
-import {
-  IconClock,
-  IconMapPin,
-  IconChevronRight
-} from '@tabler/icons-react';
+import { IconClock, IconMapPin, IconChevronRight } from '@tabler/icons-react';
 
 // Sivara bespoke SVG illustrations
 import {
@@ -27,7 +23,8 @@ import {
   TaskIllustration,
   BookIllustration,
   GradeIllustration,
-  StudentIllustration
+  StudentIllustration,
+  ExamIllustration
 } from 'ui-component/illustrations/MetricIllustrations';
 
 import useAuth from 'hooks/useAuth';
@@ -97,6 +94,7 @@ export default function StudentDashboard() {
   const activeClass = todaySchedules.find((s) => s.status === 'active');
 
   const pendingCount = Number(dashboardData?.stats?.pendingAssignments || 0);
+  const upcomingExamsCount = Number(dashboardData?.stats?.upcomingExams || 0);
   const rawAvg = dashboardData?.stats?.averageScore;
   const avgScore = rawAvg !== null && rawAvg !== undefined ? rawAvg : '-';
 
@@ -121,6 +119,13 @@ export default function StudentDashboard() {
       path: '/student/materials'
     },
     {
+      label: 'Ujian & Kuis',
+      desc: upcomingExamsCount > 0 ? `${upcomingExamsCount} Ujian Terjadwal` : 'CBT & Penilaian',
+      illustration: <ExamIllustration color={{ main: '#673ab7', light: '#ede7f6' }} orangeColor="#ff6b35" />,
+      path: '/student/exams',
+      badge: upcomingExamsCount > 0 ? `${upcomingExamsCount} Ujian` : null
+    },
+    {
       label: 'Nilai & Rapor',
       desc: avgScore !== '-' ? `Rata-rata: ${avgScore}` : 'Belum Ada Nilai',
       illustration: <GradeIllustration color={{ main: '#673ab7', light: '#ede7f6' }} orangeColor="#ff6b35" />,
@@ -132,9 +137,10 @@ export default function StudentDashboard() {
 
   const studentName = dashboardData?.student?.fullName || user?.name || 'Siswa';
   const studentClass = dashboardData?.student?.className || user?.className || 'Siswa Sivara';
-  const studentNis = dashboardData?.student?.studentNumber && dashboardData.student.studentNumber !== '-' 
-    ? dashboardData.student.studentNumber 
-    : user?.identifierValue || null;
+  const studentNis =
+    dashboardData?.student?.studentNumber && dashboardData.student.studentNumber !== '-'
+      ? dashboardData.student.studentNumber
+      : user?.identifierValue || null;
   const schoolName = dashboardData?.schoolName || schoolProfile?.schoolName || '';
 
   return (
@@ -151,7 +157,9 @@ export default function StudentDashboard() {
           Hai, {studentName.split(' ')[0]}! 👋
         </Typography>
         <Typography variant="body2" sx={{ color: 'grey.600', mt: 0.25, fontSize: '0.82rem' }}>
-          {studentClass}{studentNis ? ` • NIS: ${studentNis}` : ''}{schoolName ? ` • ${schoolName}` : ''}
+          {studentClass}
+          {studentNis ? ` • NIS: ${studentNis}` : ''}
+          {schoolName ? ` • ${schoolName}` : ''}
         </Typography>
       </Box>
 
@@ -390,13 +398,7 @@ export default function StudentDashboard() {
 
             <Stack spacing={1.5}>
               {todaySchedules.length > 0 ? (
-                todaySchedules.map((item) => (
-                  <ClassScheduleCard
-                    key={item.id}
-                    schedule={item}
-                    onClick={(sched) => setDetailItem(sched)}
-                  />
-                ))
+                todaySchedules.map((item) => <ClassScheduleCard key={item.id} schedule={item} onClick={(sched) => setDetailItem(sched)} />)
               ) : (
                 <Card
                   elevation={0}

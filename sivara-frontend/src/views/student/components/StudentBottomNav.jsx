@@ -14,16 +14,18 @@ import {
   IconClipboardList,
   IconClipboardListFilled,
   IconBook,
-  IconBookFilled
+  IconBookFilled,
+  IconFileCheck,
+  IconFileCheckFilled
 } from '@tabler/icons-react';
 
-// ==============================|| SIVARA STUDENT MOBILE — MODERN CLEAN BOTTOM NAV (4 TABS) ||============================== //
+// ==============================|| SIVARA STUDENT MOBILE — MODERN CLEAN BOTTOM NAV (5 TABS) ||============================== //
 
 export default function StudentBottomNav() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // 4 Core Destinations: Nilai is cut for minimalism as requested
+  // 5 Core Destinations: Beranda, Jadwal, Tugas, Materi, Ujian (Rightmost)
   const navItems = [
     {
       id: 'dashboard',
@@ -53,6 +55,13 @@ export default function StudentBottomNav() {
       iconOutline: IconBook,
       iconFilled: IconBookFilled,
       path: '/student/materials'
+    },
+    {
+      id: 'exams',
+      label: 'Ujian',
+      iconOutline: IconFileCheck,
+      iconFilled: IconFileCheckFilled,
+      path: '/student/exams'
     }
   ];
 
