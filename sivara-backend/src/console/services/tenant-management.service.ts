@@ -267,11 +267,34 @@ export class TenantManagementService {
 
     try {
       const dataSource = await this.tenantDatabaseService.getDataSource(context as any);
+
+      // Schema-aware column selection for users table
+      const tableCheck = await dataSource.query(
+        `SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users'`,
+      );
+      const columnNames: string[] = tableCheck.map((c: any) => c.column_name);
+
+      const nameCol = columnNames.includes('full_name')
+        ? 'full_name'
+        : columnNames.includes('fullName')
+        ? '"fullName"'
+        : 'name';
+      const activeCol = columnNames.includes('is_active')
+        ? 'is_active'
+        : columnNames.includes('isActive')
+        ? '"isActive"'
+        : 'is_active';
+      const createdCol = columnNames.includes('created_at')
+        ? 'created_at'
+        : columnNames.includes('createdAt')
+        ? '"createdAt"'
+        : 'created_at';
+
       const admins = await dataSource.query(
-        `SELECT id, name, email, role, is_active as "isActive", created_at as "createdAt"
+        `SELECT id, ${nameCol} as name, ${nameCol} as "fullName", email, role, ${activeCol} as "isActive", ${createdCol} as "createdAt"
          FROM users
          WHERE role = 'ADMIN'
-         ORDER BY created_at ASC`,
+         ORDER BY ${createdCol} ASC`,
       );
       return admins;
     } catch (error) {
@@ -306,9 +329,26 @@ export class TenantManagementService {
     try {
       const dataSource = await this.tenantDatabaseService.getDataSource(context as any);
 
+      // Schema-aware column selection
+      const tableCheck = await dataSource.query(
+        `SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users'`,
+      );
+      const columnNames: string[] = tableCheck.map((c: any) => c.column_name);
+
+      const nameCol = columnNames.includes('full_name')
+        ? 'full_name'
+        : columnNames.includes('fullName')
+        ? '"fullName"'
+        : 'name';
+      const updatedCol = columnNames.includes('updated_at')
+        ? 'updated_at'
+        : columnNames.includes('updatedAt')
+        ? '"updatedAt"'
+        : 'updated_at';
+
       // Verify user exists and is ADMIN
       const existingUser = await dataSource.query(
-        `SELECT id, email, name, role FROM users WHERE id = $1`,
+        `SELECT id, email, ${nameCol} as name, ${nameCol} as "fullName", role FROM users WHERE id = $1`,
         [adminUserId],
       );
 
@@ -317,7 +357,7 @@ export class TenantManagementService {
       }
 
       await dataSource.query(
-        `UPDATE users SET password = $1, updated_at = NOW() WHERE id = $2`,
+        `UPDATE users SET password = $1, ${updatedCol} = NOW() WHERE id = $2`,
         [hashedPassword, adminUserId],
       );
 
