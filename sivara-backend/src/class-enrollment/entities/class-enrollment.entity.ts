@@ -59,11 +59,13 @@ export class ClassEnrollment {
   student_id: string;
 
   // Relations
-  @ManyToOne(() => Class, (classEntity) => classEntity.enrollments)
+  @ManyToOne(() => Class, (classEntity) => classEntity.enrollments, {
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'class_id' })
   class: Class;
 
-  @ManyToOne(() => User)
+  @ManyToOne(() => User, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'student_id' })
   student: User;
 }

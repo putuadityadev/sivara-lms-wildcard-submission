@@ -177,8 +177,52 @@ export class TenantUserService {
       throw new NotFoundException(`User with ID ${id} not found`);
     }
 
-    const result = await this.userRepository.delete(id);
-    return { affected: result.affected || 0, id };
+    return await this.userRepository.manager.transaction(async (manager) => {
+      if (user.role === UserRole.STUDENT) {
+        // Find enrolled class IDs to update student counts
+        const enrollments = await manager.query(
+          `SELECT class_id FROM class_enrollments WHERE student_id = $1`,
+          [id],
+        );
+        const classIds = [...new Set(enrollments.map((e: any) => e.class_id))];
+
+        await manager.query(`DELETE FROM class_enrollments WHERE student_id = $1`, [id]);
+        try {
+          await manager.query(`DELETE FROM assignment_submissions WHERE student_id = $1`, [id]);
+          await manager.query(`DELETE FROM exam_sessions WHERE student_id = $1`, [id]);
+          await manager.query(`DELETE FROM student_semester_grades WHERE student_id = $1`, [id]);
+          await manager.query(`DELETE FROM student_material_progress WHERE student_id = $1`, [id]);
+          await manager.query(`DELETE FROM attendances WHERE student_id = $1`, [id]);
+          await manager.query(`DELETE FROM student_profiles WHERE user_id = $1`, [id]);
+        } catch (e) {
+          // Ignore if child records do not exist
+        }
+
+        for (const classId of classIds) {
+          await manager.query(
+            `UPDATE classes 
+             SET current_students = (SELECT COUNT(*) FROM class_enrollments WHERE class_id = $1 AND status = 'ACTIVE')
+             WHERE id = $1`,
+            [classId],
+          );
+        }
+      } else if (user.role === UserRole.TEACHER) {
+        await manager.query(
+          `UPDATE classes SET homeroom_teacher_id = NULL WHERE homeroom_teacher_id = $1`,
+          [id],
+        );
+        await manager.query(
+          `UPDATE courses SET teacher_id = NULL WHERE teacher_id = $1`,
+          [id],
+        );
+        try {
+          await manager.query(`DELETE FROM teacher_profiles WHERE user_id = $1`, [id]);
+        } catch (e) {}
+      }
+
+      const result = await manager.delete(User, id);
+      return { affected: result.affected || 0, id };
+    });
   }
 
   async bulkCreate(users: CreateUserDto[]): Promise<{

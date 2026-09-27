@@ -37,6 +37,18 @@ import * as bcrypt from 'bcrypt';
  * Dependencies: UserModule, AcademicYearModule
  * Dependents: ClassEnrollmentModule, AssignmentModule
  */
+function normalizeGender(gender?: string | null): string | null {
+  if (!gender) return null;
+  const clean = gender.trim().toUpperCase();
+  if (clean.startsWith('P') || clean.startsWith('W') || clean.startsWith('F')) {
+    return 'P';
+  }
+  if (clean.startsWith('L') || clean.startsWith('M')) {
+    return 'L';
+  }
+  return clean.slice(0, 10);
+}
+
 @Injectable({ scope: Scope.REQUEST })
 export class StudentService {
   constructor(
@@ -81,7 +93,15 @@ export class StudentService {
         userId: savedUser.id,
         user: savedUser,
         grade: createStudentDto.grade,
+        gender: normalizeGender(createStudentDto.gender),
         enrollmentStatus: EnrollmentStatus.ACTIVE,
+        phoneNumber: createStudentDto.phoneNumber || null,
+        address: createStudentDto.address || null,
+        dateOfBirth: createStudentDto.dateOfBirth
+          ? new Date(createStudentDto.dateOfBirth)
+          : null,
+        parentName: createStudentDto.parentName || null,
+        parentPhone: createStudentDto.parentPhone || null,
       });
 
       const savedStudent = await transactionalManager.save(student);
@@ -340,6 +360,26 @@ export class StudentService {
       if (updateStudentDto.grade) {
         studentUpdateData.grade = updateStudentDto.grade;
       }
+      if (updateStudentDto.gender !== undefined) {
+        studentUpdateData.gender = normalizeGender(updateStudentDto.gender);
+      }
+      if (updateStudentDto.dateOfBirth !== undefined) {
+        studentUpdateData.dateOfBirth = updateStudentDto.dateOfBirth
+          ? new Date(updateStudentDto.dateOfBirth)
+          : null;
+      }
+      if (updateStudentDto.phoneNumber !== undefined) {
+        studentUpdateData.phoneNumber = updateStudentDto.phoneNumber;
+      }
+      if (updateStudentDto.address !== undefined) {
+        studentUpdateData.address = updateStudentDto.address;
+      }
+      if (updateStudentDto.parentName !== undefined) {
+        studentUpdateData.parentName = updateStudentDto.parentName;
+      }
+      if (updateStudentDto.parentPhone !== undefined) {
+        studentUpdateData.parentPhone = updateStudentDto.parentPhone;
+      }
 
       if (Object.keys(studentUpdateData).length > 0) {
         await transactionalManager.update(
@@ -388,23 +428,72 @@ export class StudentService {
     const manager = this.userRepository.manager;
 
     return await manager.transaction(async (transactionalManager) => {
-      // Find student record
-      const student = await transactionalManager.findOne(Student, {
-        where: {
-          userId: id,
-        },
-        relations: ['user'],
+      // Find user record first
+      const user = await transactionalManager.findOne(User, {
+        where: { id },
       });
 
-      if (!student) {
+      if (!user) {
         throw new NotFoundException(`Student with ID ${id} not found`);
       }
 
-      // Delete student record first (due to foreign key constraint)
+      // 1. Find all class_id where this student is enrolled to accurately update class student count
+      const enrollments = await transactionalManager.query(
+        `SELECT class_id FROM class_enrollments WHERE student_id = $1`,
+        [id],
+      );
+      const enrolledClassIds = [
+        ...new Set(enrollments.map((e: any) => e.class_id)),
+      ];
+
+      // 2. Delete class enrollments for this student
+      await transactionalManager.query(
+        `DELETE FROM class_enrollments WHERE student_id = $1`,
+        [id],
+      );
+
+      // 3. Recalculate current_students on affected classes
+      for (const classId of enrolledClassIds) {
+        await transactionalManager.query(
+          `UPDATE classes 
+           SET current_students = (SELECT COUNT(*) FROM class_enrollments WHERE class_id = $1 AND status = 'ACTIVE')
+           WHERE id = $1`,
+          [classId],
+        );
+      }
+
+      // 4. Clean up child records referencing student_id
+      try {
+        await transactionalManager.query(
+          `DELETE FROM assignment_submissions WHERE student_id = $1`,
+          [id],
+        );
+        await transactionalManager.query(
+          `DELETE FROM exam_sessions WHERE student_id = $1`,
+          [id],
+        );
+        await transactionalManager.query(
+          `DELETE FROM student_semester_grades WHERE student_id = $1`,
+          [id],
+        );
+        await transactionalManager.query(
+          `DELETE FROM student_material_progress WHERE student_id = $1`,
+          [id],
+        );
+        await transactionalManager.query(
+          `DELETE FROM attendances WHERE student_id = $1`,
+          [id],
+        );
+      } catch (childErr) {
+        console.warn('Child tables cleanup warning in removeStudent:', childErr);
+      }
+
+      // 5. Delete student profile
       await transactionalManager.delete(Student, {
         userId: id,
       });
-      // Then delete user record
+
+      // 6. Delete user record
       await transactionalManager.delete(User, id);
     });
   }
@@ -498,9 +587,42 @@ export class StudentService {
             userId: savedUser.id,
             user: savedUser,
             grade: s.grade,
+            gender: normalizeGender(s.gender),
             enrollmentStatus: EnrollmentStatus.ACTIVE,
+            phoneNumber: s.phoneNumber || null,
+            address: s.address || null,
+            dateOfBirth: s.dateOfBirth ? new Date(s.dateOfBirth) : null,
+            parentName: s.parentName || null,
+            parentPhone: s.parentPhone || null,
           });
           await transactionalManager.save(student);
+
+          // If classId is provided, enroll student into class_enrollments
+          if (s.classId) {
+            try {
+              await transactionalManager.query(
+                `INSERT INTO class_enrollments (id, class_id, student_id, student_number, status, enrollment_date, created_at, updated_at)
+                 VALUES (gen_random_uuid(), $1, $2, $3, 'ACTIVE', NOW(), NOW(), NOW())
+                 ON CONFLICT (class_id, student_id) DO NOTHING`,
+                [
+                  s.classId,
+                  savedUser.id,
+                  s.IDNumber || String(s.row).padStart(2, '0'),
+                ],
+              );
+              await transactionalManager.query(
+                `UPDATE classes 
+                 SET current_students = (SELECT COUNT(*) FROM class_enrollments WHERE class_id = $1 AND status = 'ACTIVE')
+                 WHERE id = $1`,
+                [s.classId],
+              );
+            } catch (enrollErr) {
+              console.warn(
+                'Class enrollment in bulk create skipped:',
+                enrollErr,
+              );
+            }
+          }
 
           results.successfulCreations++;
           results.createdStudents.push({

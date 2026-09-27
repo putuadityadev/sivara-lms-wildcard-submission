@@ -223,7 +223,7 @@ export class ClassEnrollmentService {
   async findByClass(classId: string): Promise<ClassEnrollmentResponseDto[]> {
     const enrollments = await this.enrollmentRepository.find({
       where: { class_id: classId },
-      relations: ['student'],
+      relations: ['student', 'student.studentProfile'],
       order: { student_number: 'ASC' },
     });
     return enrollments.map(
@@ -473,7 +473,7 @@ export class ClassEnrollmentService {
     // First, let's check all students with their grades for debugging
     const allStudents = await this.userRepository
       .createQueryBuilder('user')
-      .innerJoin('students', 'student', 'student.user_id = user.id')
+      .innerJoin('student_profiles', 'student', 'student.user_id = user.id')
       .select(['user.id', 'user.fullName', 'user.email', 'student.grade'])
       .where('user.role = :role', { role: UserRole.STUDENT })
       .getRawMany();
@@ -502,7 +502,7 @@ export class ClassEnrollmentService {
     // Check students with matching grade using flexible matching
     const studentsWithMatchingGrade = await this.userRepository
       .createQueryBuilder('user')
-      .innerJoin('students', 'student', 'student.user_id = user.id')
+      .innerJoin('student_profiles', 'student', 'student.user_id = user.id')
       .where('user.role = :role', { role: UserRole.STUDENT })
       .andWhere('student.grade IN (:...grades)', { grades: gradeVariations })
       .getMany();
@@ -514,7 +514,8 @@ export class ClassEnrollmentService {
     // Get students with matching grade who are not already enrolled in ANY active class
     const eligibleStudents = await this.userRepository
       .createQueryBuilder('user')
-      .innerJoin('students', 'student', 'student.user_id = user.id')
+      .innerJoin('student_profiles', 'student', 'student.user_id = user.id')
+      .leftJoinAndSelect('user.studentProfile', 'profile')
       .leftJoin(
         'class_enrollments',
         'enrollment',

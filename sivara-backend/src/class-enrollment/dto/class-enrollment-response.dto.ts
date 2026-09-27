@@ -107,7 +107,10 @@ export class ClassEnrollmentResponseDto {
       this.class = new ClassResponseDto(enrollment.class);
     }
     if (enrollment.student) {
-      this.student = new UserResponseDto(enrollment.student);
+      this.student = new UserResponseDto({
+        ...enrollment.student,
+        profile: enrollment.student.studentProfile || (enrollment.student as any).profile
+      });
     }
   }
 }

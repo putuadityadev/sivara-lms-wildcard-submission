@@ -294,7 +294,11 @@ export class ClassEnrollmentController {
   ): Promise<UserResponseDto[]> {
     const eligibleStudents =
       await this.classEnrollmentService.getEligibleStudentsForClass(classId);
-    return eligibleStudents.map((student) => new UserResponseDto(student));
+    return eligibleStudents.map((student) => {
+      const dto = new UserResponseDto(student);
+      dto.profile = student.studentProfile || null;
+      return dto;
+    });
   }
 
   @Get('student/:studentId')
