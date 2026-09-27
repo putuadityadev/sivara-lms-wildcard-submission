@@ -59,7 +59,13 @@ import {
   resetUserPasswordApi
 } from 'api/adminUsers';
 
-import { getClassesApi, getSubjectsApi } from 'api/adminAcademic';
+import {
+  getClassesApi,
+  getSubjectsApi,
+  createClassEnrollmentApi,
+  deleteClassEnrollmentApi,
+  getClassEnrollmentsByStudentApi
+} from 'api/adminAcademic';
 
 export default function AdminUsers() {
   const theme = useTheme();
@@ -134,7 +140,7 @@ export default function AdminUsers() {
     nis: s.IDNumber || s.nis || s.studentNumber || '-',
     nisn: s.nisn || s.IDNumber || '-',
     className: s.className || (s.classId ? `Kelas ${s.classId}` : s.grade ? `Kelas ${s.grade}` : '-'),
-    rombelId: s.classId || s.rombelId || (s.grade ? `${s.grade}-A` : ''),
+    rombelId: s.classId || s.rombelId || '',
     grade: s.grade || '',
     email: s.email || '-',
     phone: s.phone || s.phoneNumber || '-',
@@ -343,11 +349,16 @@ export default function AdminUsers() {
   // CRUD Implementations
   const handleSaveUser = async (formData, editId) => {
     if (formUserType === 'student') {
+      const selectedClassObj = classes.find((c) => c.id === formData.rombelId);
+      const gradeValue =
+        selectedClassObj?.level ||
+        (formData.rombelId && !formData.rombelId.includes('-') ? formData.rombelId : '7');
+
       const payload = {
         fullName: formData.fullName || formData.name,
         email: formData.email,
         IDNumber: formData.nis || undefined,
-        grade: formData.rombelId ? formData.rombelId.split('-')[0] : '7',
+        grade: ['7', '8', '9'].includes(String(gradeValue)) ? String(gradeValue) : '7',
         classId: formData.rombelId || undefined,
         gender: formData.gender || undefined,
         phoneNumber: formData.phone || undefined,
@@ -358,10 +369,55 @@ export default function AdminUsers() {
 
       if (editId) {
         await updateStudentApi(editId, payload);
+
+        // Sync enrollment if rombel was selected
+        if (formData.rombelId) {
+          try {
+            const studentEnrollments = await getClassEnrollmentsByStudentApi(editId);
+            const activeEnrollment = (studentEnrollments || []).find((e) => e.status === 'ACTIVE');
+            if (!activeEnrollment) {
+              await createClassEnrollmentApi({
+                student_id: editId,
+                class_id: formData.rombelId,
+                student_number: formData.nis || '01',
+                status: 'ACTIVE',
+                enrollment_date: new Date().toISOString()
+              });
+            } else if (activeEnrollment.class_id !== formData.rombelId) {
+              await deleteClassEnrollmentApi(activeEnrollment.id);
+              await createClassEnrollmentApi({
+                student_id: editId,
+                class_id: formData.rombelId,
+                student_number: formData.nis || activeEnrollment.student_number || '01',
+                status: 'ACTIVE',
+                enrollment_date: new Date().toISOString()
+              });
+            }
+          } catch (enrollErr) {
+            console.warn('Could not sync class enrollment on student update:', enrollErr);
+          }
+        }
         showToast(`Data siswa ${payload.fullName} berhasil diperbarui.`);
       } else {
         payload.password = formData.password || 'Sivara2026!';
-        await createStudentApi(payload);
+        const createdRes = await createStudentApi(payload);
+        const createdUser = createdRes?.data || createdRes;
+        const studentUserId = createdUser?.id || createdUser?.userId;
+
+        // If class was chosen (optional), enroll student
+        if (formData.rombelId && studentUserId) {
+          try {
+            await createClassEnrollmentApi({
+              student_id: studentUserId,
+              class_id: formData.rombelId,
+              student_number: formData.nis || '01',
+              status: 'ACTIVE',
+              enrollment_date: new Date().toISOString()
+            });
+          } catch (enrollErr) {
+            console.warn('Could not enroll newly created student:', enrollErr);
+          }
+        }
         showToast(`Siswa baru ${payload.fullName} berhasil ditambahkan.`);
       }
       await fetchStudents();
@@ -854,6 +910,7 @@ export default function AdminUsers() {
         open={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
         userType={importUserType}
+        classes={classes}
         onSuccess={(summary) => {
           showToast(
             summary.failed === 0

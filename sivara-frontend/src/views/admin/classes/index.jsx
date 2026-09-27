@@ -1,6 +1,7 @@
 // ==============================|| SIVARA LMS — MANAJEMEN ROMBEL & KELAS ||============================== //
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 
 // material-ui
 import { useTheme } from '@mui/material/styles';
@@ -32,6 +33,7 @@ import Alert from '@mui/material/Alert';
 import {
   IconSearch,
   IconPlus,
+  IconEye,
   IconEdit,
   IconTrash,
   IconSchool,
@@ -45,9 +47,10 @@ import AnimateButton from 'ui-component/extended/AnimateButton';
 import useConfig from 'hooks/useConfig';
 import { useAcademicYear, ACADEMIC_YEAR_EVENTS } from 'contexts/AcademicYearContext';
 
-// Modals from academic
+// Modals & Views
 import ClassFormModal from '../academic/ClassFormModal';
 import DeleteAcademicDialog from '../academic/DeleteAcademicDialog';
+import ClassDetailView from './ClassDetailView';
 
 // API services
 import {
@@ -66,11 +69,20 @@ export default function AdminClassesPage() {
   } = useConfig();
   const { openOnboardingModal, activeAcademicYear: contextAcademicYear } = useAcademicYear();
 
+  const { id: paramClassId } = useParams();
+  const navigate = useNavigate();
+
   // State
   const [classes, setClasses] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const [activeAcademicYear, setActiveAcademicYear] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  // Selected class derived from URL parameter :id
+  const selectedClass = useMemo(() => {
+    if (!paramClassId) return null;
+    return classes.find((c) => c.id === paramClassId) || null;
+  }, [paramClassId, classes]);
 
   const effectiveAcademicYear = activeAcademicYear || contextAcademicYear || null;
 
@@ -98,8 +110,10 @@ export default function AdminClassesPage() {
   };
 
   // 1. Data Loader
-  const loadData = useCallback(async () => {
-    setIsLoading(true);
+  const loadData = useCallback(async (showSpinner = false) => {
+    if (showSpinner) {
+      setIsLoading(true);
+    }
     try {
       const [classesRes, teachersRes, yearRes] = await Promise.allSettled([
         getClassesApi(),
@@ -157,10 +171,10 @@ export default function AdminClassesPage() {
   }, [contextAcademicYear]);
 
   useEffect(() => {
-    loadData();
+    loadData(true);
 
     const handleYearUpdate = () => {
-      loadData();
+      loadData(false);
     };
 
     window.addEventListener(ACADEMIC_YEAR_EVENTS.UPDATED, handleYearUpdate);
@@ -275,6 +289,90 @@ export default function AdminClassesPage() {
     return name.slice(0, 2).toUpperCase();
   };
 
+  // If a class ID is in the URL, show the ClassDetailView subview
+  if (paramClassId) {
+    // Only show full-page blocking loader if classes have not been loaded at all yet
+    if (isLoading && classes.length === 0) {
+      return (
+        <Box sx={{ p: 6, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 350 }}>
+          <CircularProgress size={36} color="secondary" />
+          <Typography variant="body2" sx={{ mt: 2, color: 'text.secondary' }}>
+            Memuat detail rombongan belajar...
+          </Typography>
+        </Box>
+      );
+    }
+
+    if (!selectedClass) {
+      return (
+        <Box sx={{ p: 4, textAlign: 'center' }}>
+          <Alert severity="warning" sx={{ mb: 2, maxWidth: 480, mx: 'auto', borderRadius: '8px' }}>
+            Rombongan belajar tidak ditemukan atau telah dihapus.
+          </Alert>
+          <Button
+            variant="contained"
+            color="secondary"
+            onClick={() => navigate('/admin/classes')}
+            sx={{ borderRadius: '8px' }}
+          >
+            Kembali ke Manajemen Rombel
+          </Button>
+        </Box>
+      );
+    }
+
+    return (
+      <Box>
+        <ClassDetailView
+          classData={selectedClass}
+          academicYear={effectiveAcademicYear}
+          onBack={() => navigate('/admin/classes')}
+          onEditClass={(cls) => handleOpenEdit(cls)}
+          onDeleteClass={(cls) => handleOpenDelete(cls)}
+          onClassUpdated={() => loadData(false)}
+        />
+
+        {/* Class Form Modal */}
+        <ClassFormModal
+          open={isClassModalOpen}
+          onClose={() => setIsClassModalOpen(false)}
+          classToEdit={classToEdit}
+          teachers={teachers}
+          onSaveClass={handleSaveClass}
+        />
+
+        {/* Delete Dialog */}
+        <DeleteAcademicDialog
+          open={isDeleteDialogOpen}
+          onClose={() => setIsDeleteDialogOpen(false)}
+          item={classToDelete}
+          type="class"
+          onConfirmDelete={async (item) => {
+            await handleConfirmDelete(item);
+            navigate('/admin/classes');
+          }}
+        />
+
+        {/* Toast Feedback */}
+        <Snackbar
+          open={toast.open}
+          autoHideDuration={4000}
+          onClose={() => setToast((prev) => ({ ...prev, open: false }))}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        >
+          <Alert
+            onClose={() => setToast((prev) => ({ ...prev, open: false }))}
+            severity={toast.severity}
+            variant="filled"
+            sx={{ width: '100%' }}
+          >
+            {toast.message}
+          </Alert>
+        </Snackbar>
+      </Box>
+    );
+  }
+
   return (
     <Box>
       {/* 1. Page Header & Stats Banner */}
@@ -330,7 +428,7 @@ export default function AdminClassesPage() {
                 boxShadow: 'none'
               }}
             >
-              + Tambah Rombel
+              Tambah Rombel
             </Button>
           </AnimateButton>
         </Stack>
@@ -604,7 +702,20 @@ export default function AdminClassesPage() {
                     >
                       {/* 1. Rombel & Ruang */}
                       <TableCell>
-                        <Stack direction="row" spacing={1.5} alignItems="center">
+                        <Stack
+                          direction="row"
+                          spacing={1.5}
+                          alignItems="center"
+                          onClick={() => navigate(`/admin/classes/${cls.id}`)}
+                          sx={{
+                            cursor: 'pointer',
+                            width: 'fit-content',
+                            '&:hover .class-title': {
+                              color: 'secondary.main',
+                              textDecoration: 'underline'
+                            }
+                          }}
+                        >
                           <Avatar
                             sx={{
                               width: 36,
@@ -613,13 +724,19 @@ export default function AdminClassesPage() {
                               fontWeight: 600,
                               bgcolor: 'secondary.light',
                               color: 'secondary.dark',
-                              borderRadius: '8px'
+                              borderRadius: '8px',
+                              transition: 'transform 0.15s ease',
+                              '&:hover': { transform: 'scale(1.06)' }
                             }}
                           >
                             {cls.suffix || cls.name.slice(0, 2)}
                           </Avatar>
                           <Box>
-                            <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'grey.900' }}>
+                            <Typography
+                              variant="subtitle2"
+                              className="class-title"
+                              sx={{ fontWeight: 600, color: 'grey.900', transition: 'color 0.15s ease' }}
+                            >
                               {cls.name}
                             </Typography>
                             <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mt: 0.25 }}>
@@ -701,7 +818,24 @@ export default function AdminClassesPage() {
 
                       {/* 5. Aksi */}
                       <TableCell align="center">
-                        <Stack direction="row" spacing={0.5} justifyContent="center">
+                        <Stack direction="row" spacing={0.5} justifyContent="center" alignItems="center">
+                          <Tooltip title="Lihat Detail Rombel">
+                            <IconButton
+                              size="small"
+                              onClick={() => navigate(`/admin/classes/${cls.id}`)}
+                              sx={{
+                                p: 0.75,
+                                color: 'grey.600',
+                                '&:hover': {
+                                  color: 'grey.900',
+                                  bgcolor: 'grey.100'
+                                }
+                              }}
+                            >
+                              <IconEye size="16px" />
+                            </IconButton>
+                          </Tooltip>
+
                           <Tooltip title="Edit Rombel">
                             <IconButton
                               size="small"

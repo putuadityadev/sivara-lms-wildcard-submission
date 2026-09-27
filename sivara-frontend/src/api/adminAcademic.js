@@ -92,6 +92,33 @@ export async function deleteClassApi(id) {
   return await httpClient.delete(`/classes/${id}`);
 }
 
+export async function getClassEnrollmentsApi(classId) {
+  const res = await httpClient.get(`/class-enrollments/class/${classId}`);
+  const data = res?.data !== undefined ? res.data : res;
+  return Array.isArray(data) ? data : data?.data || [];
+}
+
+export async function getEligibleStudentsForClassApi(classId) {
+  const res = await httpClient.get(`/class-enrollments/class/${classId}/eligible-students`);
+  const data = res?.data !== undefined ? res.data : res;
+  return Array.isArray(data) ? data : data?.data || [];
+}
+
+export async function createClassEnrollmentApi(data) {
+  const res = await httpClient.post('/class-enrollments', data);
+  return res?.data !== undefined ? res.data : res;
+}
+
+export async function deleteClassEnrollmentApi(id) {
+  return await httpClient.delete(`/class-enrollments/${id}`);
+}
+
+export async function getClassEnrollmentsByStudentApi(studentId) {
+  const res = await httpClient.get(`/class-enrollments/student/${studentId}`);
+  const data = res?.data !== undefined ? res.data : res;
+  return Array.isArray(data) ? data : data?.data || [];
+}
+
 // ==============================|| 3. SUBJECTS / MAPEL ||============================== //
 
 export async function getSubjectsApi() {

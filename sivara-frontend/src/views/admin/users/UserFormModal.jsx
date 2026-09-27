@@ -82,7 +82,7 @@ export default function UserFormModal({
     // Student
     nis: '',
     nisn: '',
-    rombelId: classList[0]?.id || '7-A',
+    rombelId: '',
     parentName: '',
     parentPhone: '',
     address: '',
@@ -113,7 +113,7 @@ export default function UserFormModal({
         phone: userToEdit.phone || userToEdit.phoneNumber || '',
         nis: userToEdit.nis || userToEdit.IDNumber || '',
         nisn: userToEdit.nisn || '',
-        rombelId: userToEdit.rombelId || userToEdit.classId || classList[0]?.id || '7-A',
+        rombelId: userToEdit.rombelId || userToEdit.classId || '',
         parentName: userToEdit.parentName || '',
         parentPhone: userToEdit.parentPhone || '',
         address: userToEdit.address || '',
@@ -135,7 +135,7 @@ export default function UserFormModal({
         phone: '',
         nis: '',
         nisn: '',
-        rombelId: classList[0]?.id || '7-A',
+        rombelId: '',
         parentName: '',
         parentPhone: '',
         address: '',
@@ -235,10 +235,13 @@ export default function UserFormModal({
     { value: 'P', label: 'Perempuan' }
   ];
 
-  const classOptions = classList.map((c) => ({
-    value: c.id,
-    label: c.label
-  }));
+  const classOptions = [
+    { value: '', label: '-- Belum Ditentukan (Atur Nanti) --' },
+    ...classList.map((c) => ({
+      value: c.id,
+      label: c.label
+    }))
+  ];
 
   const subjectOptions = subjectList.map((sub) => ({
     value: sub,
@@ -347,10 +350,10 @@ export default function UserFormModal({
                 <FormField
                   select
                   label="Kelas / Rombel"
-                  required
                   value={formData.rombelId}
                   onChange={(e) => handleChange('rombelId', e.target.value)}
                   options={classOptions}
+                  helperText="Opsional: dapat ditentukan saat ini atau diatur nanti di detail rombel."
                 />
               </FormRow>
 

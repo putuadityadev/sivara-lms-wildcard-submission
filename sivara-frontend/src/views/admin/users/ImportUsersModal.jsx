@@ -1,6 +1,6 @@
 // ==============================|| IMPORT USERS MODAL (CSV BEST PRACTICE) ||============================== //
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import PropTypes from 'prop-types';
 
 // material-ui
@@ -21,6 +21,12 @@ import TableBody from '@mui/material/TableBody';
 import Paper from '@mui/material/Paper';
 import CircularProgress from '@mui/material/CircularProgress';
 import Collapse from '@mui/material/Collapse';
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
+import Select from '@mui/material/Select';
+import MenuItem from '@mui/material/MenuItem';
 
 // assets & icons
 import {
@@ -43,22 +49,23 @@ import {
   bulkCreateTeachersApi,
   bulkCreateStaffApi
 } from 'api/adminUsers';
+import { getClassesApi } from 'api/adminAcademic';
 
 // CSV Templates with UTF-8 BOM
 const CSV_TEMPLATES = {
   student:
-    '\uFEFFNama Lengkap,Email,NIS,Tingkat Kelas,Password\n' +
-    '"I Kadek Arya Wiradana","kadek.arya@sivara.sch.id","3801","7","Sivara2026!"\n' +
-    '"Ni Putu Sintya Dewi","putu.sintya@sivara.sch.id","3802","8","Sivara2026!"\n' +
-    '"I Made Raditya Putra","made.raditya@sivara.sch.id","3803","9","Sivara2026!"\n',
+    '\uFEFFNama Lengkap,Email,NIS,Jenis Kelamin,Tingkat Kelas,Password\n' +
+    '"I Kadek Arya Wiradana","kadek.arya@sivara.sch.id","3801","L","7","Sivara2026!"\n' +
+    '"Ni Putu Sintya Dewi","putu.sintya@sivara.sch.id","3802","P","8","Sivara2026!"\n' +
+    '"I Made Raditya Putra","made.raditya@sivara.sch.id","3803","L","9","Sivara2026!"\n',
   teacher:
-    '\uFEFFNama Lengkap,Email,NIP,Mata Pelajaran,No HP,Password\n' +
-    '"Drs. I Wayan Sudana, M.Pd.","wayan.sudana@sivara.sch.id","197805122005011003","Ilmu Pengetahuan Alam (IPA)","081234567890","Sivara2026!"\n' +
-    '"Ni Ketut Ariani, S.Pd.","ketut.ariani@sivara.sch.id","198503202010012005","Matematika","081987654321","Sivara2026!"\n',
+    '\uFEFFNama Lengkap,Email,NIP,Jenis Kelamin,Mata Pelajaran,No HP,Password\n' +
+    '"Drs. I Wayan Sudana, M.Pd.","wayan.sudana@sivara.sch.id","197805122005011003","L","Ilmu Pengetahuan Alam (IPA)","081234567890","Sivara2026!"\n' +
+    '"Ni Ketut Ariani, S.Pd.","ketut.ariani@sivara.sch.id","198503202010012005","P","Matematika","081987654321","Sivara2026!"\n',
   staff:
-    '\uFEFFNama Lengkap,Email,NIP,Unit Kerja,No HP,Password\n' +
-    '"I Gede Suardana, S.Kom.","gede.suardana@sivara.sch.id","198904152015021001","IT & Operator Dapodik","082123456789","Sivara2026!"\n' +
-    '"Ni Made Artini, A.Md.","made.artini@sivara.sch.id","199108252018012004","Tata Usaha & Kepegawaian","085712345678","Sivara2026!"\n'
+    '\uFEFFNama Lengkap,Email,NIP,Jenis Kelamin,Unit Kerja,No HP,Password\n' +
+    '"I Gede Suardana, S.Kom.","gede.suardana@sivara.sch.id","198904152015021001","L","IT & Operator Dapodik","082123456789","Sivara2026!"\n' +
+    '"Ni Made Artini, A.Md.","made.artini@sivara.sch.id","199108252018012004","P","Tata Usaha & Kepegawaian","085712345678","Sivara2026!"\n'
 };
 
 /**
@@ -104,7 +111,8 @@ function parseCSVToRows(text) {
 export default function ImportUsersModal({
   open,
   onClose,
-  userType = 'student', // 'student' | 'teacher' | 'staff'
+  userType = 'student', // 'student' | 'teacher' | 'staff' | 'principal'
+  classes = [],
   onSuccess
 }) {
   const theme = useTheme();
@@ -114,7 +122,47 @@ export default function ImportUsersModal({
 
   const fileInputRef = useRef(null);
 
-  // States
+  // Classes state (with fallback API fetch)
+  const [internalClasses, setInternalClasses] = useState(classes || []);
+
+  useEffect(() => {
+    if (classes && classes.length > 0) {
+      setInternalClasses(classes);
+    } else if (open && userType === 'student') {
+      getClassesApi()
+        .then((res) => {
+          const raw = Array.isArray(res) ? res : res?.data || [];
+          setInternalClasses(raw);
+        })
+        .catch(() => {});
+    }
+  }, [classes, open, userType]);
+
+  const classList = useMemo(() => {
+    const list = internalClasses && internalClasses.length > 0 ? internalClasses : [];
+    return list.map((c) => ({
+      id: c.id,
+      name: c.name || c.label || `Kelas ${c.id}`,
+      level: c.level || (c.name ? c.name.replace(/[^0-9]/g, '') : '7')
+    }));
+  }, [internalClasses]);
+
+  // States for Rombel selection in download template
+  const [includeRombel, setIncludeRombel] = useState(false);
+  const [selectedRombelId, setSelectedRombelId] = useState('');
+
+  // Auto-select first class when includeRombel is toggled or classes loaded
+  useEffect(() => {
+    if (includeRombel && !selectedRombelId && classList.length > 0) {
+      setSelectedRombelId(classList[0].id);
+    }
+  }, [includeRombel, selectedRombelId, classList]);
+
+  const selectedClassObj = useMemo(() => {
+    return classList.find((c) => c.id === selectedRombelId) || null;
+  }, [classList, selectedRombelId]);
+
+  // File & Parsing States
   const [selectedFile, setSelectedFile] = useState(null);
   const [parsedRows, setParsedRows] = useState([]);
   const [validationErrors, setValidationErrors] = useState([]);
@@ -140,17 +188,41 @@ export default function ImportUsersModal({
 
   const handleModalClose = () => {
     handleReset();
+    setIncludeRombel(false);
+    setSelectedRombelId('');
     onClose();
   };
 
   // Download template CSV
   const handleDownloadTemplate = () => {
-    const content = CSV_TEMPLATES[userType] || CSV_TEMPLATES.student;
+    let content = '';
+    let filename = `template_import_${userType}.csv`;
+
+    if (userType === 'student') {
+      if (includeRombel && selectedClassObj) {
+        const rombelName = selectedClassObj.name;
+        const gradeLevel = selectedClassObj.level || '7';
+        content =
+          '\uFEFFNama Lengkap,Email,NIS,Jenis Kelamin,Tingkat Kelas,Password,Rombel\n' +
+          `"I Kadek Arya Wiradana","kadek.arya@sivara.sch.id","3801","L","${gradeLevel}","Sivara2026!","${rombelName}"\n` +
+          `"Ni Putu Sintya Dewi","putu.sintya@sivara.sch.id","3802","P","${gradeLevel}","Sivara2026!","${rombelName}"\n` +
+          `"I Made Raditya Putra","made.raditya@sivara.sch.id","3803","L","${gradeLevel}","Sivara2026!","${rombelName}"\n`;
+        const sanitizedRombel = rombelName.replace(/[^a-zA-Z0-9_-]/g, '_');
+        filename = `template_import_siswa_${sanitizedRombel}.csv`;
+      } else {
+        content = CSV_TEMPLATES.student;
+        filename = 'template_import_siswa.csv';
+      }
+    } else {
+      content = CSV_TEMPLATES[userType] || CSV_TEMPLATES.student;
+      filename = `template_import_${userType}.csv`;
+    }
+
     const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `template_import_${userType}.csv`);
+    link.setAttribute('download', filename);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -178,6 +250,32 @@ export default function ImportUsersModal({
     reader.readAsText(file);
   };
 
+  // Helper to match rombel string with database classes
+  const findMatchingClass = (inputStr) => {
+    if (!inputStr || !classList || classList.length === 0) return null;
+    const clean = inputStr.trim().toLowerCase();
+
+    // 1. Exact ID match
+    const byId = classList.find((c) => c.id && c.id.toLowerCase() === clean);
+    if (byId) return byId;
+
+    // 2. Exact Name match
+    const byName = classList.find((c) => c.name && c.name.toLowerCase() === clean);
+    if (byName) return byName;
+
+    // 3. Normalized Name match: strip "kelas ", hyphens, and whitespace
+    const normalize = (s) =>
+      s
+        .toLowerCase()
+        .replace(/^kelas\s+/, '')
+        .replace(/[-\s_]/g, '');
+    const cleanNorm = normalize(clean);
+    const byNormalized = classList.find((c) => c.name && normalize(c.name) === cleanNorm);
+    if (byNormalized) return byNormalized;
+
+    return null;
+  };
+
   // Process CSV & Validate
   const processCSV = (text) => {
     const rawRows = parseCSVToRows(text);
@@ -190,28 +288,68 @@ export default function ImportUsersModal({
     const header = rawRows[0].map((h) => h.trim().toLowerCase());
     const dataLines = rawRows.slice(1).filter((r) => r.some((cell) => cell.trim() !== ''));
 
+    // Precise column index finders
+    const findColIdx = (predicate) => header.findIndex(predicate);
+
+    const nameIdx = findColIdx((h) => h.includes('nama') || h.includes('name'));
+    const emailIdx = findColIdx((h) => h.includes('email') || h.includes('surel'));
+    const idIdx = findColIdx((h) => h === 'nis' || h === 'nip' || h.includes('induk') || h === 'id' || h.includes('nomor'));
+    const genderIdx = findColIdx((h) =>
+      h.includes('gender') ||
+      h.includes('kelamin') ||
+      h === 'jk' ||
+      h === 'jk (l/p)' ||
+      h.includes('jenis') ||
+      h.includes('sex')
+    );
+
+    // Helper to normalize gender input
+    const normalizeGender = (val) => {
+      if (!val) return '';
+      const clean = val.trim().toLowerCase();
+      if (['l', 'laki-laki', 'laki - laki', 'laki', 'pria', 'male', 'm'].includes(clean)) return 'L';
+      if (['p', 'perempuan', 'wanita', 'female', 'f'].includes(clean)) return 'P';
+      return '';
+    };
+
+    // Distinguish between Grade (Tingkat) and Class/Rombel
+    let gradeColIdx = findColIdx((h) => h.includes('tingkat') || h.includes('grade'));
+    let rombelColIdx = findColIdx((h) => h.includes('rombel') || h.includes('rombongan'));
+
+    // Fallbacks if neither had explicit 'tingkat' or 'rombel'
+    if (gradeColIdx === -1 && rombelColIdx === -1) {
+      gradeColIdx = findColIdx((h) => h.includes('kelas'));
+    } else if (gradeColIdx === -1 && rombelColIdx !== -1) {
+      const secondaryKelasIdx = findColIdx((h, idx) => idx !== rombelColIdx && h.includes('kelas'));
+      if (secondaryKelasIdx !== -1) gradeColIdx = secondaryKelasIdx;
+    } else if (rombelColIdx === -1 && gradeColIdx !== -1) {
+      const separateKelasIdx = findColIdx((h, idx) => idx !== gradeColIdx && h.includes('kelas'));
+      if (separateKelasIdx !== -1) rombelColIdx = separateKelasIdx;
+    }
+
+    const specializationIdx = findColIdx((h) => h.includes('mapel') || h.includes('mata pelajaran') || h.includes('keahlian'));
+    const departmentIdx = findColIdx((h) => h.includes('unit') || h.includes('kerja') || h.includes('jabatan') || h.includes('departemen'));
+    const phoneIdx = findColIdx((h) => h.includes('hp') || h.includes('phone') || h.includes('telepon') || h.includes('kontak'));
+    const passwordIdx = findColIdx((h) => h.includes('password') || h.includes('sandi'));
+
     const errors = [];
     const items = [];
 
     dataLines.forEach((row, idx) => {
       const rowNum = idx + 2;
-      const getVal = (colNames) => {
-        for (const name of colNames) {
-          const foundIdx = header.findIndex((h) => h.includes(name));
-          if (foundIdx !== -1 && row[foundIdx] !== undefined) {
-            return row[foundIdx].trim();
-          }
-        }
-        return '';
-      };
+      const getVal = (colIdx) => (colIdx !== -1 && row[colIdx] !== undefined ? row[colIdx].trim() : '');
 
-      const fullName = getVal(['nama', 'name']);
-      const email = getVal(['email']);
-      const idNumber = getVal(['nis', 'nip', 'id', 'nomor']);
-      const grade = getVal(['tingkat', 'kelas', 'grade']);
-      const specialization = getVal(['mapel', 'mata pelajaran', 'keahlian']);
-      const department = getVal(['unit', 'kerja', 'jabatan', 'departemen']);
-      const password = getVal(['password', 'sandi']) || 'Sivara2026!';
+      const fullName = getVal(nameIdx);
+      const email = getVal(emailIdx);
+      const idNumber = getVal(idIdx);
+      const rawGender = getVal(genderIdx);
+      const genderVal = normalizeGender(rawGender);
+      let gradeVal = getVal(gradeColIdx);
+      const rawRombel = getVal(rombelColIdx);
+      const specialization = getVal(specializationIdx);
+      const department = getVal(departmentIdx);
+      const phoneNumber = getVal(phoneIdx);
+      const password = getVal(passwordIdx) || 'Sivara2026!';
 
       const rowErrors = [];
 
@@ -226,7 +364,28 @@ export default function ImportUsersModal({
       }
 
       if (userType === 'student') {
-        const cleanGrade = grade ? grade.replace(/[^0-9]/g, '') : '7';
+        if (!genderVal) {
+          rowErrors.push('Jenis kelamin wajib diisi ("L" untuk Laki-laki atau "P" untuk Perempuan)');
+        }
+
+        let classId = undefined;
+        let matchedClassName = '';
+
+        if (rawRombel) {
+          const matchedClass = findMatchingClass(rawRombel);
+          if (matchedClass) {
+            classId = matchedClass.id;
+            matchedClassName = matchedClass.name;
+            // If grade column was omitted, infer from matched class level
+            if (!gradeVal && matchedClass.level) {
+              gradeVal = matchedClass.level;
+            }
+          } else {
+            rowErrors.push(`Rombel "${rawRombel}" tidak ditemukan di database sekolah`);
+          }
+        }
+
+        const cleanGrade = gradeVal ? gradeVal.replace(/[^0-9]/g, '') : '7';
         if (!['7', '8', '9'].includes(cleanGrade)) {
           rowErrors.push('Tingkat kelas harus 7, 8, atau 9');
         }
@@ -236,8 +395,12 @@ export default function ImportUsersModal({
           fullName,
           email,
           IDNumber: idNumber || undefined,
+          gender: genderVal || '',
           grade: cleanGrade || '7',
           password,
+          classId: classId || '',
+          rombelName: matchedClassName || rawRombel || '',
+          rombelRaw: rawRombel || '',
           errors: rowErrors,
           isValid: rowErrors.length === 0
         });
@@ -247,21 +410,23 @@ export default function ImportUsersModal({
           fullName,
           email,
           IDNumber: idNumber || undefined,
+          gender: genderVal || undefined,
           employeeNumber: idNumber || undefined,
           specialization: specialization || 'Umum',
-          phoneNumber: getVal(['hp', 'phone', 'telepon']) || undefined,
+          phoneNumber: phoneNumber || undefined,
           password,
           errors: rowErrors,
           isValid: rowErrors.length === 0
         });
-      } else if (userType === 'staff') {
+      } else if (userType === 'staff' || userType === 'principal') {
         items.push({
           rowNum,
           fullName,
           email,
           IDNumber: idNumber || undefined,
+          gender: genderVal || undefined,
           department: department || 'Tata Usaha & Kepegawaian',
-          role: 'ADMIN',
+          role: userType === 'principal' ? 'PRINCIPAL' : 'ADMIN',
           password,
           errors: rowErrors,
           isValid: rowErrors.length === 0
@@ -293,7 +458,9 @@ export default function ImportUsersModal({
           email: s.email,
           password: s.password,
           IDNumber: s.IDNumber,
-          grade: s.grade
+          gender: s.gender,
+          grade: s.grade,
+          classId: s.classId || undefined
         }));
         res = await bulkCreateStudentsApi(payload);
       } else if (userType === 'teacher') {
@@ -302,18 +469,20 @@ export default function ImportUsersModal({
           email: t.email,
           password: t.password,
           IDNumber: t.IDNumber,
+          gender: t.gender,
           employeeNumber: t.employeeNumber,
           specialization: t.specialization,
           phoneNumber: t.phoneNumber
         }));
         res = await bulkCreateTeachersApi(payload);
-      } else if (userType === 'staff') {
+      } else if (userType === 'staff' || userType === 'principal') {
         const payload = validItems.map((st) => ({
           fullName: st.fullName,
           email: st.email,
           password: st.password,
           IDNumber: st.IDNumber,
-          role: 'ADMIN'
+          gender: st.gender,
+          role: st.role || 'ADMIN'
         }));
         res = await bulkCreateStaffApi(payload);
       }
@@ -358,64 +527,175 @@ export default function ImportUsersModal({
       maxWidth="md"
     >
       <Stack spacing={2.5}>
-        {/* Step 1: Guidance & Template Download */}
+        {/* ================= SECTION 1 (TOP): UNDUH TEMPLATE .CSV ================= */}
         <Paper
           elevation={0}
           sx={{
-            p: 2,
+            p: 2.25,
             borderRadius: `${borderRadius}px`,
             bgcolor: 'grey.50',
             border: `1px solid ${theme.palette.grey[200]}`
           }}
         >
-          <Stack
-            direction={{ xs: 'column', sm: 'row' }}
-            justifyContent="space-between"
-            alignItems={{ xs: 'flex-start', sm: 'center' }}
-            spacing={1.5}
-          >
-            <Box>
-              <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'text.primary' }}>
+          <Stack spacing={2}>
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              justifyContent="space-between"
+              alignItems={{ xs: 'flex-start', sm: 'center' }}
+              spacing={2}
+            >
+              <Box>
+                <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'text.primary' }}>
+                  Unduh Berkas Template CSV
+                </Typography>
+                <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.8125rem' }}>
+                  Gunakan format berkas resmi agar data {roleLabel.toLowerCase()} terstruktur dan sesuai standar sistem.
+                </Typography>
+              </Box>
+
+              <Button
+                variant="contained"
+                color="secondary"
+                size="small"
+                startIcon={<IconDownload size="16px" />}
+                onClick={handleDownloadTemplate}
+                sx={{
+                  borderRadius: '8px',
+                  minHeight: '36px',
+                  px: 2.5,
+                  fontWeight: 600,
+                  whiteSpace: 'nowrap',
+                  boxShadow: 'none'
+                }}
+              >
+                Unduh Template .CSV
+              </Button>
+            </Stack>
+
+            {/* Student specific: Checkbox & Dropdown for Rombel */}
+            {userType === 'student' && (
+              <Box
+                sx={{
+                  pt: 1.5,
+                  borderTop: `1px dashed ${theme.palette.grey[300]}`
+                }}
+              >
+                <Stack
+                  direction={{ xs: 'column', sm: 'row' }}
+                  spacing={2}
+                  alignItems={{ xs: 'flex-start', sm: 'center' }}
+                >
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        size="small"
+                        color="secondary"
+                        checked={includeRombel}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setIncludeRombel(checked);
+                          if (checked && !selectedRombelId && classList.length > 0) {
+                            setSelectedRombelId(classList[0].id);
+                          }
+                        }}
+                      />
+                    }
+                    label={
+                      <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary', fontSize: '0.8125rem' }}>
+                        Sertakan Rombel (Kelas Target)
+                      </Typography>
+                    }
+                  />
+
+                  {includeRombel && (
+                    <Box sx={{ minWidth: { xs: '100%', sm: 260 } }}>
+                      <FormControl size="small" fullWidth>
+                        <InputLabel id="select-rombel-template-label">Pilih Rombel Target</InputLabel>
+                        <Select
+                          labelId="select-rombel-template-label"
+                          id="select-rombel-template"
+                          value={selectedRombelId}
+                          label="Pilih Rombel Target"
+                          onChange={(e) => setSelectedRombelId(e.target.value)}
+                          sx={{ fontSize: '0.8125rem', borderRadius: '8px', bgcolor: 'background.paper' }}
+                        >
+                          {classList.length === 0 ? (
+                            <MenuItem disabled value="" sx={{ fontSize: '0.8125rem' }}>
+                              Tidak ada kelas tersedia
+                            </MenuItem>
+                          ) : (
+                            classList.map((c) => (
+                              <MenuItem key={c.id} value={c.id} sx={{ fontSize: '0.8125rem' }}>
+                                {c.name} {c.level ? `(Tingkat ${c.level})` : ''}
+                              </MenuItem>
+                            ))
+                          )}
+                        </Select>
+                      </FormControl>
+                    </Box>
+                  )}
+                </Stack>
+
+                {includeRombel && selectedClassObj && (
+                  <Typography variant="caption" sx={{ color: 'secondary.main', display: 'block', mt: 1, fontWeight: 500 }}>
+                    * Template CSV akan otomatis menyertakan kolom <strong>Rombel</strong> dengan contoh data terisi untuk kelas <strong>{selectedClassObj.name}</strong> (Tingkat {selectedClassObj.level || '7'}).
+                  </Typography>
+                )}
+              </Box>
+            )}
+          </Stack>
+        </Paper>
+
+        {/* ================= SECTION 2: FORMAT BERKAS TEMPLATE CSV ================= */}
+        <Paper
+          elevation={0}
+          sx={{
+            p: 2,
+            borderRadius: `${borderRadius}px`,
+            bgcolor: 'background.paper',
+            border: `1px solid ${theme.palette.grey[200]}`
+          }}
+        >
+          <Stack spacing={1}>
+            <Stack direction="row" justifyContent="space-between" alignItems="center">
+              <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'text.primary' }}>
                 Format Berkas Template CSV
               </Typography>
-              <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.8125rem' }}>
-                Unduh template resmi untuk memastikan format kolom dan baris sesuai standar sistem.
-              </Typography>
-            </Box>
+              <Button
+                size="small"
+                variant="text"
+                onClick={() => setShowGuidelines(!showGuidelines)}
+                endIcon={showGuidelines ? <IconChevronUp size="14px" /> : <IconChevronDown size="14px" />}
+                sx={{ fontSize: '0.75rem', p: 0, color: 'secondary.main', fontWeight: 600 }}
+              >
+                {showGuidelines ? 'Sembunyikan Petunjuk Format' : 'Lihat Petunjuk Format Kolom'}
+              </Button>
+            </Stack>
 
-            <Button
-              variant="outlined"
-              color="secondary"
-              size="small"
-              startIcon={<IconDownload size="16px" />}
-              onClick={handleDownloadTemplate}
-              sx={{ borderRadius: '8px', minHeight: '36px', px: 2, fontWeight: 600, whiteSpace: 'nowrap' }}
-            >
-              Unduh Template .CSV
-            </Button>
-          </Stack>
+            <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.8125rem' }}>
+              Pastikan berkas CSV menggunakan pemisah koma (,), teks berkarakter UTF-8, dan baris pertama berisi header kolom berikut:
+            </Typography>
 
-          {/* Guidelines Toggle */}
-          <Box sx={{ mt: 1 }}>
-            <Button
-              size="small"
-              variant="text"
-              onClick={() => setShowGuidelines(!showGuidelines)}
-              endIcon={showGuidelines ? <IconChevronUp size="14px" /> : <IconChevronDown size="14px" />}
-              sx={{ fontSize: '0.75rem', p: 0, color: 'text.secondary' }}
-            >
-              {showGuidelines ? 'Sembunyikan Petunjuk Format' : 'Lihat Petunjuk Format Kolom'}
-            </Button>
             <Collapse in={showGuidelines}>
-              <Box sx={{ mt: 1.5, p: 1.5, bgcolor: 'background.paper', borderRadius: '8px', border: `1px solid ${theme.palette.grey[200]}` }}>
-                <Typography variant="caption" component="div" sx={{ color: 'text.primary', lineHeight: 1.7 }}>
+              <Box
+                sx={{
+                  mt: 1.5,
+                  p: 1.75,
+                  bgcolor: 'grey.50',
+                  borderRadius: '8px',
+                  border: `1px solid ${theme.palette.grey[200]}`
+                }}
+              >
+                <Typography variant="caption" component="div" sx={{ color: 'text.primary', lineHeight: 1.8 }}>
                   {userType === 'student' && (
                     <>
                       • <strong>Nama Lengkap</strong>: Wajib diisi.<br />
                       • <strong>Email</strong>: Wajib diisi, unik, dan format valid (contoh: siswa@sivara.sch.id).<br />
                       • <strong>NIS / Nomor Induk</strong>: Opsional, nomor induk siswa.<br />
+                      • <strong>Jenis Kelamin</strong>: Wajib diisi (<code>L</code> untuk Laki-laki, <code>P</code> untuk Perempuan).<br />
                       • <strong>Tingkat Kelas</strong>: Wajib angka (7, 8, atau 9).<br />
-                      • <strong>Password</strong>: Opsional, otomatis menggunakan <code>Sivara2026!</code> jika dikosongkan.
+                      • <strong>Password</strong>: Opsional, default <code>Sivara2026!</code> jika dikosongkan.<br />
+                      • <strong>Rombel</strong>: Opsional / Direkomendasikan. Nama rombel yang terdaftar di sekolah (contoh: <code>{classList[0]?.name || '7-KELASA'}</code>). Siswa akan otomatis didaftarkan ke rombel tersebut.
                     </>
                   )}
                   {userType === 'teacher' && (
@@ -423,6 +703,7 @@ export default function ImportUsersModal({
                       • <strong>Nama Lengkap</strong>: Wajib diisi (beserta gelar jika ada).<br />
                       • <strong>Email</strong>: Wajib diisi dan unik.<br />
                       • <strong>NIP</strong>: Opsional, nomor identitas pegawai.<br />
+                      • <strong>Jenis Kelamin</strong>: <code>L</code> (Laki-laki) atau <code>P</code> (Perempuan).<br />
                       • <strong>Mata Pelajaran</strong>: Mapel utama yang diampu.<br />
                       • <strong>Password</strong>: Opsional (default: <code>Sivara2026!</code>).
                     </>
@@ -432,17 +713,26 @@ export default function ImportUsersModal({
                       • <strong>Nama Lengkap</strong>: Wajib diisi.<br />
                       • <strong>Email</strong>: Wajib diisi dan unik.<br />
                       • <strong>NIP</strong>: Nomor identitas staf.<br />
+                      • <strong>Jenis Kelamin</strong>: <code>L</code> (Laki-laki) atau <code>P</code> (Perempuan).<br />
                       • <strong>Unit Kerja</strong>: Contoh: Tata Usaha, Perpustakaan, IT Dapodik.<br />
+                      • <strong>Password</strong>: Opsional (default: <code>Sivara2026!</code>).
+                    </>
+                  )}
+                  {userType === 'principal' && (
+                    <>
+                      • <strong>Nama Lengkap</strong>: Wajib diisi (beserta gelar).<br />
+                      • <strong>Email</strong>: Wajib diisi dan unik.<br />
+                      • <strong>NIP</strong>: Nomor identitas kepala sekolah.<br />
                       • <strong>Password</strong>: Opsional (default: <code>Sivara2026!</code>).
                     </>
                   )}
                 </Typography>
               </Box>
             </Collapse>
-          </Box>
+          </Stack>
         </Paper>
 
-        {/* Step 2: Upload Area */}
+        {/* ================= SECTION 3: UPLOAD DROPZONE ================= */}
         <input
           type="file"
           accept=".csv,text/csv"
@@ -541,7 +831,7 @@ export default function ImportUsersModal({
           </Paper>
         )}
 
-        {/* Step 3: Parse Result Summary */}
+        {/* ================= SECTION 4: PREVIEW TABLE & VALIDATION ================= */}
         {parsedRows.length > 0 && (
           <Box>
             <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 1.5 }}>
@@ -584,12 +874,16 @@ export default function ImportUsersModal({
               <Table size="small" stickyHeader>
                 <TableHead>
                   <TableRow sx={{ bgcolor: 'grey.50' }}>
-                    <TableCell sx={{ fontWeight: 600, width: 60 }}>No</TableCell>
+                    <TableCell sx={{ fontWeight: 600, width: 50 }}>No</TableCell>
                     <TableCell sx={{ fontWeight: 600 }}>Nama Lengkap</TableCell>
                     <TableCell sx={{ fontWeight: 600 }}>Email</TableCell>
+                    <TableCell sx={{ fontWeight: 600 }} align="center">L/P</TableCell>
                     <TableCell sx={{ fontWeight: 600 }}>
-                      {userType === 'student' ? 'Kelas' : userType === 'teacher' ? 'Mapel' : 'Unit Kerja'}
+                      {userType === 'student' ? 'Tingkat' : userType === 'teacher' ? 'Mapel' : 'Unit Kerja'}
                     </TableCell>
+                    {userType === 'student' && (
+                      <TableCell sx={{ fontWeight: 600 }}>Rombel</TableCell>
+                    )}
                     <TableCell sx={{ fontWeight: 600 }} align="center">
                       Status
                     </TableCell>
@@ -601,6 +895,25 @@ export default function ImportUsersModal({
                       <TableCell sx={{ color: 'text.secondary', fontSize: '0.75rem' }}>{row.rowNum}</TableCell>
                       <TableCell sx={{ fontWeight: 500, fontSize: '0.8125rem' }}>{row.fullName || '-'}</TableCell>
                       <TableCell sx={{ fontSize: '0.8125rem' }}>{row.email || '-'}</TableCell>
+                      <TableCell align="center">
+                        {row.gender ? (
+                          <Chip
+                            label={row.gender === 'P' ? 'Perempuan (P)' : 'Laki-laki (L)'}
+                            size="small"
+                            sx={{
+                              height: 20,
+                              fontSize: '0.68rem',
+                              fontWeight: 600,
+                              bgcolor: row.gender === 'P' ? '#fce4ec' : 'primary.light',
+                              color: row.gender === 'P' ? '#c2185b' : 'primary.dark'
+                            }}
+                          />
+                        ) : (
+                          <Typography variant="caption" sx={{ color: 'error.main', fontWeight: 600, fontSize: '0.72rem' }}>
+                            Wajib Diisi
+                          </Typography>
+                        )}
+                      </TableCell>
                       <TableCell sx={{ fontSize: '0.8125rem' }}>
                         {userType === 'student'
                           ? `Kelas ${row.grade}`
@@ -608,6 +921,31 @@ export default function ImportUsersModal({
                             ? row.specialization
                             : row.department}
                       </TableCell>
+                      {userType === 'student' && (
+                        <TableCell sx={{ fontSize: '0.8125rem' }}>
+                          {row.classId ? (
+                            <Chip
+                              label={row.rombelName}
+                              size="small"
+                              sx={{
+                                bgcolor: 'secondary.lighter',
+                                color: 'secondary.dark',
+                                fontWeight: 600,
+                                fontSize: '0.75rem',
+                                height: 22
+                              }}
+                            />
+                          ) : row.rombelRaw ? (
+                            <Typography variant="caption" sx={{ color: 'error.main', fontWeight: 600 }}>
+                              {row.rombelRaw} (Tidak Terdaftar)
+                            </Typography>
+                          ) : (
+                            <Typography variant="caption" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
+                              Belum Ditentukan
+                            </Typography>
+                          )}
+                        </TableCell>
+                      )}
                       <TableCell align="center">
                         {row.isValid ? (
                           <Chip label="Valid" size="small" color="success" sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600 }} />
@@ -633,7 +971,7 @@ export default function ImportUsersModal({
           </Box>
         )}
 
-        {/* Step 4: Submission Results Card */}
+        {/* ================= SECTION 5: SUBMISSION RESULTS ALERT ================= */}
         {resultSummary && (
           <Alert
             severity={resultSummary.failed === 0 ? 'success' : resultSummary.success > 0 ? 'warning' : 'error'}
@@ -657,7 +995,7 @@ export default function ImportUsersModal({
           </Alert>
         )}
 
-        {/* Footer Actions */}
+        {/* ================= SECTION 6: FOOTER ACTIONS ================= */}
         <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ pt: 1 }}>
           <Button
             variant="outlined"
@@ -690,6 +1028,7 @@ export default function ImportUsersModal({
 ImportUsersModal.propTypes = {
   open: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
-  userType: PropTypes.oneOf(['student', 'teacher', 'staff']),
+  userType: PropTypes.oneOf(['student', 'teacher', 'staff', 'principal']),
+  classes: PropTypes.array,
   onSuccess: PropTypes.func
 };

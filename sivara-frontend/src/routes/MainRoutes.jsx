@@ -139,6 +139,7 @@ const MainRoutes = {
             { path: 'admin/academic-years', element: <AdminAcademicYearsPage /> },
             { path: 'admin/users', element: <AdminUsersPage /> },
             { path: 'admin/classes', element: <AdminClassesPage /> },
+            { path: 'admin/classes/:id', element: <AdminClassesPage /> },
             { path: 'admin/subjects', element: <AdminSubjectsPage /> },
             { path: 'admin/academic', element: <AdminAcademicPage /> },
             { path: 'admin/gradebook', element: <AdminGradebookPage /> },
