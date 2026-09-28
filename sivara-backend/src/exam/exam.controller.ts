@@ -142,4 +142,15 @@ export class ExamController {
   getResults(@Req() req, @Param('id') id: string) {
     return this.examService.getResults(id, req.user);
   }
+
+  @Post(':id/sessions/:sessionId/reset')
+  @Roles(UserRole.TEACHER, UserRole.ADMIN)
+  resetSession(
+    @Req() req,
+    @Param('id') examId: string,
+    @Param('sessionId') sessionId: string,
+    @Body() body?: { reason?: string },
+  ) {
+    return this.examService.resetExamSession(examId, sessionId, req.user, body?.reason);
+  }
 }

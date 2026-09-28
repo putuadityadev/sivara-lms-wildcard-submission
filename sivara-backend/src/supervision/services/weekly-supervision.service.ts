@@ -16,6 +16,7 @@ import { SupervisionResponse } from '../entities/supervision-response.entity';
 import { SupervisionFollowUp } from '../entities/supervision-follow-up.entity';
 import { SupervisionTemplate } from '../entities/supervision-template.entity';
 import { LessonPlan } from '../entities/lesson-plan.entity';
+import { SupervisionScore } from '../entities/supervision-score.entity';
 import { User, UserRole } from '../../user/entities/user.entity';
 import { Teacher } from '../../teacher/entities/teacher.entity';
 import { AcademicYear } from '../../academic-year/entities/academic-year.entity';
@@ -233,6 +234,7 @@ export class WeeklySupervisionService {
       .createQueryBuilder('supervision')
       .leftJoinAndSelect('supervision.principal', 'principal')
       .leftJoinAndSelect('supervision.teacher', 'teacher')
+      .leftJoinAndSelect('teacher.teacherProfile', 'teacherProfile')
       .leftJoinAndSelect('supervision.academicYear', 'academicYear')
       .leftJoinAndSelect('supervision.template', 'template')
       .leftJoinAndSelect('supervision.course', 'course')
@@ -240,7 +242,13 @@ export class WeeklySupervisionService {
       .leftJoinAndSelect('course.class', 'class')
       .leftJoinAndSelect('supervision.lessonPlan', 'lessonPlan')
       .leftJoinAndSelect('supervision.responses', 'responses')
-      .leftJoinAndSelect('supervision.followUps', 'followUps');
+      .leftJoinAndSelect('supervision.followUps', 'followUps')
+      .leftJoinAndMapOne(
+        'supervision.score',
+        SupervisionScore,
+        'score',
+        'score.supervisionId = supervision.id',
+      );
 
     // If user is a teacher, only show their own supervisions
     if (currentUserRole === UserRole.TEACHER) {
@@ -324,21 +332,27 @@ export class WeeklySupervisionService {
    * Find a single supervision by ID with full relations
    */
   async findOne(id: string): Promise<SupervisionResponseDto> {
-    const supervision = await this.supervisionRepository.findOne({
-      where: { id },
-      relations: [
-        'principal',
-        'teacher',
-        'academicYear',
-        'template',
-        'course',
-        'course.subject',
-        'course.class',
-        'lessonPlan',
-        'responses',
-        'followUps',
-      ],
-    });
+    const supervision = await this.supervisionRepository
+      .createQueryBuilder('supervision')
+      .leftJoinAndSelect('supervision.principal', 'principal')
+      .leftJoinAndSelect('supervision.teacher', 'teacher')
+      .leftJoinAndSelect('teacher.teacherProfile', 'teacherProfile')
+      .leftJoinAndSelect('supervision.academicYear', 'academicYear')
+      .leftJoinAndSelect('supervision.template', 'template')
+      .leftJoinAndSelect('supervision.course', 'course')
+      .leftJoinAndSelect('course.subject', 'subject')
+      .leftJoinAndSelect('course.class', 'class')
+      .leftJoinAndSelect('supervision.lessonPlan', 'lessonPlan')
+      .leftJoinAndSelect('supervision.responses', 'responses')
+      .leftJoinAndSelect('supervision.followUps', 'followUps')
+      .leftJoinAndMapOne(
+        'supervision.score',
+        SupervisionScore,
+        'score',
+        'score.supervisionId = supervision.id',
+      )
+      .where('supervision.id = :id', { id })
+      .getOne();
 
     if (!supervision) {
       throw new NotFoundException(`Supervision with ID "${id}" not found`);

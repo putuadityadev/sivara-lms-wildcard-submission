@@ -87,6 +87,12 @@ export class AttendanceResponseDto {
   @ApiPropertyOptional({ description: 'Additional notes' })
   notes?: string | null;
 
+  @ApiPropertyOptional({ description: 'Session number' })
+  sessionNumber?: number | null;
+
+  @ApiPropertyOptional({ description: 'Session topic' })
+  sessionTopic?: string | null;
+
   @ApiPropertyOptional({ description: 'When attendance was marked' })
   markedAt: Date | null;
 
@@ -109,6 +115,8 @@ export class AttendanceResponseDto {
     this.studentName = attendance.student?.fullName || attendance.student?.name || 'Unknown';
     this.courseName = attendance.session?.course?.name || attendance.course?.name || 'Unknown';
     this.subjectName = attendance.session?.course?.subject?.name || attendance.course?.subject?.name || 'Unknown';
+    this.sessionNumber = attendance.session?.session_number ?? attendance.session?.sessionNumber ?? null;
+    this.sessionTopic = attendance.session?.topic || attendance.session?.title || null;
     const dateVal = attendance.session?.date || attendance.session_date;
     this.sessionDate =
       dateVal instanceof Date

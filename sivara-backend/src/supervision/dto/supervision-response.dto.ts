@@ -303,6 +303,42 @@ export class SupervisionListResponseDto {
   })
   academicYear: AcademicYearBasicInfoDto;
 
+  @ApiProperty({ description: 'Teacher full name', required: false })
+  teacherName?: string;
+
+  @ApiProperty({ description: 'Teacher NIP/ID', required: false })
+  teacherNip?: string;
+
+  @ApiProperty({ description: 'Principal full name', required: false })
+  principalName?: string;
+
+  @ApiProperty({ description: 'Subject name', required: false })
+  subjectName?: string;
+
+  @ApiProperty({ description: 'Class name', required: false })
+  className?: string;
+
+  @ApiProperty({ description: 'Overall score', required: false, nullable: true })
+  overallScore?: number | null;
+
+  @ApiProperty({ description: 'Score percentage', required: false, nullable: true })
+  percentage?: number | null;
+
+  @ApiProperty({ description: 'Category', required: false, nullable: true })
+  category?: string | null;
+
+  @ApiProperty({ description: 'Category color hex', required: false, nullable: true })
+  categoryColor?: string | null;
+
+  @ApiProperty({ description: 'Stage 1 status', required: false })
+  stage1Status?: string;
+
+  @ApiProperty({ description: 'Stage 2 status', required: false })
+  stage2Status?: string;
+
+  @ApiProperty({ description: 'Stage 3 status', required: false })
+  stage3Status?: string;
+
   @ApiProperty({ description: 'Created date', example: '2024-03-15T08:00:00Z' })
   createdAt: Date;
 }

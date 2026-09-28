@@ -64,7 +64,7 @@ export class SupervisionController {
   }
 
   @Get()
-  @Roles(UserRole.PRINCIPAL, UserRole.TEACHER)
+  @Roles(UserRole.PRINCIPAL, UserRole.TEACHER, UserRole.ADMIN)
   @ApiOperation({ summary: 'Get all supervisions with filters and pagination' })
   @ApiQuery({
     name: 'principalId',
@@ -168,7 +168,7 @@ export class SupervisionController {
   }
 
   @Get(':id')
-  @Roles(UserRole.PRINCIPAL, UserRole.TEACHER)
+  @Roles(UserRole.PRINCIPAL, UserRole.TEACHER, UserRole.ADMIN)
   @ApiOperation({ summary: 'Get supervision by ID' })
   @ApiResponse({
     status: 200,

@@ -7,7 +7,10 @@ import { LiveCourseController } from './live-course.controller';
 import { CourseScheduleService } from './course-schedule.service';
 import { CourseScheduleController } from './course-schedule.controller';
 import { CourseSessionService } from './course-session.service';
-import { CourseSessionController } from './course-session.controller';
+import {
+  CourseSessionController,
+  CourseSessionDirectController,
+} from './course-session.controller';
 import { Course } from './entities/course.entity';
 import { CourseSchedule } from './entities/course-schedule.entity';
 import { CourseSession } from './entities/course-session.entity';
@@ -46,6 +49,7 @@ import { createTenantRepositoryProvider } from '../multi-tenant/providers';
     LiveCourseController,
     CourseScheduleController,
     CourseSessionController,
+    CourseSessionDirectController,
   ],
   providers: [
     CourseService,

@@ -662,10 +662,14 @@ export class ExamService {
   async getResults(examId: string, user?: any) {
     const exam = await this.verifyExamOwnership(examId, user);
     const kkm = exam?.kkm || 75;
+    const totalQuestions = exam?.questions?.length || 0;
+    const defaultClassName =
+      (exam as any)?.course?.class?.name ||
+      (exam?.class_level ? `Kelas ${exam.class_level}` : 'Kelas 7A');
 
     const sessions = await this.sessionRepository.find({
       where: { exam_id: examId },
-      relations: ['student', 'responses', 'responses.question'],
+      relations: ['student', 'student.studentProfile', 'responses', 'responses.question'],
       order: { final_score: 'DESC' },
     });
 
@@ -683,6 +687,7 @@ export class ExamService {
         }
       }
 
+      const answeredCount = (s.responses || []).filter((r) => r.answer != null && r.answer !== '').length;
       const correctCount = (s.responses || []).filter((r) => r.is_correct === true).length;
       const wrongCount = (s.responses || []).filter((r) => r.is_correct === false).length;
 
@@ -696,25 +701,91 @@ export class ExamService {
         }
       });
 
+      // Session status calculation for live proctoring & reset
+      let status = s.status as string;
+      let statusLabel = 'Belum Mulai';
+
+      if (s.status === SessionStatus.ONGOING) {
+        status = 'ongoing';
+        statusLabel = 'Sedang Mengerjakan';
+      } else if (s.status === SessionStatus.COMPLETED) {
+        status = isPassed ? 'passed' : 'remedial';
+        statusLabel = isPassed ? 'Tuntas' : 'Remedial';
+      } else if (s.status === SessionStatus.NEEDS_GRADING) {
+        status = 'needs_grading';
+        statusLabel = 'Perlu Dinilai';
+      } else {
+        status = 'not_started';
+        statusLabel = 'Belum Mulai';
+      }
+
       return {
         id: s.id,
         sessionId: s.id,
         studentId: s.student_id,
         name: s.student?.fullName || (s.student as any)?.full_name || 'Siswa',
         nis: s.student?.IDNumber || (s.student as any)?.id_number || '-',
+        className: defaultClassName,
         score,
         startedAt: s.started_at,
         submittedAt: s.submitted_at,
         durationSpent,
+        answeredCount,
+        totalQuestions,
+        progress: `${answeredCount} / ${totalQuestions} Soal`,
         correctCount,
         wrongCount,
         answers,
-        status: isPassed ? 'passed' : 'remedial',
-        statusLabel: isPassed ? 'Tuntas' : 'Remedial',
+        status,
+        statusLabel,
+        evaluationStatus: isPassed ? 'passed' : 'remedial',
         isLate: s.is_late_submission,
         sessionStatus: s.status,
         responses: s.responses,
       };
     });
+  }
+
+  async resetExamSession(
+    examId: string,
+    sessionId: string,
+    user?: any,
+    reason?: string,
+  ) {
+    await this.verifyExamOwnership(examId, user);
+
+    const session = await this.sessionRepository.findOne({
+      where: { id: sessionId, exam_id: examId },
+      relations: ['student', 'responses'],
+    });
+
+    if (!session) {
+      throw new NotFoundException(`Sesi ujian dengan ID ${sessionId} tidak ditemukan`);
+    }
+
+    session.status = SessionStatus.ONGOING;
+    session.submitted_at = null;
+    session.final_score = null;
+    session.updated_at = new Date();
+
+    await this.sessionRepository.save(session);
+
+    const studentName = session.student?.fullName || (session.student as any)?.full_name || 'Siswa';
+    const studentNis = session.student?.IDNumber || (session.student as any)?.id_number || '-';
+
+    return {
+      success: true,
+      message: `Sesi ujian peserta ${studentName} (NIS: ${studentNis}) berhasil di-reset. Siswa dapat login kembali.`,
+      data: {
+        sessionId: session.id,
+        examId: session.exam_id,
+        studentId: session.student_id,
+        studentName,
+        studentNis,
+        status: session.status,
+        savedResponsesCount: session.responses?.length || 0,
+        reason: reason || 'Pemulihan sesi kendala teknis perangkat/jaringan di laboratorium',
+      },
+    };
   }
 }

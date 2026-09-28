@@ -52,6 +52,7 @@ export class CourseSessionService {
       relations: [
         'sessionMaterials',
         'sessionMaterials.material',
+        'sessionMaterials.material.materialDetails',
         'attendances',
       ],
       order: { sessionNumber: 'ASC' },
@@ -65,9 +66,14 @@ export class CourseSessionService {
       where: { id },
       relations: [
         'course',
+        'course.subject',
+        'course.class',
+        'course.teacher',
         'sessionMaterials',
         'sessionMaterials.material',
+        'sessionMaterials.material.materialDetails',
         'attendances',
+        'attendances.student',
       ],
     });
     if (!session) {
@@ -364,17 +370,74 @@ export class CourseSessionService {
       journalNotes: session.journalNotes,
       completedAt: session.completedAt,
       courseId: session.courseId,
+      course: session.course
+        ? {
+            id: session.course.id,
+            name: session.course.name,
+            class: session.course.class
+              ? {
+                  id: session.course.class.id,
+                  name: session.course.class.name,
+                  level: session.course.class.level,
+                }
+              : null,
+            subject: session.course.subject
+              ? {
+                  id: session.course.subject.id,
+                  name: session.course.subject.name,
+                  code: session.course.subject.code,
+                }
+              : null,
+            teacher: session.course.teacher
+              ? {
+                  id: session.course.teacher.id,
+                  fullName: session.course.teacher.fullName,
+                  email: session.course.teacher.email,
+                  IDNumber: session.course.teacher.IDNumber,
+                }
+              : null,
+          }
+        : null,
       materials: (session.sessionMaterials || []).map((sm) => ({
         id: sm.id,
         materialId: sm.materialId,
         title: sm.material?.title || '',
+        description: sm.material?.description || null,
         sortOrder: sm.sortOrder,
+        details: (sm.material?.materialDetails || []).map((md) => ({
+          id: md.id,
+          contentType: md.content_type,
+          title: md.title,
+          description: md.description || null,
+          filePath: md.file_path || null,
+          externalUrl: md.external_url || null,
+          youtubeUrl: md.youtube_url || null,
+          youtubeVideoId: md.youtube_video_id || null,
+          fileSize: md.file_size || null,
+          fileType: md.file_type || null,
+          downloadUrl: md.file_path
+            ? `/api/material-details/${md.id}/download`
+            : null,
+        })),
       })),
       attendanceCount,
       attendanceSummary,
+      attendances: (session.attendances || [])
+        .map((a) => ({
+          id: a.id,
+          studentId: a.studentId,
+          studentName: a.student?.fullName || 'Siswa',
+          idNumber: a.student?.IDNumber || '-',
+          avatarUrl: a.student?.avatarUrl || null,
+          status: a.status,
+          notes: a.notes,
+          markedAt: a.markedAt,
+        }))
+        .sort((a, b) => a.studentName.localeCompare(b.studentName)),
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
     };
   }
 }
+
 

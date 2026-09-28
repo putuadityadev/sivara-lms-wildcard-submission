@@ -111,7 +111,7 @@ export class WeeklySupervisionController {
    */
   @Get()
   @HttpCode(HttpStatus.OK)
-  @Roles(UserRole.PRINCIPAL, UserRole.TEACHER)
+  @Roles(UserRole.PRINCIPAL, UserRole.TEACHER, UserRole.ADMIN)
   @ApiOperation({
     summary: 'Get all supervisions',
     description:
@@ -219,7 +219,7 @@ export class WeeklySupervisionController {
    */
   @Get(':id')
   @HttpCode(HttpStatus.OK)
-  @Roles(UserRole.PRINCIPAL, UserRole.TEACHER)
+  @Roles(UserRole.PRINCIPAL, UserRole.TEACHER, UserRole.ADMIN)
   @ApiOperation({
     summary: 'Get a supervision by ID',
     description:

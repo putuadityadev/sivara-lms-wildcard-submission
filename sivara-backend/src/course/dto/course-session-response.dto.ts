@@ -76,10 +76,21 @@ export class CourseSessionResponseDto {
     total: number;
   } | null;
 
+  @ApiPropertyOptional({
+    description: 'Course relation data including class, subject, and teacher'
+  })
+  course?: any;
+
+  @ApiPropertyOptional({
+    description: 'Detailed list of student attendance records for this session'
+  })
+  attendances?: any[];
+
   @ApiProperty({ example: '2026-09-07T00:00:00.000Z' })
   createdAt: Date;
 
   @ApiProperty({ example: '2026-09-07T00:00:00.000Z' })
   updatedAt: Date;
 }
+
 

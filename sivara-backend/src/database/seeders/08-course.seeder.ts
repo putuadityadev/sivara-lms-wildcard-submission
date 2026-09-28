@@ -24,33 +24,39 @@ export async function seedCourses(
     if (sec === 'A') fixedId = COURSE_PJOK_7A_ID;
     if (sec === 'B') fixedId = COURSE_PJOK_7B_ID;
 
-    const existing = await ds.query(
-      `SELECT id FROM courses 
-       WHERE academic_year_id = $1 AND subject_id = $2 AND class_id = $3`,
-      [AY_ID, SUBJECT_IDS.PJOK_7, classId],
-    );
+    const existing = fixedId
+      ? await ds.query(
+          `SELECT id FROM courses 
+           WHERE id = $1 OR (academic_year_id = $2 AND subject_id = $3 AND class_id = $4)`,
+          [fixedId, AY_ID, SUBJECT_IDS.PJOK_7, classId],
+        )
+      : await ds.query(
+          `SELECT id FROM courses 
+           WHERE academic_year_id = $1 AND subject_id = $2 AND class_id = $3`,
+          [AY_ID, SUBJECT_IDS.PJOK_7, classId],
+        );
 
     let courseId: string;
     if (existing.length > 0) {
       courseId = existing[0].id;
       await ds.query(
         `UPDATE courses 
-         SET name = $1, teacher_id = $2, status = 'ACTIVE', is_active = true, updated_at = NOW() 
-         WHERE id = $3`,
-        [courseName, TEACHER_IDS.DODI_PJOK_7, courseId],
+         SET name = $1, teacher_id = $2, academic_year_id = $3, subject_id = $4, class_id = $5, status = 'ACTIVE', is_active = true, updated_at = NOW() 
+         WHERE id = $6`,
+        [courseName, TEACHER_IDS.DODI_PJOK_7, AY_ID, SUBJECT_IDS.PJOK_7, classId, courseId],
       );
     } else {
       const idToUse = fixedId || undefined;
       const res = idToUse
         ? await ds.query(
-            `INSERT INTO courses (id, name, description, room, schedule, status, is_active, academic_year_id, subject_id, class_id, teacher_id, created_at, updated_at)
-             VALUES ($1, $2, 'PJOK Kurikulum Merdeka SMP Kelas VII', 'Lapangan', 'Senin 07:30-09:00', 'ACTIVE', true, $3, $4, $5, $6, NOW(), NOW())
+            `INSERT INTO courses (id, name, description, room, status, is_active, academic_year_id, subject_id, class_id, teacher_id, created_at, updated_at)
+             VALUES ($1, $2, 'PJOK Kurikulum Merdeka SMP Kelas VII', 'Lapangan', 'ACTIVE', true, $3, $4, $5, $6, NOW(), NOW())
              RETURNING id`,
             [idToUse, courseName, AY_ID, SUBJECT_IDS.PJOK_7, classId, TEACHER_IDS.DODI_PJOK_7],
           )
         : await ds.query(
-            `INSERT INTO courses (name, description, room, schedule, status, is_active, academic_year_id, subject_id, class_id, teacher_id, created_at, updated_at)
-             VALUES ($1, 'PJOK Kurikulum Merdeka SMP Kelas VII', 'Lapangan', 'Senin 07:30-09:00', 'ACTIVE', true, $2, $3, $4, $5, NOW(), NOW())
+            `INSERT INTO courses (name, description, room, status, is_active, academic_year_id, subject_id, class_id, teacher_id, created_at, updated_at)
+             VALUES ($1, 'PJOK Kurikulum Merdeka SMP Kelas VII', 'Lapangan', 'ACTIVE', true, $2, $3, $4, $5, NOW(), NOW())
              RETURNING id`,
             [courseName, AY_ID, SUBJECT_IDS.PJOK_7, classId, TEACHER_IDS.DODI_PJOK_7],
           );
@@ -83,8 +89,8 @@ export async function seedCourses(
       );
     } else {
       const res = await ds.query(
-        `INSERT INTO courses (name, description, room, schedule, status, is_active, academic_year_id, subject_id, class_id, teacher_id, created_at, updated_at)
-         VALUES ($1, 'PJOK Kurikulum Merdeka SMP Kelas VIII', 'Lapangan', 'Selasa 07:30-09:00', 'ACTIVE', true, $2, $3, $4, $5, NOW(), NOW())
+        `INSERT INTO courses (name, description, room, status, is_active, academic_year_id, subject_id, class_id, teacher_id, created_at, updated_at)
+         VALUES ($1, 'PJOK Kurikulum Merdeka SMP Kelas VIII', 'Lapangan', 'ACTIVE', true, $2, $3, $4, $5, NOW(), NOW())
          RETURNING id`,
         [courseName, AY_ID, SUBJECT_IDS.PJOK_8, classId, TEACHER_IDS.YENI_PJOK_8],
       );
@@ -117,8 +123,8 @@ export async function seedCourses(
       );
     } else {
       const res = await ds.query(
-        `INSERT INTO courses (name, description, room, schedule, status, is_active, academic_year_id, subject_id, class_id, teacher_id, created_at, updated_at)
-         VALUES ($1, 'PJOK Kurikulum Merdeka SMP Kelas IX', 'Lapangan', 'Rabu 07:30-09:00', 'ACTIVE', true, $2, $3, $4, $5, NOW(), NOW())
+        `INSERT INTO courses (name, description, room, status, is_active, academic_year_id, subject_id, class_id, teacher_id, created_at, updated_at)
+         VALUES ($1, 'PJOK Kurikulum Merdeka SMP Kelas IX', 'Lapangan', 'ACTIVE', true, $2, $3, $4, $5, NOW(), NOW())
          RETURNING id`,
         [courseName, AY_ID, SUBJECT_IDS.PJOK_9, classId, TEACHER_IDS.DEDY_PJOK_9],
       );
@@ -143,8 +149,8 @@ export async function seedCourses(
       );
     } else {
       const res = await ds.query(
-        `INSERT INTO courses (name, description, room, schedule, status, is_active, academic_year_id, subject_id, class_id, teacher_id, created_at, updated_at)
-         VALUES ('IPA Terpadu Kelas 7A', 'IPA Terpadu Fisika dan Biologi', 'Lab IPA', 'Senin 09:30-11:00', 'ACTIVE', true, $1, $2, $3, $4, NOW(), NOW())
+        `INSERT INTO courses (name, description, room, status, is_active, academic_year_id, subject_id, class_id, teacher_id, created_at, updated_at)
+         VALUES ('IPA Terpadu Kelas 7A', 'IPA Terpadu Fisika dan Biologi', 'Lab IPA', 'ACTIVE', true, $1, $2, $3, $4, NOW(), NOW())
          RETURNING id`,
         [AY_ID, SUBJECT_IDS.IPA_7, class7AId, TEACHER_IDS.ADITYA_IPA_7],
       );
@@ -166,8 +172,8 @@ export async function seedCourses(
       );
     } else {
       const res = await ds.query(
-        `INSERT INTO courses (name, description, room, schedule, status, is_active, academic_year_id, subject_id, class_id, teacher_id, created_at, updated_at)
-         VALUES ('Matematika Kelas 7A', 'Matematika Aljabar & Geometri Kelas VII', 'R7A', 'Selasa 07:30-09:00', 'ACTIVE', true, $1, $2, $3, $4, NOW(), NOW())
+        `INSERT INTO courses (name, description, room, status, is_active, academic_year_id, subject_id, class_id, teacher_id, created_at, updated_at)
+         VALUES ('Matematika Kelas 7A', 'Matematika Aljabar & Geometri Kelas VII', 'R7A', 'ACTIVE', true, $1, $2, $3, $4, NOW(), NOW())
          RETURNING id`,
         [AY_ID, SUBJECT_IDS.MAT_7, class7AId, TEACHER_IDS.EKA_MAT_7],
       );

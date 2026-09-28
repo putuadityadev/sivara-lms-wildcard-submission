@@ -158,3 +158,22 @@ export class CourseSessionController {
   }
 }
 
+@ApiTags('Course Sessions Direct')
+@Controller('course-sessions')
+@UseGuards(TenantGuard, JwtAuthGuard)
+@ApiBearerAuth('access-token')
+export class CourseSessionDirectController {
+  constructor(private readonly sessionService: CourseSessionService) {}
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get single session detail directly by session ID' })
+  @ApiOkResponse({ type: CourseSessionResponseDto })
+  async getSessionDirect(
+    @Param('id') id: string,
+  ): Promise<SuccessResponseDto<CourseSessionResponseDto>> {
+    const data = await this.sessionService.findOne(id);
+    return new SuccessResponseDto('Session detail retrieved successfully', data);
+  }
+}
+
+
