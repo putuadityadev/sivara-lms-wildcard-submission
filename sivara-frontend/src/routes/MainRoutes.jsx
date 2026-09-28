@@ -51,6 +51,11 @@ const AdminAcademicPage = Loadable(lazy(() => import('views/admin/academic')));
 const AdminGradebookPage = Loadable(lazy(() => import('views/admin/gradebook')));
 const AdminPromotionPage = Loadable(lazy(() => import('views/admin/promotion')));
 const AdminSettingsPage = Loadable(lazy(() => import('views/admin/settings')));
+const AdminMonitoringKbmPage = Loadable(lazy(() => import('views/admin/monitoring-kbm')));
+const AdminMonitoringSessionDetailPage = Loadable(lazy(() => import('views/admin/monitoring-kbm/SessionDetailView')));
+const AdminAttendancePage = Loadable(lazy(() => import('views/admin/attendance')));
+const AdminLiveExamPage = Loadable(lazy(() => import('views/admin/exams-live')));
+const AdminSupervisionPage = Loadable(lazy(() => import('views/admin/supervision')));
 
 // 5. Shared Views
 const ProfilePage = Loadable(lazy(() => import('views/profile')));
@@ -120,6 +125,10 @@ const MainRoutes = {
   children: [
     // ─── 1. Canonical Root / Dashboard Dispatchers ───
     {
+      index: true,
+      element: <RoleHomeDispatcher />
+    },
+    {
       path: '/',
       element: <RoleHomeDispatcher />
     },
@@ -142,7 +151,13 @@ const MainRoutes = {
             { path: 'admin/classes/:id', element: <AdminClassesPage /> },
             { path: 'admin/subjects', element: <AdminSubjectsPage /> },
             { path: 'admin/academic', element: <AdminAcademicPage /> },
+            { path: 'admin/monitoring-kbm', element: <AdminMonitoringKbmPage /> },
+            { path: 'admin/monitoring-kbm/sessions/:sessionId', element: <AdminMonitoringSessionDetailPage /> },
+            { path: 'admin/monitoring-kbm/session/:sessionId', element: <AdminMonitoringSessionDetailPage /> },
+            { path: 'admin/attendance', element: <AdminAttendancePage /> },
+            { path: 'admin/exams/live', element: <AdminLiveExamPage /> },
             { path: 'admin/gradebook', element: <AdminGradebookPage /> },
+            { path: 'admin/supervision', element: <AdminSupervisionPage /> },
             { path: 'admin/promotion', element: <AdminPromotionPage /> },
             { path: 'admin/settings', element: <AdminSettingsPage /> }
           ]

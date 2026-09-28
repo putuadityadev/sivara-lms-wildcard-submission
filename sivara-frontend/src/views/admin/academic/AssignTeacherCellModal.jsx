@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import PropTypes from 'prop-types';
+import { useNavigate } from 'react-router-dom';
 
 // material-ui
 import { useTheme } from '@mui/material/styles';
@@ -24,7 +25,9 @@ import {
   IconCheck,
   IconUserCheck,
   IconClock,
-  IconUsers
+  IconUsers,
+  IconCalendarEvent,
+  IconClipboardCheck
 } from '@tabler/icons-react';
 
 // project imports
@@ -43,6 +46,7 @@ export default function AssignTeacherCellModal({
   onUnassign
 }) {
   const theme = useTheme();
+  const navigate = useNavigate();
   const {
     state: { borderRadius }
   } = useConfig();
@@ -381,6 +385,42 @@ export default function AssignTeacherCellModal({
             <Typography variant="caption" sx={{ color: 'secondary.dark', display: 'block', pl: 3.5, opacity: 0.9 }}>
               Otomatis mendistribusikan guru terpilih ke {otherClassesInGrade.map((c) => c.name).join(', ')}.
             </Typography>
+          </Box>
+        )}
+
+        {currentTeacherId && (
+          <Box sx={{ mt: 1.5, p: 1.5, bgcolor: 'primary.light', borderRadius: 1.5, border: `1px solid ${theme.palette.primary.main}30` }}>
+            <Typography variant="caption" fontWeight={700} color="primary.dark" sx={{ display: 'block', mb: 1 }}>
+              AKSI PEMANTAUAN OPERASIONAL KBM
+            </Typography>
+            <Stack direction="row" spacing={1}>
+              <Button
+                size="small"
+                variant="outlined"
+                color="primary"
+                startIcon={<IconCalendarEvent size={15} />}
+                onClick={() => {
+                  onClose();
+                  navigate('/admin/monitoring-kbm');
+                }}
+                sx={{ fontSize: '0.75rem', fontWeight: 600, py: 0.5, bgcolor: '#fff' }}
+              >
+                Pantau 14 Sesi KBM
+              </Button>
+              <Button
+                size="small"
+                variant="outlined"
+                color="secondary"
+                startIcon={<IconClipboardCheck size={15} />}
+                onClick={() => {
+                  onClose();
+                  navigate('/admin/attendance');
+                }}
+                sx={{ fontSize: '0.75rem', fontWeight: 600, py: 0.5, bgcolor: '#fff' }}
+              >
+                Rekap Presensi
+              </Button>
+            </Stack>
           </Box>
         )}
 

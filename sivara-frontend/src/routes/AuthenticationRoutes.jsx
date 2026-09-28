@@ -12,7 +12,6 @@ const RegisterPage = Loadable(lazy(() => import('views/auth/Register')));
 // ==============================|| SIVARA LMS — AUTH ROUTING ||============================== //
 
 const AuthenticationRoutes = {
-  path: '/',
   element: (
     <GuestGuard>
       <MinimalLayout />

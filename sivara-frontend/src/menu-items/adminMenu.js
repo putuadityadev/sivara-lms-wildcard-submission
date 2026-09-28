@@ -8,7 +8,11 @@ import {
   IconBriefcase,
   IconCalendarTime,
   IconCertificate,
-  IconAward
+  IconAward,
+  IconCalendarEvent,
+  IconUserCheck,
+  IconDeviceLaptop,
+  IconFileAnalytics
 } from '@tabler/icons-react';
 
 // ==============================|| SIVARA LMS — ADMIN MENU ITEMS ||============================== //
@@ -67,11 +71,43 @@ const adminMenu = {
       breadcrumbs: false
     },
     {
+      id: 'admin-monitoring-kbm',
+      title: 'Monitoring KBM (14 Sesi)',
+      type: 'item',
+      url: '/admin/monitoring-kbm',
+      icon: IconCalendarEvent,
+      breadcrumbs: false
+    },
+    {
+      id: 'admin-attendance',
+      title: 'Rekapitulasi Presensi',
+      type: 'item',
+      url: '/admin/attendance',
+      icon: IconUserCheck,
+      breadcrumbs: false
+    },
+    {
+      id: 'admin-exams-live',
+      title: 'Live Ujian CBT',
+      type: 'item',
+      url: '/admin/exams/live',
+      icon: IconDeviceLaptop,
+      breadcrumbs: false
+    },
+    {
       id: 'admin-gradebook',
       title: 'Buku Nilai & Rapor',
       type: 'item',
       url: '/admin/gradebook',
       icon: IconCertificate,
+      breadcrumbs: false
+    },
+    {
+      id: 'admin-supervision',
+      title: 'Supervisi Guru',
+      type: 'item',
+      url: '/admin/supervision',
+      icon: IconFileAnalytics,
       breadcrumbs: false
     },
     {
