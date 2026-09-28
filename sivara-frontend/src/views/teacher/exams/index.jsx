@@ -27,6 +27,7 @@ import {
 } from 'api/exams';
 import { adaptTeacherExam } from './examAdapter';
 import { formatCourseScheduleTime, isCourseScheduledToday } from 'utils/courseScheduleUtils';
+import { getErrorMessage } from 'utils/errorMessage';
 
 // exam components
 import ExamSummaryCards from './ExamSummaryCards';
@@ -225,7 +226,7 @@ export default function ExamsPage() {
       await loadExams();
     } catch (err) {
       console.error('Failed to save exam:', err);
-      const msg = err.response?.data?.message || err.message || 'Gagal menyimpan ujian.';
+      const msg = getErrorMessage(err, 'Gagal menyimpan ujian. Periksa kembali form ujian.');
       showToast(msg, 'error');
     } finally {
       setIsSavingExam(false);
@@ -251,7 +252,7 @@ export default function ExamsPage() {
       await loadExams();
     } catch (err) {
       console.error('Failed to delete exam:', err);
-      const msg = err.response?.data?.message || err.message || 'Gagal menghapus ujian.';
+      const msg = getErrorMessage(err, 'Gagal menghapus ujian.');
       showToast(msg, 'error');
     } finally {
       setIsDeletingExam(false);
@@ -266,7 +267,7 @@ export default function ExamsPage() {
       await loadExams();
     } catch (err) {
       console.error('Failed to publish exam:', err);
-      const msg = err.response?.data?.message || err.message || 'Gagal menerbitkan ujian.';
+      const msg = getErrorMessage(err, 'Gagal menerbitkan ujian.');
       showToast(msg, 'error');
     }
   };

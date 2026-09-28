@@ -50,6 +50,7 @@ import {
   bulkCreateStaffApi
 } from 'api/adminUsers';
 import { getClassesApi } from 'api/adminAcademic';
+import { getErrorMessage } from 'utils/errorMessage';
 
 // CSV Templates with UTF-8 BOM
 const CSV_TEMPLATES = {
@@ -509,7 +510,7 @@ export default function ImportUsersModal({
         total: validItems.length,
         success: 0,
         failed: validItems.length,
-        errors: [{ error: err?.response?.data?.message || err?.message || 'Gagal mengimpor data' }]
+        errors: [{ error: getErrorMessage(err, 'Gagal mengimpor data ke database.') }]
       });
     } finally {
       setIsSubmitting(false);

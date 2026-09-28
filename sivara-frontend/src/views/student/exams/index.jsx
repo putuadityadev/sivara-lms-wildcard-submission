@@ -1,6 +1,6 @@
-// ==============================|| SIVARA LMS — STUDENT EXAMS PORTAL (RE-DESIGNED) ||============================== //
+// ==============================|| SIVARA LMS — STUDENT EXAMS PORTAL VIEW ||============================== //
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 
 // material-ui
 import { useTheme } from '@mui/material/styles';
@@ -13,61 +13,58 @@ import Chip from '@mui/material/Chip';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import InputAdornment from '@mui/material/InputAdornment';
-import IconButton from '@mui/material/IconButton';
 import Skeleton from '@mui/material/Skeleton';
 import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
+import Avatar from '@mui/material/Avatar';
 import Paper from '@mui/material/Paper';
-import Collapse from '@mui/material/Collapse';
-import Pagination from '@mui/material/Pagination';
+import Dialog from '@mui/material/Dialog';
+import DialogTitle from '@mui/material/DialogTitle';
+import DialogContent from '@mui/material/DialogContent';
+import DialogActions from '@mui/material/DialogActions';
+import CircularProgress from '@mui/material/CircularProgress';
 
 // assets & icons
-import { IconSearch, IconX } from '@tabler/icons-react';
+import {
+  IconFileCheck,
+  IconKey,
+  IconClock,
+  IconPlayerPlay,
+  IconCalendar,
+  IconCheck,
+  IconAlertCircle,
+  IconDeviceLaptop,
+  IconAward,
+  IconLock
+} from '@tabler/icons-react';
 
-import { getStudentExamsApi, startExamByTokenApi } from 'api/exams';
-
-// Sivara Bespoke SVG Illustration for Empty States
-import NoScheduleIllustration from 'ui-component/illustrations/NoScheduleIllustration';
-
-// Components
-import ExamHeaderBar from './components/ExamHeaderBar';
-import ExamCalendarStrip from './components/ExamCalendarStrip';
-import ExamAgendaCard from './components/ExamAgendaCard';
-import ExamReadinessModal from './components/ExamReadinessModal';
+import useConfig from 'hooks/useConfig';
+import { useSchoolProfile } from 'contexts/SchoolContext';
+import { getStudentExamsApi, startExamByTokenApi, startStudentExamApi } from 'api/exams';
 import ExamRunnerModal from './ExamRunnerModal';
-
-const ITEMS_PER_PAGE = 10;
+import { getErrorMessage } from 'utils/errorMessage';
 
 export default function StudentExams() {
   const theme = useTheme();
+  const { schoolProfile } = useSchoolProfile();
+  const {
+    state: { borderRadius }
+  } = useConfig();
 
   const [exams, setExams] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // View Mode: 'calendar' | 'list'
-  const [viewMode, setViewMode] = useState('calendar');
+  // Quick Token Entry State
+  const [tokenInput, setTokenInput] = useState('');
+  const [isStartingToken, setIsStartingToken] = useState(false);
 
-  // Status Filter: 'all' | 'active' | 'upcoming' | 'completed'
-  const [statusFilter, setStatusFilter] = useState('all');
+  // Dialog Token Prompt for specific exam card
+  const [tokenPromptExam, setTokenPromptExam] = useState(null);
+  const [tokenPromptValue, setTokenPromptValue] = useState('');
+  const [isSubmittingTokenPrompt, setIsSubmittingTokenPrompt] = useState(false);
+  const [tokenPromptError, setTokenPromptError] = useState('');
 
-  // Search keyword
-  const [searchQuery, setSearchQuery] = useState('');
-
-  // Pagination state (10 items per page)
-  const [currentPage, setCurrentPage] = useState(1);
-
-  // Calendar Date State
-  const [currentWeekDate, setCurrentWeekDate] = useState(() => new Date());
-  const [selectedDateStr, setSelectedDateStr] = useState(null); // 'YYYY-MM-DD' or null
-
-  // Token Verification Loading
-  const [isVerifyingToken, setIsVerifyingToken] = useState(false);
-
-  // Pre-Exam Readiness Sheet
-  const [readinessExam, setReadinessExam] = useState(null);
-  const [isReadinessOpen, setIsReadinessOpen] = useState(false);
-
-  // Exam Runner Modal
+  // Runner Modal State
   const [activeExamForRunning, setActiveExamForRunning] = useState(null);
   const [isRunnerOpen, setIsRunnerOpen] = useState(false);
 
@@ -76,16 +73,15 @@ export default function StudentExams() {
   const showToast = (message, severity = 'success') => setToast({ open: true, message, severity });
   const handleCloseToast = () => setToast((prev) => ({ ...prev, open: false }));
 
-  // Load student exams from backend API
+  // Load student exams
   const loadExams = useCallback(async () => {
     setIsLoading(true);
     try {
       const res = await getStudentExamsApi();
-      const list = Array.isArray(res) ? res : res?.data || [];
+      const list = Array.isArray(res) ? res : (res?.data || []);
       setExams(list);
     } catch (err) {
       console.warn('Failed to load student exams:', err);
-      showToast('Gagal memuat daftar ujian. Periksa koneksi Anda.', 'error');
     } finally {
       setIsLoading(false);
     }
@@ -95,435 +91,501 @@ export default function StudentExams() {
     loadExams();
   }, [loadExams]);
 
-  // Reset pagination to page 1 whenever filters change
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery, statusFilter, selectedDateStr, viewMode]);
+  // Quick Start with Token Handler (from top banner)
+  const handleStartWithToken = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const token = tokenInput.trim().toUpperCase();
+    if (!token) {
+      showToast('Silakan masukkan token ujian terlebih dahulu.', 'warning');
+      return;
+    }
 
-  // Calendar dates map: { '2026-09-26': 2, ... }
-  const examDatesMap = useMemo(() => {
-    const map = {};
-    exams.forEach((ex) => {
-      if (ex.date) {
-        const d = String(ex.date).split('T')[0];
-        map[d] = (map[d] || 0) + 1;
-      }
-    });
-    return map;
-  }, [exams]);
-
-  // Calendar Navigation Handlers
-  const handlePrevWeek = () => {
-    setCurrentWeekDate((prev) => {
-      const next = new Date(prev);
-      next.setDate(next.getDate() - 7);
-      return next;
-    });
-  };
-
-  const handleNextWeek = () => {
-    setCurrentWeekDate((prev) => {
-      const next = new Date(prev);
-      next.setDate(next.getDate() + 7);
-      return next;
-    });
-  };
-
-  const handleResetToday = () => {
-    const today = new Date();
-    setCurrentWeekDate(today);
-    const todayStr = today.toISOString().split('T')[0];
-    setSelectedDateStr(todayStr);
-  };
-
-  // Start with Token Handler
-  const handleStartWithToken = async (token) => {
-    setIsVerifyingToken(true);
+    setIsStartingToken(true);
     try {
       const res = await startExamByTokenApi(token);
       const sessionData = res?.data || res;
-      const examObj = sessionData?.exam || {
-        id: sessionData?.exam_id,
-        title: `Ujian Token (${token})`,
-        duration_minutes: 30,
-        subject: { name: 'Asesmen CBT' }
-      };
+      const examObj = sessionData?.exam || { id: sessionData?.exam_id, title: `Ujian Token (${token})`, duration_minutes: 30 };
 
-      showToast(`Token valid! Membuka ruang ujian "${examObj.title}"...`, 'success');
+      showToast(`Token valid! Memulai ruang ujian "${examObj.title}"...`, 'success');
+      setTokenInput('');
       setActiveExamForRunning(examObj);
       setIsRunnerOpen(true);
     } catch (err) {
       console.warn('Invalid exam token:', err);
-      showToast(err?.response?.data?.message || 'Token ujian tidak valid atau jadwal ujian belum dimulai.', 'error');
+      showToast(getErrorMessage(err, 'Token ujian tidak valid atau jadwal ujian belum dimulai.'), 'error');
     } finally {
-      setIsVerifyingToken(false);
+      setIsStartingToken(false);
     }
   };
 
-  // Triggered when clicking "Mulai Ujian" or "Lanjutkan Ujian"
-  const handleSelectExamForAction = (exam) => {
-    const isOngoing = exam?.display_status === 'ongoing' || exam?.session?.status === 'IN_PROGRESS';
+  // Card click handler
+  const handleStartExamClick = async (exam) => {
+    const isOngoing = exam.display_status === 'ongoing' || exam.session?.status === 'ONGOING';
+    const isSubmitted =
+      exam.display_status === 'submitted' ||
+      exam.display_status === 'graded' ||
+      exam.display_status === 'late_submitted' ||
+      exam.session?.status === 'SUBMITTED' ||
+      exam.session?.status === 'GRADED';
+
+    if (isSubmitted) {
+      showToast('Anda telah menyelesaikan dan mengumpulkan ujian ini.', 'info');
+      return;
+    }
+
+    // If session is already ongoing, proceed immediately to runner
     if (isOngoing) {
       setActiveExamForRunning(exam);
       setIsRunnerOpen(true);
-    } else {
-      setReadinessExam(exam);
-      setIsReadinessOpen(true);
+      return;
     }
-  };
 
-  const handleConfirmStartFromReadiness = (exam) => {
-    setIsReadinessOpen(false);
+    // If exam requires a token, prompt the student for it
+    if (exam.has_token) {
+      setTokenPromptExam(exam);
+      setTokenPromptValue('');
+      setTokenPromptError('');
+      return;
+    }
+
+    // Tokenless exam: call start directly, then open runner
+    try {
+      await startStudentExamApi(exam.id, '');
+    } catch (err) {
+      console.warn('Tokenless auto-start notice:', err);
+    }
     setActiveExamForRunning(exam);
     setIsRunnerOpen(true);
   };
 
+  // Confirm Token from Modal Prompt
+  const handleConfirmTokenPrompt = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!tokenPromptExam) return;
+
+    const cleanToken = tokenPromptValue.trim().toUpperCase();
+    if (!cleanToken) {
+      setTokenPromptError('Silakan masukkan token ujian yang diberikan guru.');
+      return;
+    }
+
+    setIsSubmittingTokenPrompt(true);
+    setTokenPromptError('');
+    try {
+      await startStudentExamApi(tokenPromptExam.id, cleanToken);
+      const targetExam = tokenPromptExam;
+      setTokenPromptExam(null);
+      setTokenPromptValue('');
+      setActiveExamForRunning(targetExam);
+      setIsRunnerOpen(true);
+    } catch (err) {
+      console.warn('Token verification error:', err);
+      setTokenPromptError(getErrorMessage(err, 'Token ujian salah atau belum dibuka oleh pengawas.'));
+    } finally {
+      setIsSubmittingTokenPrompt(false);
+    }
+  };
+
   const handleExamSubmitted = () => {
-    showToast('Ujian berhasil dikumpulkan! Jawaban Anda telah tersimpan aman.', 'success');
+    showToast('Ujian berhasil dikirim! Menunggu kalkulasi nilai.', 'success');
     loadExams();
   };
 
-  // Filtered exams computation
-  const filteredExams = useMemo(() => {
-    return exams.filter((ex) => {
-      // 1. Search Query
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const titleMatch = ex.title?.toLowerCase().includes(query);
-        const subjectMatch = ex.subject?.name?.toLowerCase().includes(query);
-        if (!titleMatch && !subjectMatch) return false;
-      }
-
-      // 2. Status Filter
-      if (statusFilter === 'active') {
-        if (ex.display_status !== 'active' && ex.display_status !== 'ongoing') return false;
-      } else if (statusFilter === 'upcoming') {
-        if (ex.display_status !== 'upcoming') return false;
-      } else if (statusFilter === 'completed') {
-        if (
-          ex.display_status !== 'completed' &&
-          ex.display_status !== 'completed_hidden' &&
-          ex.display_status !== 'needs_grading'
-        )
-          return false;
-      }
-
-      // 3. Date Filter (only in Calendar mode when selectedDateStr is active)
-      if (viewMode === 'calendar' && selectedDateStr) {
-        const examDate = String(ex.date).split('T')[0];
-        if (examDate !== selectedDateStr) return false;
-      }
-
-      return true;
-    });
-  }, [exams, searchQuery, statusFilter, viewMode, selectedDateStr]);
-
-  // Counts for filter pills
-  const counts = useMemo(() => {
-    let active = 0;
-    let upcoming = 0;
-    let completed = 0;
-
-    exams.forEach((ex) => {
-      if (ex.display_status === 'active' || ex.display_status === 'ongoing') active++;
-      else if (ex.display_status === 'upcoming') upcoming++;
-      else if (
-        ex.display_status === 'completed' ||
-        ex.display_status === 'completed_hidden' ||
-        ex.display_status === 'needs_grading'
-      )
-        completed++;
-    });
-
-    return { all: exams.length, active, upcoming, completed };
-  }, [exams]);
-
-  // Paginated exams (10 items per page)
-  const totalPages = Math.ceil(filteredExams.length / ITEMS_PER_PAGE);
-  const paginatedExams = useMemo(() => {
-    const startIdx = (currentPage - 1) * ITEMS_PER_PAGE;
-    return filteredExams.slice(startIdx, startIdx + ITEMS_PER_PAGE);
-  }, [filteredExams, currentPage]);
-
-  const handlePageChange = (event, value) => {
-    setCurrentPage(value);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleResetAllFilters = () => {
-    setSearchQuery('');
-    setStatusFilter('all');
-    setSelectedDateStr(null);
-  };
-
   return (
-    <Box sx={{ pb: { xs: 8, md: 5 } }}>
-      {/* 1. Unified Compact Head Bar (Token Input + Calendar/List Switcher) */}
-      <ExamHeaderBar
-        onVerifyToken={handleStartWithToken}
-        isVerifying={isVerifyingToken}
-        viewMode={viewMode}
-        onToggleViewMode={(mode) => {
-          setViewMode(mode);
-          if (mode === 'list') {
-            setSelectedDateStr(null);
-          }
+    <Box sx={{ pb: 4 }}>
+      {/* 1. Header Banner */}
+      <Card
+        elevation={0}
+        sx={{
+          p: { xs: 2.5, sm: 3 },
+          mb: 3,
+          borderRadius: `${borderRadius}px`,
+          bgcolor: 'background.paper',
+          border: `1px solid ${theme.palette.grey[200]}`
         }}
-      />
-
-      {/* 2. Smooth Animated Calendar Container (Expands when in Calendar view) */}
-      <Collapse in={viewMode === 'calendar'} timeout={350} unmountOnExit={false}>
-        <ExamCalendarStrip
-          currentDate={currentWeekDate}
-          selectedDateStr={selectedDateStr}
-          onSelectDate={setSelectedDateStr}
-          onPrevWeek={handlePrevWeek}
-          onNextWeek={handleNextWeek}
-          onResetToday={handleResetToday}
-          examDatesMap={examDatesMap}
-        />
-      </Collapse>
-
-      {/* 3. Search & Status Filter Controls */}
-      <Stack spacing={1.5} sx={{ mb: 2 }}>
-        {/* Search Bar */}
-        <TextField
-          fullWidth
-          size="small"
-          placeholder="Cari nama ujian atau mata pelajaran..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <IconSearch size="16px" color={theme.palette.grey[400]} />
-              </InputAdornment>
-            ),
-            endAdornment: searchQuery ? (
-              <InputAdornment position="end">
-                <IconButton size="small" onClick={() => setSearchQuery('')} sx={{ p: 0.25 }}>
-                  <IconX size="14px" />
-                </IconButton>
-              </InputAdornment>
-            ) : null
-          }}
-          sx={{
-            '& .MuiOutlinedInput-root': {
-              bgcolor: 'background.paper',
-              borderRadius: '12px',
-              fontSize: '0.84rem'
-            }
-          }}
-        />
-
-        {/* Status Filter Chips Horizontal Scroll */}
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{
-            overflowX: 'auto',
-            pb: 0.25,
-            '&::-webkit-scrollbar': { display: 'none' },
-            scrollbarWidth: 'none'
-          }}
-        >
-          {[
-            { key: 'all', label: 'Semua', count: counts.all },
-            { key: 'active', label: 'Tersedia', count: counts.active },
-            { key: 'upcoming', label: 'Mendatang', count: counts.upcoming },
-            { key: 'completed', label: 'Selesai', count: counts.completed }
-          ].map((pill) => {
-            const isActive = statusFilter === pill.key;
-            return (
-              <Chip
-                key={pill.key}
-                label={`${pill.label} (${pill.count})`}
-                onClick={() => setStatusFilter(pill.key)}
-                sx={{
-                  cursor: 'pointer',
-                  fontWeight: isActive ? 700 : 500,
-                  fontSize: '0.76rem',
-                  height: 32,
-                  borderRadius: '10px',
-                  bgcolor: isActive ? 'primary.main' : 'background.paper',
-                  color: isActive ? '#ffffff' : 'grey.700',
-                  border: '1px solid',
-                  borderColor: isActive ? 'primary.main' : 'grey.200',
-                  boxShadow: isActive ? '0 2px 8px rgba(103, 58, 183, 0.25)' : 'none',
-                  transition: 'all 0.16s ease',
-                  '&:hover': {
-                    bgcolor: isActive ? 'primary.main' : 'grey.100',
-                    borderColor: 'primary.light'
-                  },
-                  '&:active': {
-                    transform: 'scale(0.96)'
-                  }
-                }}
-              />
-            );
-          })}
+      >
+        <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={2}>
+          <Avatar
+            sx={{
+              width: 52,
+              height: 52,
+              bgcolor: 'primary.light',
+              color: 'primary.main',
+              borderRadius: '12px'
+            }}
+          >
+            <IconDeviceLaptop size="30px" />
+          </Avatar>
+          <Box>
+            <Typography variant="h3" sx={{ fontWeight: 700, color: 'text.primary', mb: 0.5 }}>
+              Ruang Ujian & Kuis Online (CBT)
+            </Typography>
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              Portal pelaksanaan evaluasi mandiri, penilaian formatif, kuis harian, dan evaluasi pembelajaran
+              {schoolProfile?.schoolName ? ` ${schoolProfile.schoolName}` : ''}.
+            </Typography>
+          </Box>
         </Stack>
-      </Stack>
+      </Card>
 
-      {/* 4. Exams List Grid or High-End Empty State */}
+      {/* 2. Token Entry Quick Card */}
+      <Card
+        elevation={0}
+        sx={{
+          p: { xs: 2.5, sm: 3 },
+          mb: 3,
+          borderRadius: `${borderRadius}px`,
+          bgcolor: 'rgba(103, 58, 183, 0.03)',
+          border: `1.5px dashed ${theme.palette.primary.light}`
+        }}
+      >
+        <Stack
+          direction={{ xs: 'column', md: 'row' }}
+          alignItems={{ xs: 'stretch', md: 'center' }}
+          justifyContent="space-between"
+          spacing={2.5}
+        >
+          <Stack direction="row" spacing={1.5} alignItems="center">
+            <Avatar sx={{ bgcolor: 'primary.main', color: '#ffffff', width: 42, height: 42 }}>
+              <IconKey size="22px" />
+            </Avatar>
+            <Box>
+              <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'text.primary' }}>
+                Mempunyai Token Ujian dari Guru?
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                Masukkan 5-6 karakter kode token yang diberikan oleh guru pengawas untuk membuka ruang soal secara langsung.
+              </Typography>
+            </Box>
+          </Stack>
+
+          <Box component="form" onSubmit={handleStartWithToken} sx={{ display: 'flex', gap: 1.5, minWidth: { md: 360 } }}>
+            <TextField
+              size="small"
+              placeholder="Contoh: 272099"
+              value={tokenInput}
+              onChange={(e) => setTokenInput(e.target.value.toUpperCase())}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <IconKey size="18px" color={theme.palette.primary.main} />
+                  </InputAdornment>
+                )
+              }}
+              sx={{
+                flex: 1,
+                '& .MuiOutlinedInput-root': {
+                  bgcolor: 'background.paper',
+                  borderRadius: '8px',
+                  fontWeight: 700,
+                  letterSpacing: '0.1em'
+                }
+              }}
+            />
+            <Button
+              type="submit"
+              variant="contained"
+              disabled={isStartingToken || !tokenInput.trim()}
+              sx={{ borderRadius: '8px', fontWeight: 700, px: 2.5, whiteSpace: 'nowrap' }}
+            >
+              {isStartingToken ? 'Mengecek...' : 'Mulai Ujian'}
+            </Button>
+          </Box>
+        </Stack>
+      </Card>
+
+      {/* 3. Section Title */}
+      <Box sx={{ mb: 2 }}>
+        <Typography variant="h4" sx={{ fontWeight: 700, color: 'text.primary' }}>
+          Daftar Ujian & Asesmen Terjadwal
+        </Typography>
+        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+          Ujian yang dijadwalkan untuk kelas dan semester aktif Anda
+        </Typography>
+      </Box>
+
+      {/* 4. Exams Cards Grid */}
       {isLoading ? (
-        <Grid container spacing={2}>
-          {[1, 2, 3].map((i) => (
-            <Grid key={i} size={{ xs: 12, sm: 6, md: 4 }}>
-              <Card elevation={0} sx={{ p: 2.5, borderRadius: '16px', border: `1px solid ${theme.palette.grey[200]}` }}>
-                <Skeleton variant="text" width="30%" height={24} sx={{ mb: 1 }} />
+        <Grid container spacing={2.5}>
+          {[1, 2].map((i) => (
+            <Grid item xs={12} sm={6} key={i}>
+              <Card
+                elevation={0}
+                sx={{ p: 3, borderRadius: `${borderRadius}px`, border: `1px solid ${theme.palette.grey[200]}` }}
+              >
+                <Skeleton variant="text" width="30%" height={24} sx={{ mb: 1.5 }} />
                 <Skeleton variant="text" width="80%" height={32} sx={{ mb: 2 }} />
-                <Skeleton variant="rectangular" height={50} sx={{ borderRadius: '10px', mb: 2 }} />
-                <Skeleton variant="rectangular" height={38} sx={{ borderRadius: '8px' }} />
+                <Skeleton variant="rectangular" height={40} sx={{ borderRadius: '6px' }} />
               </Card>
             </Grid>
           ))}
         </Grid>
-      ) : filteredExams.length === 0 ? (
-        /* Empty State with Animated SVG Illustration */
+      ) : exams.length === 0 ? (
         <Paper
           elevation={0}
           sx={{
-            py: { xs: 4, sm: 5 },
-            px: { xs: 2.5, sm: 4 },
+            p: 5,
             textAlign: 'center',
-            borderRadius: '18px',
+            borderRadius: `${borderRadius}px`,
             bgcolor: 'background.paper',
-            border: `1.5px dashed ${theme.palette.grey[300]}`,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center'
+            border: `1px dashed ${theme.palette.grey[300]}`
           }}
         >
-          {/* Bespoke Sivara Animated Illustration */}
-          <Box sx={{ mb: 1 }}>
-            <NoScheduleIllustration />
-          </Box>
-
-          <Typography
-            variant="h4"
-            sx={{
-              fontWeight: 800,
-              color: 'grey.900',
-              mb: 0.75,
-              fontSize: { xs: '1rem', sm: '1.1rem' }
-            }}
-          >
-            {searchQuery
-              ? 'Ujian Tidak Ditemukan'
-              : selectedDateStr
-              ? 'Tidak Ada Ujian pada Tanggal Ini'
-              : statusFilter !== 'all'
-              ? 'Tidak Ada Ujian dengan Status Ini'
-              : 'Belum Ada Jadwal Ujian'}
+          <Avatar sx={{ width: 54, height: 54, mx: 'auto', mb: 2, bgcolor: 'grey.100', color: 'grey.500' }}>
+            <IconFileCheck size="30px" />
+          </Avatar>
+          <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'text.primary', mb: 0.5 }}>
+            Tidak Ada Ujian Aktif Saat Ini
           </Typography>
-
-          <Typography
-            variant="body2"
-            sx={{
-              color: 'text.secondary',
-              maxWidth: 380,
-              fontSize: '0.8rem',
-              lineHeight: 1.5,
-              mb: 2.5
-            }}
-          >
-            {searchQuery
-              ? `Tidak ada asesmen yang cocok dengan kata kunci "${searchQuery}". Coba kata kunci lain.`
-              : selectedDateStr
-              ? 'Tidak ada agenda asesmen CBT yang dijadwalkan pada tanggal ini.'
-              : 'Semua asesmen telah selesai atau belum ada jadwal evaluasi baru dari bapak/ibu guru.'}
+          <Typography variant="body2" sx={{ color: 'text.secondary', maxWidth: 420, mx: 'auto' }}>
+            Semua evaluasi telah selesai atau belum ada jadwal evaluasi baru dari guru pengampu mata pelajaran.
           </Typography>
-
-          {(searchQuery || statusFilter !== 'all' || selectedDateStr) && (
-            <Button
-              variant="outlined"
-              size="small"
-              onClick={handleResetAllFilters}
-              sx={{
-                borderRadius: '10px',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                textTransform: 'none',
-                px: 2,
-                py: 0.6,
-                borderColor: 'grey.300',
-                color: 'grey.800',
-                '&:hover': {
-                  bgcolor: 'grey.100',
-                  borderColor: 'grey.400'
-                }
-              }}
-            >
-              Tampilkan Semua Jadwal
-            </Button>
-          )}
         </Paper>
       ) : (
-        <Stack spacing={2}>
-          {/* Exam Grid */}
-          <Grid container spacing={2}>
-            {paginatedExams.map((ex) => (
-              <Grid key={ex.id} size={{ xs: 12, sm: 6, md: 4 }}>
-                <ExamAgendaCard exam={ex} onSelectExam={handleSelectExamForAction} />
+        <Grid container spacing={2.5}>
+          {exams.map((ex) => {
+            const subjectName = ex.subject?.name || 'Mata Pelajaran';
+            const isExpired = ex.display_status === 'expired' || ex.display_status === 'missed';
+            const isOngoing = ex.display_status === 'ongoing' || ex.session?.status === 'ONGOING';
+            const isSubmitted =
+              ex.display_status === 'submitted' ||
+              ex.display_status === 'graded' ||
+              ex.display_status === 'late_submitted' ||
+              ex.session?.status === 'SUBMITTED' ||
+              ex.session?.status === 'GRADED';
+
+            let statusLabel = 'Tersedia';
+            let statusBg = '#e8f5e9';
+            let statusColor = '#2e7d32';
+
+            if (isSubmitted) {
+              statusLabel = ex.session?.final_score !== null && ex.score_published
+                ? `Nilai: ${ex.session.final_score}`
+                : 'Sudah Dikerjakan';
+              statusBg = '#e3f2fd';
+              statusColor = '#1565c0';
+            } else if (isOngoing) {
+              statusLabel = 'Sedang Dikerjakan';
+              statusBg = '#fff8e1';
+              statusColor = '#b78103';
+            } else if (isExpired) {
+              statusLabel = 'Waktu Berakhir';
+              statusBg = 'grey.100';
+              statusColor = 'text.secondary';
+            }
+
+            return (
+              <Grid item xs={12} sm={6} md={4} key={ex.id}>
+                <Card
+                  elevation={0}
+                  sx={{
+                    height: '100%',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    p: 2.5,
+                    borderRadius: `${borderRadius}px`,
+                    bgcolor: 'background.paper',
+                    border: `1px solid ${theme.palette.grey[200]}`,
+                    transition: 'box-shadow 0.2s ease, border-color 0.2s ease',
+                    '&:hover': {
+                      boxShadow: '0 4px 16px rgba(0,0,0,0.06)',
+                      borderColor: theme.palette.primary.light
+                    }
+                  }}
+                >
+                  <Box>
+                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
+                      <Chip
+                        label={subjectName}
+                        size="small"
+                        sx={{
+                          fontWeight: 700,
+                          fontSize: '0.72rem',
+                          bgcolor: 'primary.light',
+                          color: 'primary.dark'
+                        }}
+                      />
+                      <Chip
+                        label={statusLabel}
+                        size="small"
+                        sx={{
+                          fontWeight: 700,
+                          fontSize: '0.72rem',
+                          bgcolor: statusBg,
+                          color: statusColor
+                        }}
+                      />
+                    </Stack>
+
+                    <Typography variant="h4" sx={{ fontWeight: 700, color: 'text.primary', mb: 1, lineHeight: 1.4 }}>
+                      {ex.title}
+                    </Typography>
+
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: 'text.secondary',
+                        mb: 2,
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden'
+                      }}
+                    >
+                      {ex.description || 'Pengerjaan butir evaluasi pembelajaran mandiri siswa.'}
+                    </Typography>
+
+                    <Stack spacing={1} sx={{ mb: 3 }}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <IconCalendar size="15px" color={theme.palette.grey[500]} />
+                        <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500 }}>
+                          {ex.date} • {ex.start_time?.slice(0, 5)} - {ex.end_time?.slice(0, 5)} WITA
+                        </Typography>
+                      </Stack>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <IconClock size="15px" color={theme.palette.grey[500]} />
+                        <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500 }}>
+                          Durasi: {ex.duration_minutes || 30} Menit
+                        </Typography>
+                      </Stack>
+                      {ex.has_token && !isSubmitted && !isOngoing && (
+                        <Stack direction="row" spacing={1} alignItems="center">
+                          <IconLock size="15px" color={theme.palette.warning.main} />
+                          <Typography variant="caption" sx={{ color: 'warning.dark', fontWeight: 600 }}>
+                            Memerlukan Token Pengawas
+                          </Typography>
+                        </Stack>
+                      )}
+                    </Stack>
+                  </Box>
+
+                  <Button
+                    variant="contained"
+                    fullWidth
+                    disabled={isExpired || isSubmitted}
+                    startIcon={
+                      isSubmitted ? (
+                        <IconCheck size="16px" />
+                      ) : (
+                        <IconPlayerPlay size="16px" />
+                      )
+                    }
+                    onClick={() => handleStartExamClick(ex)}
+                    sx={{
+                      borderRadius: '8px',
+                      fontWeight: 700,
+                      py: 1,
+                      bgcolor: isSubmitted
+                        ? 'grey.200'
+                        : isOngoing
+                        ? '#f57c00'
+                        : isExpired
+                        ? 'grey.300'
+                        : 'primary.main',
+                      color: isSubmitted ? 'text.secondary' : isExpired ? 'text.secondary' : '#ffffff',
+                      '&:hover': {
+                        bgcolor: isOngoing ? '#e65100' : 'primary.dark'
+                      }
+                    }}
+                  >
+                    {isSubmitted
+                      ? 'Sudah Dikerjakan'
+                      : isOngoing
+                      ? 'Lanjutkan Ujian'
+                      : isExpired
+                      ? 'Ujian Berakhir'
+                      : 'Mulai Kerjakan'}
+                  </Button>
+                </Card>
               </Grid>
-            ))}
-          </Grid>
+            );
+          })}
+        </Grid>
+      )}
 
-          {/* Pagination Controls (when more than 10 items) */}
-          {totalPages > 1 && (
-            <Box
-              sx={{
-                display: 'flex',
-                flexDirection: { xs: 'column', sm: 'row' },
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 1.5,
-                pt: 2,
-                pb: 1
+      {/* 5. Token Entry Prompt Dialog for a specific Exam Card */}
+      <Dialog
+        open={Boolean(tokenPromptExam)}
+        onClose={() => !isSubmittingTokenPrompt && setTokenPromptExam(null)}
+        maxWidth="xs"
+        fullWidth
+        sx={{ '& .MuiDialog-paper': { borderRadius: '12px', p: 1 } }}
+      >
+        <DialogTitle sx={{ fontWeight: 700, pb: 1 }}>
+          <Stack direction="row" spacing={1.5} alignItems="center">
+            <Avatar sx={{ bgcolor: 'primary.light', color: 'primary.main', width: 36, height: 36 }}>
+              <IconKey size="20px" />
+            </Avatar>
+            <Typography variant="h4" sx={{ fontWeight: 700 }}>
+              Masukkan Token Ujian
+            </Typography>
+          </Stack>
+        </DialogTitle>
+        <Box component="form" onSubmit={handleConfirmTokenPrompt}>
+          <DialogContent sx={{ pt: 1.5 }}>
+            <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
+              Ujian <b>{tokenPromptExam?.title}</b> memerlukan token otorisasi dari pengawas kelas untuk dapat dimulai.
+            </Typography>
+
+            {tokenPromptError && (
+              <Alert severity="error" sx={{ mb: 2, borderRadius: '8px' }}>
+                {tokenPromptError}
+              </Alert>
+            )}
+
+            <TextField
+              autoFocus
+              fullWidth
+              size="medium"
+              placeholder="Contoh: 272099"
+              value={tokenPromptValue}
+              onChange={(e) => setTokenPromptValue(e.target.value.toUpperCase())}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <IconKey size="20px" color={theme.palette.primary.main} />
+                  </InputAdornment>
+                )
               }}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  borderRadius: '8px',
+                  fontWeight: 700,
+                  letterSpacing: '0.12em',
+                  fontSize: '1.1rem'
+                }
+              }}
+            />
+          </DialogContent>
+          <DialogActions sx={{ pb: 2, px: 3 }}>
+            <Button
+              onClick={() => setTokenPromptExam(null)}
+              disabled={isSubmittingTokenPrompt}
+              sx={{ borderRadius: '8px', color: 'text.secondary' }}
             >
-              <Typography variant="caption" sx={{ color: 'grey.600', fontWeight: 500, fontSize: '0.76rem' }}>
-                Menampilkan {(currentPage - 1) * ITEMS_PER_PAGE + 1} -{' '}
-                {Math.min(currentPage * ITEMS_PER_PAGE, filteredExams.length)} dari {filteredExams.length} ujian
-              </Typography>
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              variant="contained"
+              disabled={isSubmittingTokenPrompt || !tokenPromptValue.trim()}
+              sx={{ borderRadius: '8px', fontWeight: 700, px: 2.5 }}
+            >
+              {isSubmittingTokenPrompt ? (
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <CircularProgress size={16} color="inherit" />
+                  <span>Memverifikasi...</span>
+                </Stack>
+              ) : (
+                'Mulai Ujian'
+              )}
+            </Button>
+          </DialogActions>
+        </Box>
+      </Dialog>
 
-              <Pagination
-                count={totalPages}
-                page={currentPage}
-                onChange={handlePageChange}
-                color="primary"
-                shape="rounded"
-                size="small"
-                siblingCount={1}
-                sx={{
-                  '& .MuiPaginationItem-root': {
-                    fontSize: '0.78rem',
-                    fontWeight: 600,
-                    borderRadius: '8px'
-                  }
-                }}
-              />
-            </Box>
-          )}
-        </Stack>
-      )}
-
-      {/* 5. Pre-Exam Readiness Confirmation Modal */}
-      {isReadinessOpen && readinessExam && (
-        <ExamReadinessModal
-          open={isReadinessOpen}
-          onClose={() => {
-            setIsReadinessOpen(false);
-            setReadinessExam(null);
-          }}
-          exam={readinessExam}
-          onConfirmStart={handleConfirmStartFromReadiness}
-        />
-      )}
-
-      {/* 6. Fullscreen / High-Resilience Exam Runner Modal */}
+      {/* 6. Exam Runner Modal */}
       {isRunnerOpen && activeExamForRunning && (
         <ExamRunnerModal
           open={isRunnerOpen}
@@ -536,19 +598,14 @@ export default function StudentExams() {
         />
       )}
 
-      {/* 7. Snackbar Feedback Toast */}
+      {/* 7. Snackbar Toast Feedback */}
       <Snackbar
         open={toast.open}
         autoHideDuration={4000}
         onClose={handleCloseToast}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
       >
-        <Alert
-          onClose={handleCloseToast}
-          severity={toast.severity}
-          variant="filled"
-          sx={{ borderRadius: '10px', boxShadow: '0 4px 16px rgba(0,0,0,0.15)' }}
-        >
+        <Alert onClose={handleCloseToast} severity={toast.severity} variant="filled" sx={{ borderRadius: '8px' }}>
           {toast.message}
         </Alert>
       </Snackbar>

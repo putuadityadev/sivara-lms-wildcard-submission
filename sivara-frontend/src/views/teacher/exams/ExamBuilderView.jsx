@@ -96,16 +96,42 @@ export default function ExamBuilderView({
       setKkm(examToEdit.kkm || 75);
       setInstructions(examToEdit.instructions || examToEdit.raw?.description || '');
 
-      const loadedQuestions = (examToEdit.questions || []).map((q, idx) => ({
-        id: q.id || `q_${Date.now()}_${idx}`,
-        number: q.number || idx + 1,
-        type: q.type === 'essay' ? 'essay' : 'multiple_choice',
-        text: q.text || '',
-        options: q.type === 'essay' ? [] : (q.options?.length > 0 ? q.options : ['', '', '', '']),
-        correctAnswer: typeof q.correctAnswer === 'number' ? q.correctAnswer : 0,
-        rubric: q.rubric || '',
-        points: q.points || (q.type === 'essay' ? 20 : 10)
-      }));
+      const loadedQuestions = (examToEdit.questions || []).map((q, idx) => {
+        const isEssay = q.type === 'essay' || q.type === 'ESSAY';
+        let rawOptions = [];
+        if (!isEssay && Array.isArray(q.options)) {
+          rawOptions = q.options.map((opt) =>
+            typeof opt === 'object' && opt !== null ? (opt.text ?? '') : String(opt ?? '')
+          );
+        }
+        while (!isEssay && rawOptions.length < 4) {
+          rawOptions.push('');
+        }
+
+        let correctAnswerIdx = 0;
+        const rawKey = q.correct_answer ?? q.correctAnswer;
+        if (typeof rawKey === 'number') {
+          correctAnswerIdx = rawKey;
+        } else if (typeof rawKey === 'string') {
+          const k = rawKey.trim().toUpperCase();
+          if (k === 'A' || k === '1') correctAnswerIdx = 0;
+          else if (k === 'B' || k === '2') correctAnswerIdx = 1;
+          else if (k === 'C' || k === '3') correctAnswerIdx = 2;
+          else if (k === 'D' || k === '4') correctAnswerIdx = 3;
+          else if (k === 'E' || k === '5') correctAnswerIdx = 4;
+        }
+
+        return {
+          id: q.id || `q_${Date.now()}_${idx}`,
+          number: q.number || q.order || idx + 1,
+          type: isEssay ? 'essay' : 'multiple_choice',
+          text: q.text || '',
+          options: isEssay ? [] : rawOptions,
+          correctAnswer: correctAnswerIdx,
+          rubric: q.rubric || (Array.isArray(q.options) && q.options[0]?.rubric ? q.options[0].rubric : '') || '',
+          points: q.weight || q.points || (isEssay ? 20 : 10)
+        };
+      });
       setQuestions(loadedQuestions);
     } else {
       setTitle('');
@@ -199,31 +225,54 @@ export default function ExamBuilderView({
     setQuestions(updated);
   };
 
-  const handleImportBankQuestions = (imported) => {
-    const formatted = imported.map((q, idx) => ({
-      id: 'imp_bank_' + Date.now() + '_' + idx,
-      number: questions.length + idx + 1,
-      type: q.type === 'essay' ? 'essay' : 'multiple_choice',
+  const normalizeImportedQuestion = (q, idx, baseNumber) => {
+    const isEssay = q.type === 'essay' || q.type === 'ESSAY';
+    let rawOptions = [];
+    if (!isEssay && Array.isArray(q.options)) {
+      rawOptions = q.options.map((opt) =>
+        typeof opt === 'object' && opt !== null ? (opt.text ?? '') : String(opt ?? '')
+      );
+    }
+    while (!isEssay && rawOptions.length < 4) {
+      rawOptions.push('');
+    }
+
+    let correctAnswerIdx = 0;
+    const rawKey = q.correct_answer ?? q.correctAnswer;
+    if (typeof rawKey === 'number') {
+      correctAnswerIdx = rawKey;
+    } else if (typeof rawKey === 'string') {
+      const k = rawKey.trim().toUpperCase();
+      if (k === 'A' || k === '1') correctAnswerIdx = 0;
+      else if (k === 'B' || k === '2') correctAnswerIdx = 1;
+      else if (k === 'C' || k === '3') correctAnswerIdx = 2;
+      else if (k === 'D' || k === '4') correctAnswerIdx = 3;
+      else if (k === 'E' || k === '5') correctAnswerIdx = 4;
+    }
+
+    return {
+      id: q.id || `imp_${Date.now()}_${idx}`,
+      number: baseNumber,
+      type: isEssay ? 'essay' : 'multiple_choice',
       text: q.text || '',
-      options: q.type === 'essay' ? [] : (q.options?.length ? q.options : ['', '', '', '']),
-      correctAnswer: typeof q.correctAnswer === 'number' ? q.correctAnswer : 0,
+      options: isEssay ? [] : rawOptions,
+      correctAnswer: correctAnswerIdx,
       rubric: q.rubric || '',
-      points: q.points || (q.type === 'essay' ? 20 : 10)
-    }));
+      points: q.weight || q.points || (isEssay ? 20 : 10)
+    };
+  };
+
+  const handleImportBankQuestions = (imported) => {
+    const formatted = imported.map((q, idx) =>
+      normalizeImportedQuestion(q, idx, questions.length + idx + 1)
+    );
     setQuestions((prev) => [...prev, ...formatted]);
   };
 
   const handleImportCSVQuestions = (imported, shouldReplace = false) => {
-    const formatted = imported.map((q, idx) => ({
-      id: q.id || `imp_csv_${Date.now()}_${idx}`,
-      number: shouldReplace ? idx + 1 : questions.length + idx + 1,
-      type: q.type === 'essay' ? 'essay' : 'multiple_choice',
-      text: q.text || '',
-      options: q.type === 'essay' ? [] : (q.options?.length ? q.options : ['', '', '', '']),
-      correctAnswer: typeof q.correctAnswer === 'number' ? q.correctAnswer : 0,
-      rubric: q.rubric || '',
-      points: q.points || (q.type === 'essay' ? 20 : 10)
-    }));
+    const formatted = imported.map((q, idx) =>
+      normalizeImportedQuestion(q, idx, shouldReplace ? idx + 1 : questions.length + idx + 1)
+    );
 
     if (shouldReplace) {
       setQuestions(formatted);

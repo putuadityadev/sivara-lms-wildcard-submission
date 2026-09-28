@@ -29,6 +29,7 @@ import {
 // project imports
 import AnimateButton from 'ui-component/extended/AnimateButton';
 import useConfig from 'hooks/useConfig';
+import { getErrorMessage } from 'utils/errorMessage';
 
 // sub-components
 import UserListTable from './UserListTable';
@@ -225,7 +226,13 @@ export default function AdminUsers() {
       });
       const raw = Array.isArray(res) ? res : res?.data || [];
       const total = res?.meta?.total ?? raw.length;
-      setStudents(raw.map(normalizeStudent));
+      const normalizedList = raw.map(normalizeStudent);
+      setStudents(normalizedList);
+      setSelectedUser((prev) => {
+        if (!prev) return null;
+        const found = normalizedList.find((s) => s.id === prev.id);
+        return found ? { ...prev, ...found } : prev;
+      });
       setStudentTotal(total);
     } catch (err) {
       showToast(err?.message || 'Gagal memuat data siswa', 'error');
@@ -255,21 +262,39 @@ export default function AdminUsers() {
         const raw = Array.isArray(teachersRes.value)
           ? teachersRes.value
           : teachersRes.value?.data || [];
-        setTeachers(raw.map(normalizeTeacher));
+        const normalizedList = raw.map(normalizeTeacher);
+        setTeachers(normalizedList);
+        setSelectedUser((prev) => {
+          if (!prev) return null;
+          const found = normalizedList.find((t) => t.id === prev.id);
+          return found ? { ...prev, ...found } : prev;
+        });
       }
 
       if (staffRes.status === 'fulfilled') {
         const raw = Array.isArray(staffRes.value)
           ? staffRes.value
           : staffRes.value?.data || [];
-        setStaff(raw.map(normalizeStaff));
+        const normalizedList = raw.map(normalizeStaff);
+        setStaff(normalizedList);
+        setSelectedUser((prev) => {
+          if (!prev) return null;
+          const found = normalizedList.find((s) => s.id === prev.id);
+          return found ? { ...prev, ...found } : prev;
+        });
       }
 
       if (principalsRes.status === 'fulfilled') {
         const raw = Array.isArray(principalsRes.value)
           ? principalsRes.value
           : principalsRes.value?.data || [];
-        setPrincipals(raw.map(normalizePrincipal));
+        const normalizedList = raw.map(normalizePrincipal);
+        setPrincipals(normalizedList);
+        setSelectedUser((prev) => {
+          if (!prev) return null;
+          const found = normalizedList.find((p) => p.id === prev.id);
+          return found ? { ...prev, ...found } : prev;
+        });
       }
 
       if (classesRes.status === 'fulfilled') {
@@ -354,21 +379,25 @@ export default function AdminUsers() {
         selectedClassObj?.level ||
         (formData.rombelId && !formData.rombelId.includes('-') ? formData.rombelId : '7');
 
+      const cleanField = (val) => (val && val !== '-' ? String(val).trim() : undefined);
+
       const payload = {
         fullName: formData.fullName || formData.name,
         email: formData.email,
-        IDNumber: formData.nis || undefined,
+        IDNumber: cleanField(formData.nis),
         grade: ['7', '8', '9'].includes(String(gradeValue)) ? String(gradeValue) : '7',
         classId: formData.rombelId || undefined,
         gender: formData.gender || undefined,
-        phoneNumber: formData.phone || undefined,
-        parentName: formData.parentName || undefined,
-        parentPhone: formData.parentPhone || undefined,
-        address: formData.address || undefined
+        phoneNumber: cleanField(formData.phone),
+        parentName: cleanField(formData.parentName),
+        parentPhone: cleanField(formData.parentPhone),
+        address: cleanField(formData.address)
       };
 
       if (editId) {
-        await updateStudentApi(editId, payload);
+        const updatedRes = await updateStudentApi(editId, payload);
+        const updatedRaw = updatedRes?.data || updatedRes || {};
+        setSelectedUser((prev) => (prev && prev.id === editId ? normalizeStudent({ ...prev, ...payload, ...updatedRaw }) : prev));
 
         // Sync enrollment if rombel was selected
         if (formData.rombelId) {
@@ -422,18 +451,22 @@ export default function AdminUsers() {
       }
       await fetchStudents();
     } else if (formUserType === 'teacher') {
+      const cleanField = (val) => (val && val !== '-' ? String(val).trim() : undefined);
       const payload = {
         fullName: formData.fullName || formData.name,
         email: formData.email,
-        IDNumber: formData.nip || undefined,
+        IDNumber: cleanField(formData.nip),
+        employeeNumber: cleanField(formData.nip),
         specialization: formData.subject || undefined,
         department: formData.department || undefined,
-        phoneNumber: formData.phone || undefined,
+        phoneNumber: cleanField(formData.phone),
         gender: formData.gender || undefined
       };
 
       if (editId) {
-        await updateTeacherApi(editId, payload);
+        const updatedRes = await updateTeacherApi(editId, payload);
+        const updatedRaw = updatedRes?.data || updatedRes || {};
+        setSelectedUser((prev) => (prev && prev.id === editId ? normalizeTeacher({ ...prev, ...payload, ...updatedRaw }) : prev));
         showToast(`Data guru ${payload.fullName} berhasil diperbarui.`);
       } else {
         payload.password = formData.password || 'Sivara2026!';
@@ -442,17 +475,20 @@ export default function AdminUsers() {
       }
       await fetchStaticData();
     } else if (formUserType === 'principal') {
+      const cleanField = (val) => (val && val !== '-' ? String(val).trim() : undefined);
       const payload = {
         fullName: formData.fullName || formData.name,
         email: formData.email,
-        IDNumber: formData.nip || undefined,
+        IDNumber: cleanField(formData.nip),
         gender: formData.gender || undefined,
-        phoneNumber: formData.phone || undefined,
+        phoneNumber: cleanField(formData.phone),
         role: 'PRINCIPAL'
       };
 
       if (editId) {
-        await updatePrincipalApi(editId, payload);
+        const updatedRes = await updatePrincipalApi(editId, payload);
+        const updatedRaw = updatedRes?.data || updatedRes || {};
+        setSelectedUser((prev) => (prev && prev.id === editId ? normalizePrincipal({ ...prev, ...payload, ...updatedRaw }) : prev));
         showToast(`Data kepala sekolah ${payload.fullName} berhasil diperbarui.`);
       } else {
         payload.password = formData.password || 'Sivara2026!';
@@ -461,15 +497,18 @@ export default function AdminUsers() {
       }
       await fetchStaticData();
     } else if (formUserType === 'staff') {
+      const cleanField = (val) => (val && val !== '-' ? String(val).trim() : undefined);
       const payload = {
         fullName: formData.fullName || formData.name,
         email: formData.email,
-        IDNumber: formData.nip || undefined,
+        IDNumber: cleanField(formData.nip),
         role: 'ADMIN'
       };
 
       if (editId) {
-        await updateStaffApi(editId, payload);
+        const updatedRes = await updateStaffApi(editId, payload);
+        const updatedRaw = updatedRes?.data || updatedRes || {};
+        setSelectedUser((prev) => (prev && prev.id === editId ? normalizeStaff({ ...prev, ...payload, ...updatedRaw }) : prev));
         showToast(`Data staf ${payload.fullName} berhasil diperbarui.`);
       } else {
         payload.password = formData.password || 'Sivara2026!';
@@ -502,7 +541,7 @@ export default function AdminUsers() {
 
       showToast(`Akun pengguna ${user.name || user.fullName} berhasil dihapus.`, 'info');
     } catch (err) {
-      showToast(err?.response?.data?.message || err?.message || 'Gagal menghapus pengguna', 'error');
+      showToast(getErrorMessage(err, 'Gagal menghapus pengguna. Silakan coba beberapa saat lagi.'), 'error');
     }
   };
 
@@ -511,7 +550,7 @@ export default function AdminUsers() {
       await resetUserPasswordApi(user.id, newPassword);
       showToast(`Kata sandi untuk ${user.name || user.fullName} berhasil diatur ulang menjadi: ${newPassword}`, 'success');
     } catch (err) {
-      showToast(err?.response?.data?.message || err?.message || 'Gagal mereset kata sandi', 'error');
+      showToast(getErrorMessage(err, 'Gagal mereset kata sandi. Silakan coba kembali.'), 'error');
     }
   };
 

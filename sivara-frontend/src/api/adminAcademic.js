@@ -142,7 +142,7 @@ export async function seedKurikulumMerdekaApi() {
   return await httpClient.post('/subjects/seed-kurikulum-merdeka');
 }
 
-// ==============================|| 4. MATRIX COURSE PLOTTING ||============================== //
+// ==============================|| 4. MATRIX COURSE PLOTTING & SCHEDULES ||============================== //
 
 export async function getCoursesByAcademicYearApi(academicYearId) {
   if (!academicYearId) return [];
@@ -161,3 +161,24 @@ export async function batchAssignPlottingApi(payload) {
 export async function deleteCourseApi(courseId) {
   return await httpClient.delete(`/courses/${courseId}`);
 }
+
+export async function getCourseSchedulesApi(courseId) {
+  const res = await httpClient.get(`/courses/${courseId}/schedules`);
+  return res?.data !== undefined ? res.data : res;
+}
+
+export async function createCourseScheduleApi(courseId, data) {
+  const res = await httpClient.post(`/courses/${courseId}/schedules`, data);
+  return res?.data !== undefined ? res.data : res;
+}
+
+export async function updateCourseScheduleApi(courseId, scheduleId, data) {
+  const res = await httpClient.patch(`/courses/${courseId}/schedules/${scheduleId}`, data);
+  return res?.data !== undefined ? res.data : res;
+}
+
+export async function deleteCourseScheduleApi(courseId, scheduleId) {
+  const res = await httpClient.delete(`/courses/${courseId}/schedules/${scheduleId}`);
+  return res?.data !== undefined ? res.data : res;
+}
+

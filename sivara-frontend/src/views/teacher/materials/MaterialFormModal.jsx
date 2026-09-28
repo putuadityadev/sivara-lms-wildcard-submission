@@ -1,11 +1,10 @@
-// ==============================|| MATERIAL SETUP & EDIT FORM MODAL ||============================== //
-
 import { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
 
 import Box from '@mui/material/Box';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
+import Alert from '@mui/material/Alert';
 
 // assets & icons
 import {
@@ -18,6 +17,7 @@ import {
 import Modal from 'ui-component/extended/Modal';
 import { Form, FormRow, FormField, FormFileUpload, FormActions } from 'ui-component/extended/Form';
 import useConfig from 'hooks/useConfig';
+import { getErrorMessage } from 'utils/errorMessage';
 
 export default function MaterialFormModal({
   open,
@@ -39,6 +39,7 @@ export default function MaterialFormModal({
   const [description, setDescription] = useState('');
   const [externalUrl, setExternalUrl] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
+  const [apiError, setApiError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Validation State
@@ -156,6 +157,7 @@ export default function MaterialFormModal({
       onClose();
     } catch (err) {
       console.error('Error submitting material:', err);
+      setApiError(getErrorMessage(err, 'Gagal menyimpan materi pembelajaran. Silakan coba kembali.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -217,6 +219,12 @@ export default function MaterialFormModal({
             <Tab icon={<IconLink size="18px" />} iconPosition="start" label="Tautan Eksternal (Web)" value="external_link" />
           </Tabs>
         </Box>
+
+        {apiError && (
+          <Alert severity="error" onClose={() => setApiError('')} sx={{ mb: 2.5, borderRadius: '8px' }}>
+            {apiError}
+          </Alert>
+        )}
 
         {/* Form Body */}
         <Form onSubmit={handleSubmit} spacing={2.5}>

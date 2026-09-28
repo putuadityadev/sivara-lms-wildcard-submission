@@ -141,6 +141,17 @@ export async function startExamByTokenApi(token) {
 }
 
 /**
+ * Start a specific student exam with entrance token
+ * @param {string} examId
+ * @param {string} token
+ * @returns {Promise<object>}
+ */
+export async function startStudentExamApi(examId, token = '') {
+  const response = await httpClient.post(`/student-exams/${examId}/start`, { token });
+  return response;
+}
+
+/**
  * Get exam questions for student
  * @param {string} examId
  * @returns {Promise<object>}
@@ -164,10 +175,11 @@ export async function syncExamDraftApi(examId, answers) {
 /**
  * Finalize and submit student's exam
  * @param {string} examId
+ * @param {object} payload
  * @returns {Promise<object>}
  */
-export async function submitStudentExamApi(examId) {
-  const response = await httpClient.post(`/student-exams/${examId}/submit`);
+export async function submitStudentExamApi(examId, payload = {}) {
+  const response = await httpClient.post(`/student-exams/${examId}/submit`, payload);
   return response;
 }
 

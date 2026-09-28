@@ -48,6 +48,7 @@ import {
   updateAssignmentApi,
   deleteAssignmentApi
 } from 'api/assignments';
+import { getErrorMessage } from 'utils/errorMessage';
 
 // Helper: Format Date
 function formatIndoDate(dateStr) {
@@ -464,7 +465,7 @@ export default function AssignmentsPage() {
       await loadAssignments(selectedClass);
     } catch (err) {
       console.error('Error saving assignment:', err);
-      showToast(err.message || 'Gagal menyimpan penugasan', 'error');
+      showToast(getErrorMessage(err, 'Gagal menyimpan penugasan.'), 'error');
     }
   };
 
@@ -573,7 +574,7 @@ export default function AssignmentsPage() {
       }
     } catch (err) {
       console.error('Error saving bulk grades:', err);
-      showToast('Gagal menyimpan nilai massal', 'error');
+      showToast(getErrorMessage(err, 'Gagal menyimpan nilai massal.'), 'error');
     }
   };
 
@@ -633,7 +634,7 @@ export default function AssignmentsPage() {
       showToast(`Nilai untuk ${updatedSubmission.studentName} berhasil disimpan.`);
     } catch (err) {
       console.error('Error saving single grade:', err);
-      showToast('Gagal menyimpan nilai siswa', 'error');
+      showToast(getErrorMessage(err, 'Gagal menyimpan nilai siswa.'), 'error');
     }
   };
 
@@ -653,7 +654,7 @@ export default function AssignmentsPage() {
       showToast(`Tugas "${assignment.title}" telah dihapus.`, 'info');
     } catch (err) {
       console.error('Error deleting assignment:', err);
-      showToast('Gagal menghapus penugasan', 'error');
+      showToast(getErrorMessage(err, 'Gagal menghapus penugasan.'), 'error');
     }
   };
 

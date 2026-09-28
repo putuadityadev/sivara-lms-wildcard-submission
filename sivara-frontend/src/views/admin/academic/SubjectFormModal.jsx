@@ -1,15 +1,15 @@
-// ==============================|| SUBJECT FORM MODAL ||============================== //
-
 import { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
 
 // material-ui
 import Box from '@mui/material/Box';
+import Alert from '@mui/material/Alert';
 
 // project imports
 import Modal from 'ui-component/extended/Modal';
 import { Form, FormRow, FormField, FormActions } from 'ui-component/extended/Form';
 import useConfig from 'hooks/useConfig';
+import { getErrorMessage } from 'utils/errorMessage';
 
 const SUBJECT_CATEGORIES = [
   'Wajib Nasional',
@@ -38,6 +38,7 @@ export default function SubjectFormModal({
   });
 
   const [errors, setErrors] = useState({});
+  const [apiError, setApiError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -61,6 +62,7 @@ export default function SubjectFormModal({
       });
     }
     setErrors({});
+    setApiError('');
   }, [subjectToEdit, open]);
 
   const handleChange = (field, value) => {
@@ -68,12 +70,31 @@ export default function SubjectFormModal({
     if (errors[field]) {
       setErrors((prev) => ({ ...prev, [field]: '' }));
     }
+    if (apiError) setApiError('');
   };
 
   const validate = () => {
     const newErrors = {};
-    if (!formData.code.trim()) newErrors.code = 'Kode mata pelajaran wajib diisi';
-    if (!formData.name.trim()) newErrors.name = 'Nama mata pelajaran wajib diisi';
+    const codeTrimmed = formData.code.trim();
+    const nameTrimmed = formData.name.trim();
+
+    if (!codeTrimmed) {
+      newErrors.code = 'Kode mata pelajaran wajib diisi (contoh: MTK, IPA)';
+    } else if (codeTrimmed.length > 15) {
+      newErrors.code = 'Kode mata pelajaran maksimal 15 karakter';
+    }
+
+    if (!nameTrimmed) {
+      newErrors.name = 'Nama mata pelajaran wajib diisi';
+    } else if (nameTrimmed.length < 3) {
+      newErrors.name = 'Nama mata pelajaran minimal 3 karakter';
+    }
+
+    const kktpNum = Number(formData.kktp);
+    if (!kktpNum || kktpNum < 0 || kktpNum > 100) {
+      newErrors.kktp = 'Standar kelulusan KKTP harus antara 0 hingga 100';
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -83,6 +104,7 @@ export default function SubjectFormModal({
     if (!validate()) return;
 
     setIsSubmitting(true);
+    setApiError('');
     try {
       const type =
         formData.category === 'Muatan Lokal'
@@ -106,6 +128,7 @@ export default function SubjectFormModal({
       onClose();
     } catch (err) {
       console.error('Error submitting subject form:', err);
+      setApiError(getErrorMessage(err, 'Gagal menyimpan mata pelajaran. Silakan coba kembali.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -126,6 +149,11 @@ export default function SubjectFormModal({
       sx={{ borderRadius: `${borderRadius}px` }}
     >
       <Box sx={{ pt: 1, pb: 1 }}>
+        {apiError && (
+          <Alert severity="error" onClose={() => setApiError('')} sx={{ mb: 2, borderRadius: '8px' }}>
+            {apiError}
+          </Alert>
+        )}
         <Form onSubmit={handleSubmit} spacing={2.5}>
           <FormRow spacing={2}>
             <FormField

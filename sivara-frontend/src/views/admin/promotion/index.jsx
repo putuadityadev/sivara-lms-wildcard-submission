@@ -74,6 +74,7 @@ import {
   getPromotionEligibilityApi,
   executePromotionApi
 } from 'api/adminAcademic';
+import { getErrorMessage } from 'utils/errorMessage';
 
 /**
  * Smart target class generator that cleanly replaces only the grade number.
@@ -376,7 +377,7 @@ export default function PromotionPage() {
       loadData();
     } catch (err) {
       console.error('Execution error:', err);
-      showToast(err?.response?.data?.message || 'Gagal mengeksekusi kenaikan kelas', 'error');
+      showToast(getErrorMessage(err, 'Gagal mengeksekusi kenaikan kelas. Periksa kembali konfigurasi data.'), 'error');
     } finally {
       setExecuting(false);
     }

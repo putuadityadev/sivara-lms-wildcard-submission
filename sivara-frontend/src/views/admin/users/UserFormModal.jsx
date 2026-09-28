@@ -1,6 +1,4 @@
-// ==============================|| USER CREATE / EDIT MODAL (CLEAN & STANDARDIZED WITH TEACHER FORM PATTERN) ||============================== //
-
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import PropTypes from 'prop-types';
 
 // material-ui
@@ -12,6 +10,7 @@ import Alert from '@mui/material/Alert';
 import Modal from 'ui-component/extended/Modal';
 import { Form, FormRow, FormField, FormActions } from 'ui-component/extended/Form';
 import useConfig from 'hooks/useConfig';
+import { getErrorMessage } from 'utils/errorMessage';
 
 const DEFAULT_CLASSES = [
   { id: '7-A', label: 'Kelas 7-A' },
@@ -105,25 +104,27 @@ export default function UserFormModal({
 
   // Sync state on open/edit
   useEffect(() => {
+    const cleanValue = (val) => (!val || val === '-' ? '' : val);
+
     if (userToEdit) {
       setFormData({
-        name: userToEdit.name || userToEdit.fullName || '',
+        name: cleanValue(userToEdit.name || userToEdit.fullName),
         gender: userToEdit.gender || 'L',
-        email: userToEdit.email || '',
-        phone: userToEdit.phone || userToEdit.phoneNumber || '',
-        nis: userToEdit.nis || userToEdit.IDNumber || '',
-        nisn: userToEdit.nisn || '',
+        email: cleanValue(userToEdit.email),
+        phone: cleanValue(userToEdit.phone || userToEdit.phoneNumber),
+        nis: cleanValue(userToEdit.nis || userToEdit.IDNumber),
+        nisn: cleanValue(userToEdit.nisn),
         rombelId: userToEdit.rombelId || userToEdit.classId || '',
-        parentName: userToEdit.parentName || '',
-        parentPhone: userToEdit.parentPhone || '',
-        address: userToEdit.address || '',
-        nip: userToEdit.nip || userToEdit.IDNumber || '',
-        nuptk: userToEdit.nuptk || '',
+        parentName: cleanValue(userToEdit.parentName),
+        parentPhone: cleanValue(userToEdit.parentPhone),
+        address: cleanValue(userToEdit.address),
+        nip: cleanValue(userToEdit.nip || userToEdit.IDNumber),
+        nuptk: cleanValue(userToEdit.nuptk),
         subject: userToEdit.subject || (userToEdit.subjects?.[0]) || subjectList[0] || 'Ilmu Pengetahuan Alam (IPA)',
         employmentType: userToEdit.employmentType || 'PNS',
         teachingHours: userToEdit.teachingHours || 24,
         homeroomClass: userToEdit.homeroomClass ? userToEdit.homeroomClass.replace('Kelas ', '') : '',
-        roleTitle: userToEdit.roleTitle || '',
+        roleTitle: cleanValue(userToEdit.roleTitle),
         department: userToEdit.department || departmentList[0] || 'Tata Usaha & Kepegawaian',
         accessLevel: userToEdit.accessLevel || 'Staff Admin'
       });
@@ -163,21 +164,37 @@ export default function UserFormModal({
 
   const validate = () => {
     const newErrors = {};
-    if (!formData.name.trim()) newErrors.name = 'Nama lengkap wajib diisi';
-    if (!formData.email.trim()) {
+    const trimmedName = (formData.name || '').trim();
+    const trimmedEmail = (formData.email || '').trim();
+
+    if (!trimmedName) {
+      newErrors.name = 'Nama lengkap wajib diisi minimal 2 karakter';
+    } else if (trimmedName.length < 2) {
+      newErrors.name = 'Nama lengkap terlalu pendek (minimal 2 karakter)';
+    }
+
+    if (!trimmedEmail) {
       newErrors.email = 'Email resmi sekolah wajib diisi';
-    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = 'Format email tidak valid';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      newErrors.email = 'Format alamat email tidak valid (contoh: guru@sekolah.sch.id)';
     }
 
     if (userType === 'student') {
-      if (!formData.nis.trim()) newErrors.nis = 'NIS wajib diisi';
+      if (!String(formData.nis || '').trim()) {
+        newErrors.nis = 'Nomor Induk Siswa (NIS) wajib diisi';
+      }
     } else if (userType === 'teacher') {
-      if (!formData.subject.trim()) newErrors.subject = 'Mata pelajaran wajib dipilih';
+      if (!String(formData.subject || '').trim()) {
+        newErrors.subject = 'Mata pelajaran utama wajib dipilih';
+      }
     } else if (userType === 'principal') {
-      if (!formData.nip.trim()) newErrors.nip = 'NIP Kepala Sekolah wajib diisi';
+      if (!String(formData.nip || '').trim()) {
+        newErrors.nip = 'NIP Kepala Sekolah wajib diisi';
+      }
     } else if (userType === 'staff') {
-      if (!formData.roleTitle.trim()) newErrors.roleTitle = 'Jabatan staf wajib diisi';
+      if (!String(formData.roleTitle || '').trim()) {
+        newErrors.roleTitle = 'Nama jabatan staf wajib diisi';
+      }
     }
 
     setErrors(newErrors);
@@ -200,7 +217,9 @@ export default function UserFormModal({
 
       const payload = {
         ...formData,
-        fullName: formData.name,
+        fullName: formData.name.trim(),
+        email: formData.email.trim(),
+        department: userType === 'staff' ? formData.department : undefined,
         className: userType === 'student' ? className : undefined,
         homeroomClass:
           userType === 'teacher' && formData.homeroomClass ? `Kelas ${formData.homeroomClass}` : null,
@@ -214,7 +233,7 @@ export default function UserFormModal({
       await onSaveUser(payload, userToEdit?.id);
       onClose();
     } catch (err) {
-      setApiError(err?.response?.data?.message || err?.message || 'Gagal menyimpan data pengguna');
+      setApiError(getErrorMessage(err, 'Gagal menyimpan data pengguna. Silakan periksa kembali formulir Anda.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -243,10 +262,16 @@ export default function UserFormModal({
     }))
   ];
 
-  const subjectOptions = subjectList.map((sub) => ({
-    value: sub,
-    label: sub
-  }));
+  const subjectOptions = useMemo(() => {
+    const list = [...subjectList];
+    if (formData.subject && !list.includes(formData.subject)) {
+      list.unshift(formData.subject);
+    }
+    return list.map((sub) => ({
+      value: sub,
+      label: sub
+    }));
+  }, [subjectList, formData.subject]);
 
   const employmentOptions = [
     { value: 'PNS', label: 'PNS (Aparatur Sipil Negara)' },

@@ -36,6 +36,7 @@ import {
   submitAssignmentApi
 } from 'api/assignments';
 import useAuth from 'hooks/useAuth';
+import { getErrorMessage } from 'utils/errorMessage';
 
 // Helper: Format Date
 function formatIndoDate(dateStr) {
@@ -197,8 +198,8 @@ export default function StudentAssignments() {
       await loadStudentAssignments();
     } catch (err) {
       console.error('Error submitting assignment:', err);
-      const msg = err?.response?.data?.message || err?.message || 'Gagal mengumpulkan tugas. Silakan coba kembali.';
-      setToastMessage(Array.isArray(msg) ? msg.join(', ') : msg);
+      const msg = getErrorMessage(err, 'Gagal mengumpulkan tugas. Silakan coba kembali.');
+      setToastMessage(msg);
       setToastSeverity('error');
     }
   };

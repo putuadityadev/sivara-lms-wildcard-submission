@@ -37,7 +37,8 @@ import {
   IconEye,
   IconCalendarTime,
   IconBook,
-  IconUsers
+  IconUsers,
+  IconSparkles
 } from '@tabler/icons-react';
 
 // project components
@@ -52,7 +53,8 @@ import useConfig from 'hooks/useConfig';
 
 import {
   getMonitoringCoursesApi,
-  getCourseSessionsApi
+  getCourseSessionsApi,
+  generateCourseSessionsApi
 } from 'api/adminMonitoring';
 import { getClassesApi, getSubjectsApi } from 'api/adminAcademic';
 
@@ -85,9 +87,27 @@ export default function AdminMonitoringKbm() {
 
   // Toast
   const [toast, setToast] = useState({ open: false, message: '', severity: 'success', key: 0 });
+  const [isGeneratingAdmin, setIsGeneratingAdmin] = useState(false);
   const showToast = useCallback((message, severity = 'success') => {
     setToast({ open: true, message, severity, key: Date.now() });
   }, []);
+
+  const handleGenerateSessionsForAdmin = async () => {
+    if (!activeCourse) return;
+    setIsGeneratingAdmin(true);
+    try {
+      await generateCourseSessionsApi(activeCourse.id);
+      showToast('14 Sesi KBM berhasil digenerate otomatis untuk kelas ini!', 'success');
+      const res = await getCourseSessionsApi(activeCourse.id);
+      const data = res?.data || res || [];
+      setSessions(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('Failed to generate sessions:', err);
+      showToast(err?.message || 'Gagal generate sesi KBM', 'error');
+    } finally {
+      setIsGeneratingAdmin(false);
+    }
+  };
 
   // 1. Initial Load: Classes, Subjects, Courses
   useEffect(() => {
@@ -457,18 +477,31 @@ export default function AdminMonitoringKbm() {
                 <TableRow>
                   <TableCell colSpan={6} sx={{ py: 6, textAlign: 'center' }}>
                     <Avatar
-                      sx={{ width: 44, height: 44, mx: 'auto', mb: 1.5, bgcolor: 'grey.100', color: 'text.secondary' }}
+                      sx={{ width: 48, height: 48, mx: 'auto', mb: 1.5, bgcolor: 'secondary.lighter', color: 'secondary.main' }}
                     >
-                      <IconCalendarTime size="22px" />
+                      <IconSparkles size="24px" />
                     </Avatar>
                     <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'text.primary', mb: 0.5 }}>
-                      Tidak Ada Sesi
+                      Belum Ada Sesi Pertemuan
                     </Typography>
-                    <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.8125rem' }}>
+                    <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.8125rem', mb: 2 }}>
                       {searchQuery
                         ? 'Tidak ada sesi yang cocok dengan pencarian.'
-                        : 'Belum ada sesi KBM yang tercatat untuk course ini.'}
+                        : 'Belum ada sesi KBM yang tercatat untuk course ini. Anda dapat menyusun 14 sesi pertemuan otomatis.'}
                     </Typography>
+                    {!searchQuery && activeCourse && (
+                      <Button
+                        variant="contained"
+                        color="secondary"
+                        size="small"
+                        disabled={isGeneratingAdmin}
+                        startIcon={isGeneratingAdmin ? <CircularProgress size={16} color="inherit" /> : <IconSparkles size="16px" />}
+                        onClick={handleGenerateSessionsForAdmin}
+                        sx={{ fontWeight: 700, borderRadius: `${borderRadius}px` }}
+                      >
+                        {isGeneratingAdmin ? 'Menyusun Sesi...' : 'Generate 14 Sesi KBM'}
+                      </Button>
+                    )}
                   </TableCell>
                 </TableRow>
               ) : (

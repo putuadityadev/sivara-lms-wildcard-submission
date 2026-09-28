@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 
 // project imports
 import Loadable from 'ui-component/Loadable';
@@ -79,6 +79,7 @@ function RoleHomeDispatcher() {
  */
 function RoleRedirectDispatcher({ feature }) {
   const { user, role, isLoading } = useAuth();
+  const location = useLocation();
   if (isLoading) return null;
   const userRole = role || ROLES.TEACHER;
 
@@ -116,7 +117,7 @@ function RoleRedirectDispatcher({ feature }) {
   };
 
   const target = featureMap[feature]?.[userRole] || user?.homePath || `/${userRole}/dashboard`;
-  return <Navigate to={target} replace />;
+  return <Navigate to={`${target}${location.search}`} replace />;
 }
 
 const MainRoutes = {

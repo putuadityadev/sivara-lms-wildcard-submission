@@ -148,21 +148,29 @@ export default function ImportExamQuestionsModal({
           throw new Error('Berkas CSV kosong atau tidak memiliki baris data soal.');
         }
 
-        // Header Detection & Dynamic Column Mapping
-        const rawHeaders = rows[0].map((h) => h.trim().toLowerCase());
-        const findCol = (keywords, fallbackIdx) => {
-          const found = rawHeaders.findIndex((h) => keywords.some((k) => h.includes(k)));
-          return found !== -1 ? found : fallbackIdx;
+        // Header Detection & Dynamic Column Mapping using exact/strict regexes
+        const rawHeaders = rows[0];
+        const cleanHeaders = rawHeaders.map((h) =>
+          h.trim().toLowerCase().replace(/[\s_-]+/g, ' ')
+        );
+
+        const findIdx = (regexes, fallback) => {
+          for (const re of regexes) {
+            const idx = cleanHeaders.findIndex((h) => re.test(h));
+            if (idx !== -1) return idx;
+          }
+          return fallback;
         };
 
-        const typeCol = findCol(['tipe', 'type', 'jenis'], 1);
-        const textCol = findCol(['pertanyaan', 'soal', 'tanya', 'question'], 2);
-        const optACol = findCol(['pilihan a', 'opsi a', 'jawaban a', 'a'], 3);
-        const optBCol = findCol(['pilihan b', 'opsi b', 'jawaban b', 'b'], 4);
-        const optCCol = findCol(['pilihan c', 'opsi c', 'jawaban c', 'c'], 5);
-        const optDCol = findCol(['pilihan d', 'opsi d', 'jawaban d', 'd'], 6);
-        const keyCol  = findCol(['kunci', 'jawaban', 'key', 'answer', 'correct'], 7);
-        const pointCol = findCol(['poin', 'point', 'bobot', 'nilai', 'weight'], 8);
+        const typeCol = findIdx([/^(tipe|jenis|type)(\s+soal)?$/i, /^tipe$/i], 1);
+        const textCol = findIdx([/^(pertanyaan|soal|butir\s+soal|isi\s+soal|question|text)$/i], 2);
+        const optACol = findIdx([/^(pilihan|opsi|jawaban)\s*a$/i, /^opsi\s*a$/i, /^a$/i], 3);
+        const optBCol = findIdx([/^(pilihan|opsi|jawaban)\s*b$/i, /^opsi\s*b$/i, /^b$/i], 4);
+        const optCCol = findIdx([/^(pilihan|opsi|jawaban)\s*c$/i, /^opsi\s*c$/i, /^c$/i], 5);
+        const optDCol = findIdx([/^(pilihan|opsi|jawaban)\s*d$/i, /^opsi\s*d$/i, /^d$/i], 6);
+        const optECol = findIdx([/^(pilihan|opsi|jawaban)\s*e$/i, /^opsi\s*e$/i, /^e$/i], -1);
+        const keyCol  = findIdx([/^(kunci|kunci\s+jawaban|jawaban\s+benar|key|correct(\s+answer)?)$/i], 7);
+        const pointCol = findIdx([/^(bobot|poin|point|nilai|skor|score|weight)(\s+nilai)?$/i], 8);
 
         const dataRows = rows.slice(1);
         const mappedList = [];
@@ -174,31 +182,36 @@ export default function ImportExamQuestionsModal({
           const rawType = (cols[typeCol] || cols[1] || '').toLowerCase();
           const isEssay = rawType.includes('esai') || rawType.includes('essay') || rawType.includes('uraian');
 
-          const optA = (cols[optACol] || cols[3] || '').trim();
-          const optB = (cols[optBCol] || cols[4] || '').trim();
-          const optC = (cols[optCCol] || cols[5] || '').trim();
-          const optD = (cols[optDCol] || cols[6] || '').trim();
+          const optA = (optACol !== -1 && cols[optACol] !== undefined ? cols[optACol] : cols[3] || '').trim();
+          const optB = (optBCol !== -1 && cols[optBCol] !== undefined ? cols[optBCol] : cols[4] || '').trim();
+          const optC = (optCCol !== -1 && cols[optCCol] !== undefined ? cols[optCCol] : cols[5] || '').trim();
+          const optD = (optDCol !== -1 && cols[optDCol] !== undefined ? cols[optDCol] : cols[6] || '').trim();
+          const optE = (optECol !== -1 && cols[optECol] !== undefined ? cols[optECol] : '').trim();
+
           const rawKey = (cols[keyCol] || cols[7] || '').trim();
           const rawPoints = (cols[pointCol] || cols[8] || '').trim();
 
           const points = Number(rawPoints) || (isEssay ? 20 : 10);
 
           let correctAnswerIdx = 0;
-          const keyUpper = rawKey.toUpperCase();
+          const keyUpper = rawKey.toUpperCase().trim();
           if (keyUpper.startsWith('A') || keyUpper === '1') correctAnswerIdx = 0;
           else if (keyUpper.startsWith('B') || keyUpper === '2') correctAnswerIdx = 1;
           else if (keyUpper.startsWith('C') || keyUpper === '3') correctAnswerIdx = 2;
           else if (keyUpper.startsWith('D') || keyUpper === '4') correctAnswerIdx = 3;
+          else if (keyUpper.startsWith('E') || keyUpper === '5') correctAnswerIdx = 4;
 
+          const baseOptions = optE ? [optA, optB, optC, optD, optE] : [optA, optB, optC, optD];
           const options = isEssay
             ? []
-            : [optA, optB, optC, optD].map((o, oIdx) => o || `Pilihan ${String.fromCharCode(65 + oIdx)}`);
+            : baseOptions.map((o, oIdx) => o || `Pilihan ${String.fromCharCode(65 + oIdx)}`);
 
           const isValidMC = !isEssay && options.every((o) => o && o.trim() !== '');
           const isValidEssay = isEssay && Boolean(questionText);
 
           mappedList.push({
             id: 'imp_' + Date.now() + '_' + idx,
+            number: idx + 1,
             type: isEssay ? 'essay' : 'multiple_choice',
             text: questionText,
             options,

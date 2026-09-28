@@ -23,6 +23,7 @@ import { IconAlertTriangle, IconUserMinus } from '@tabler/icons-react';
 // project imports
 import { deleteClassEnrollmentApi } from 'api/adminAcademic';
 import useConfig from 'hooks/useConfig';
+import { getErrorMessage } from 'utils/errorMessage';
 
 export default function RemoveStudentDialog({
   open,
@@ -50,11 +51,7 @@ export default function RemoveStudentDialog({
       onClose();
     } catch (err) {
       console.error('Error removing student from class:', err);
-      const msg =
-        err?.response?.data?.message ||
-        err?.message ||
-        'Gagal mengeluarkan siswa dari rombel.';
-      setErrorMsg(Array.isArray(msg) ? msg.join(', ') : msg);
+      setErrorMsg(getErrorMessage(err, 'Gagal mengeluarkan siswa dari rombel.'));
     } finally {
       setIsDeleting(false);
     }

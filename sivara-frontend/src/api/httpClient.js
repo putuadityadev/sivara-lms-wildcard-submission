@@ -30,6 +30,7 @@
  */
 
 import axios from 'axios';
+import { getErrorMessage } from '../utils/errorMessage';
 
 // ==============================|| STORAGE KEYS ||============================== //
 
@@ -67,8 +68,11 @@ const BASE_URL = '/api';
 
 export class ApiError extends Error {
   constructor(message, statusCode, originalError = null, errors = null) {
-    super(message);
+    const humanized = getErrorMessage(message || originalError, 'Terjadi kendala pada komunikasi server.');
+    super(humanized);
     this.name = 'ApiError';
+    this.message = humanized;
+    this.friendlyMessage = humanized;
     this.statusCode = statusCode;
     this.status = statusCode;
     this.originalError = originalError;
@@ -263,40 +267,12 @@ httpClient.interceptors.response.use(
       message = error.message;
     }
 
-    // Translate raw technical messages to user-friendly Indonesian
-    const combined = Array.isArray(errorsList) && errorsList.length > 0
-      ? errorsList.join('; ')
-      : typeof message === 'string'
-        ? message
-        : '';
-    const lower = combined.toLowerCase();
-
-    let friendlyMessage = message;
-    if (lower.includes('should not exist')) {
-      friendlyMessage = 'Format data tidak sesuai (terdapat parameter yang tidak dikenali).';
-    } else if (lower.includes('cannot delete your own account')) {
-      friendlyMessage = 'Anda tidak dapat menghapus akun Anda sendiri.';
-    } else if (lower.includes('already exists') || lower.includes('duplicate key') || lower.includes('duplicate entry')) {
-      if (lower.includes('email')) {
-        friendlyMessage = 'Alamat email tersebut sudah terdaftar di sistem.';
-      } else if (lower.includes('idnumber') || lower.includes('nip') || lower.includes('nis')) {
-        friendlyMessage = 'Nomor identitas (NIP/NIS) sudah terdaftar di sistem.';
-      } else {
-        friendlyMessage = 'Data dengan identitas tersebut sudah terdaftar di sistem.';
-      }
-    } else if (lower.includes('must have at least 2 characters') || lower.includes('name cannot be empty')) {
-      friendlyMessage = 'Nama lengkap wajib diisi minimal 2 karakter.';
-    } else if (lower.includes('please provide valid email') || lower.includes('must be an email')) {
-      friendlyMessage = 'Format alamat email tidak valid.';
-    } else if (lower.includes('password must contain') || lower.includes('password cannot be empty')) {
-      friendlyMessage = 'Kata sandi harus minimal 8 karakter dengan kombinasi huruf besar, huruf kecil, angka, dan karakter khusus.';
-    } else if (lower.includes('forbidden') || statusCode === 403) {
-      friendlyMessage = 'Anda tidak memiliki hak akses untuk melakukan tindakan ini.';
-    } else if (statusCode === 404) {
-      friendlyMessage = 'Data tidak ditemukan di server.';
-    } else if (statusCode >= 500) {
-      friendlyMessage = 'Terjadi kendala pada server. Silakan coba beberapa saat lagi.';
-    }
+    const friendlyMessage = getErrorMessage(
+      error,
+      statusCode >= 500
+        ? 'Terjadi kendala pada server. Silakan coba beberapa saat lagi.'
+        : 'Terjadi kesalahan pada sistem.'
+    );
 
     return Promise.reject(
       new ApiError(friendlyMessage, statusCode, error, errorsList)

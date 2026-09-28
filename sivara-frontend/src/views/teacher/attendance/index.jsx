@@ -35,7 +35,8 @@ import {
   IconHistory,
   IconEdit,
   IconSwitchHorizontal,
-  IconCalendarPlus
+  IconCalendarPlus,
+  IconSparkles
 } from '@tabler/icons-react';
 
 // project imports
@@ -58,7 +59,7 @@ import {
 } from 'utils/courseScheduleUtils';
 
 // API Services
-import { getMyCoursesApi, getCourseSessionsApi } from 'api/courses';
+import { getMyCoursesApi, getCourseSessionsApi, generateCourseSessionsApi } from 'api/courses';
 import {
   getSessionAttendanceApi,
   recordBulkAttendanceApi,
@@ -111,6 +112,7 @@ export default function AttendancePage() {
   // Validation & Modal State
   const [validationErrors, setValidationErrors] = useState([]);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+  const [isGeneratingSessions, setIsGeneratingSessions] = useState(false);
 
   // Tab State: 0 = Isi Presensi, 1 = Riwayat Pertemuan
   const [activeTab, setActiveTab] = useState(0);
@@ -298,6 +300,42 @@ export default function AttendancePage() {
     setToastMessage('Semua siswa berhasil ditandai Hadir');
     setToastSeverity('info');
     setToastOpen(true);
+  };
+
+  const handleAutoGenerateSessionsFromAttendance = async () => {
+    if (!selectedClassId) return;
+    setIsGeneratingSessions(true);
+    try {
+      await generateCourseSessionsApi(selectedClassId);
+      setToastMessage('14 Sesi KBM berhasil disusun otomatis!');
+      setToastSeverity('success');
+      setToastOpen(true);
+      const response = await getCourseSessionsApi(selectedClassId);
+      if (Array.isArray(response) && response.length > 0) {
+        const transformedSessions = response.map((s, idx) => {
+          const sNum = s.sessionNumber ?? s.number ?? s.session_number ?? (idx + 1);
+          return {
+            id: s.id,
+            number: sNum,
+            sessionNumber: sNum,
+            title: s.title || `Pertemuan Ke-${sNum}`,
+            topic: s.topic,
+            date: s.date,
+            status: (s.status || 'pending').toLowerCase(),
+            summary: s.attendanceSummary || null
+          };
+        });
+        setSessions(transformedSessions);
+        setSelectedSessionId(transformedSessions[0]?.id || '');
+      }
+    } catch (err) {
+      console.error('Failed to auto-generate sessions in attendance:', err);
+      setToastMessage(err?.message || 'Gagal menyusun sesi pertemuan');
+      setToastSeverity('error');
+      setToastOpen(true);
+    } finally {
+      setIsGeneratingSessions(false);
+    }
   };
 
   // Save Attendance Trigger (Validates completeness)
@@ -828,6 +866,36 @@ export default function AttendancePage() {
                       </Typography>
                       <Typography variant="body2" sx={{ color: 'grey.800', fontSize: '0.85rem' }}>
                         Pertemuan yang dipilih adalah <strong>Pertemuan Ke-{currentSession.number} ({formatIndoDate(currentSession.date)})</strong>, sedangkan hari ini adalah <strong>{getTodayDayNameIndo()}, {getTodayFormattedIndo()}</strong>. Pastikan data kehadiran siswa yang dimasukkan sudah benar sebelum disimpan.
+                      </Typography>
+                    </Box>
+                  </Alert>
+                )}
+
+                {/* Empty Sessions Banner with 1-click CTA */}
+                {sessions.length === 0 && !loadingSessions && (
+                  <Alert
+                    severity="warning"
+                    sx={{ mb: 3, borderRadius: '8px', border: '1px solid #ffe0b2' }}
+                    action={
+                      <Button
+                        color="secondary"
+                        variant="contained"
+                        size="small"
+                        disabled={isGeneratingSessions}
+                        startIcon={isGeneratingSessions ? <CircularProgress size={14} color="inherit" /> : <IconSparkles size={16} />}
+                        onClick={handleAutoGenerateSessionsFromAttendance}
+                        sx={{ fontWeight: 700 }}
+                      >
+                        {isGeneratingSessions ? 'Menyusun...' : 'Susun 14 Sesi KBM'}
+                      </Button>
+                    }
+                  >
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#e65100' }}>
+                        Belum Ada Sesi Pertemuan
+                      </Typography>
+                      <Typography variant="body2" sx={{ color: 'grey.800', fontSize: '0.85rem' }}>
+                        Kelas <strong>{currentClass?.name}</strong> belum memiliki sesi pertemuan KBM yang tercatat. Klik tombol di samping untuk menyusun 14 sesi otomatis sesuai jadwal semester.
                       </Typography>
                     </Box>
                   </Alert>

@@ -23,6 +23,7 @@ import { IconUserPlus, IconUserCheck, IconSchool, IconId } from '@tabler/icons-r
 import Modal from 'ui-component/extended/Modal';
 import { getEligibleStudentsForClassApi, createClassEnrollmentApi } from 'api/adminAcademic';
 import useConfig from 'hooks/useConfig';
+import { getErrorMessage } from 'utils/errorMessage';
 
 export default function EnrollStudentModal({
   open,
@@ -119,11 +120,7 @@ export default function EnrollStudentModal({
       onClose();
     } catch (err) {
       console.error('Error enrolling student:', err);
-      const msg =
-        err?.response?.data?.message ||
-        err?.message ||
-        'Gagal mendaftarkan siswa ke rombongan belajar.';
-      setErrorMsg(Array.isArray(msg) ? msg.join(', ') : msg);
+      setErrorMsg(getErrorMessage(err, 'Gagal mendaftarkan siswa ke rombongan belajar.'));
     } finally {
       setIsSubmitting(false);
     }

@@ -20,6 +20,7 @@ import useConfig from 'hooks/useConfig';
 import { formatCourseScheduleTime, isCourseScheduledToday } from 'utils/courseScheduleUtils';
 import MaterialsTab from './MaterialsTab';
 import EmptyState from 'ui-component/cards/EmptyState';
+import { getErrorMessage } from 'utils/errorMessage';
 
 // API Services
 import { getMyCoursesApi, getCourseSessionsApi } from 'api/courses';
@@ -329,7 +330,7 @@ export default function MaterialsPage() {
       await loadClassSessionsAndMaterials(currentClass.id);
     } catch (err) {
       console.error('Error saving material:', err);
-      showToast(err.message || 'Gagal menyimpan materi ke server', 'error');
+      showToast(getErrorMessage(err, 'Gagal menyimpan materi ke server.'), 'error');
     }
   };
 
@@ -341,7 +342,7 @@ export default function MaterialsPage() {
       await loadClassSessionsAndMaterials(currentClass.id);
     } catch (err) {
       console.error('Error deleting material:', err);
-      showToast(err.message || 'Gagal menghapus materi', 'error');
+      showToast(getErrorMessage(err, 'Gagal menghapus materi.'), 'error');
     }
   };
 

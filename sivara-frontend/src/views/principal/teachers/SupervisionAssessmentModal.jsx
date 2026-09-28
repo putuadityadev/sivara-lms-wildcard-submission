@@ -34,6 +34,7 @@ import Modal from 'ui-component/extended/Modal';
 import { Form, FormRow, FormField, FormActions } from 'ui-component/extended/Form';
 import useConfig from 'hooks/useConfig';
 import { updateSupervisionApi } from 'api/supervision';
+import { getErrorMessage } from 'utils/errorMessage';
 
 export default function SupervisionAssessmentModal({
   open,
@@ -183,7 +184,7 @@ export default function SupervisionAssessmentModal({
       onClose();
     } catch (err) {
       console.error('Failed to save assessment to database:', err);
-      setErrorMessage(err.message || 'Gagal menyimpan hasil penilaian ke server. Silakan coba kembali.');
+      setErrorMessage(getErrorMessage(err, 'Gagal menyimpan hasil penilaian ke server. Silakan coba kembali.'));
     } finally {
       setIsSubmitting(false);
     }

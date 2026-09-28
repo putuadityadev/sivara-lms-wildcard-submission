@@ -47,6 +47,7 @@ import {
 } from 'api/adminAcademic';
 import { getTeachersApi } from 'api/adminUsers';
 import { ACADEMIC_YEAR_EVENTS } from 'contexts/AcademicYearContext';
+import { DAY_NAMES_INDO } from 'utils/courseScheduleUtils';
 
 export default function AdminAcademic() {
   const theme = useTheme();
@@ -80,6 +81,7 @@ export default function AdminAcademic() {
   const [isCellModalOpen, setIsCellModalOpen] = useState(false);
   const [cellSubject, setCellSubject] = useState(null);
   const [cellClass, setCellClass] = useState(null);
+  const [cellExistingPlot, setCellExistingPlot] = useState(null);
   const [currentCellTeacherId, setCurrentCellTeacherId] = useState('');
 
   // Class Form Modal
@@ -200,22 +202,38 @@ export default function AdminAcademic() {
       setSubjects(normalizedSubjects);
       setTeachers(normalizedTeachers);
 
+      const normalizePlottingsList = (rawCourses) => {
+        return (rawCourses || [])
+          .filter((course) => Boolean(course.teacher_id))
+          .map((course) => {
+            const primarySchedule = course.schedules?.[0];
+            const scheduleDisplay = primarySchedule
+              ? `${DAY_NAMES_INDO[primarySchedule.dayOfWeek] || primarySchedule.dayOfWeek} • ${primarySchedule.startTime?.substring(0, 5)} - ${primarySchedule.endTime?.substring(0, 5)}`
+              : course.schedule || '';
+
+            return {
+              id: course.id,
+              teacherId: course.teacher_id,
+              teacherName: course.teacher?.fullName || '',
+              subjectId: course.subject_id,
+              subjectName: course.subject?.name || '',
+              classId: course.class_id,
+              className: course.class?.name || '',
+              weeklyHours: 4,
+              schedules: course.schedules || [],
+              schedule: scheduleDisplay,
+              dayOfWeek: primarySchedule?.dayOfWeek || '',
+              startTime: primarySchedule?.startTime?.substring(0, 5) || course.time_start?.substring(0, 5) || '',
+              endTime: primarySchedule?.endTime?.substring(0, 5) || course.time_end?.substring(0, 5) || '',
+              room: primarySchedule?.room || course.room || ''
+            };
+          });
+      };
+
       // 3. Load plottings (courses) for this academic year
       if (activeYear?.id) {
         const rawCourses = await getCoursesByAcademicYearApi(activeYear.id);
-        const normalizedPlottings = (rawCourses || [])
-          .filter((course) => Boolean(course.teacher_id))
-          .map((course) => ({
-            id: course.id,
-            teacherId: course.teacher_id,
-            teacherName: course.teacher?.fullName || '',
-            subjectId: course.subject_id,
-            subjectName: course.subject?.name || '',
-            classId: course.class_id,
-            className: course.class?.name || '',
-            weeklyHours: 4
-          }));
-        setPlottings(normalizedPlottings);
+        setPlottings(normalizePlottingsList(rawCourses));
       }
     } catch (err) {
       console.error('Error loading academic data:', err);
@@ -284,12 +302,13 @@ export default function AdminAcademic() {
     if (!subject || !classItem) return;
     setCellSubject(subject);
     setCellClass(classItem);
+    setCellExistingPlot(existingPlot || null);
     setCurrentCellTeacherId(existingPlot ? existingPlot.teacherId : '');
     setIsCellModalOpen(true);
   };
 
   // 3. Save Cell Assignment (supports single cell and apply to all classes in grade)
-  const handleSaveCellAssignment = async ({ subjectId, classId, teacherId, applyToAllInGrade }) => {
+  const handleSaveCellAssignment = async ({ subjectId, classId, teacherId, applyToAllInGrade, schedule }) => {
     if (!academicPeriod.id) {
       showToast('Silakan pilih atau buat Tahun Ajaran aktif terlebih dahulu.', 'warning');
       return;
@@ -302,13 +321,21 @@ export default function AdminAcademic() {
     if (!teacherObj || !subjectObj) return;
 
     try {
+      const schedulePayload = {
+        day_of_week: schedule?.dayOfWeek || null,
+        start_time: schedule?.startTime || null,
+        end_time: schedule?.endTime || null,
+        room: schedule?.room || null
+      };
+
       if (applyToAllInGrade && classObj) {
         const targetClasses = classes.filter((c) => c.grade === classObj.grade);
         await batchAssignPlottingApi({
           academic_year_id: academicPeriod.id,
           subject_id: subjectId,
           class_ids: targetClasses.map((c) => c.id),
-          teacher_id: teacherId
+          teacher_id: teacherId,
+          ...schedulePayload
         });
 
         showToast(
@@ -319,30 +346,47 @@ export default function AdminAcademic() {
           academic_year_id: academicPeriod.id,
           subject_id: subjectId,
           class_id: classId,
-          teacher_id: teacherId
+          teacher_id: teacherId,
+          ...schedulePayload
         });
 
-        showToast(`Penugasan ${teacherObj.name} pada ${classObj?.name} berhasil disimpan.`);
+        const schedInfo = schedule?.dayOfWeek
+          ? ` (${DAY_NAMES_INDO[schedule.dayOfWeek] || schedule.dayOfWeek} ${schedule.startTime || ''})`
+          : '';
+        showToast(`Penugasan ${teacherObj.name} pada ${classObj?.name}${schedInfo} berhasil disimpan.`);
       }
 
       // Reload courses
       const rawCourses = await getCoursesByAcademicYearApi(academicPeriod.id);
       const normalizedPlottings = (rawCourses || [])
         .filter((c) => Boolean(c.teacher_id))
-        .map((c) => ({
-          id: c.id,
-          teacherId: c.teacher_id,
-          teacherName: c.teacher?.fullName || '',
-          subjectId: c.subject_id,
-          subjectName: c.subject?.name || '',
-          classId: c.class_id,
-          className: c.class?.name || '',
-          weeklyHours: 4
-        }));
+        .map((c) => {
+          const primarySchedule = c.schedules?.[0];
+          const scheduleDisplay = primarySchedule
+            ? `${DAY_NAMES_INDO[primarySchedule.dayOfWeek] || primarySchedule.dayOfWeek} • ${primarySchedule.startTime?.substring(0, 5)} - ${primarySchedule.endTime?.substring(0, 5)}`
+            : c.schedule || '';
+
+          return {
+            id: c.id,
+            teacherId: c.teacher_id,
+            teacherName: c.teacher?.fullName || '',
+            subjectId: c.subject_id,
+            subjectName: c.subject?.name || '',
+            classId: c.class_id,
+            className: c.class?.name || '',
+            weeklyHours: 4,
+            schedules: c.schedules || [],
+            schedule: scheduleDisplay,
+            dayOfWeek: primarySchedule?.dayOfWeek || '',
+            startTime: primarySchedule?.startTime?.substring(0, 5) || c.time_start?.substring(0, 5) || '',
+            endTime: primarySchedule?.endTime?.substring(0, 5) || c.time_end?.substring(0, 5) || '',
+            room: primarySchedule?.room || c.room || ''
+          };
+        });
       setPlottings(normalizedPlottings);
     } catch (err) {
       console.error('Error saving cell assignment:', err);
-      showToast(err?.message || 'Gagal menyimpan penugasan guru.', 'error');
+      showToast(err?.message || 'Gagal menyimpan penugasan guru & jadwal.', 'error');
     }
   };
 
@@ -562,6 +606,7 @@ export default function AdminAcademic() {
           subject={cellSubject}
           classItem={cellClass}
           currentTeacherId={currentCellTeacherId}
+          existingPlot={cellExistingPlot}
           teachers={teachers}
           availableClassesInGrade={
             classes.filter((c) => c.grade === cellClass.grade)

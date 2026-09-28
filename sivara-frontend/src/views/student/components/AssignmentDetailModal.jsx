@@ -35,6 +35,7 @@ import {
 } from '@tabler/icons-react';
 
 import { getSubjectIllustration } from 'ui-component/illustrations/SubjectIllustrations';
+import { getErrorMessage } from 'utils/errorMessage';
 
 const Transition = forwardRef(function Transition(props, ref) {
   return <Slide direction="up" ref={ref} {...props} />;
@@ -49,6 +50,7 @@ export default function AssignmentDetailModal({ open, onClose, assignment, onAss
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmittedSuccess, setIsSubmittedSuccess] = useState(false);
   const [isEditingSubmission, setIsEditingSubmission] = useState(false);
+  const [errorMessage, setErrorMessage] = useState(null);
 
   const fileInputRef = useRef(null);
 
@@ -57,6 +59,7 @@ export default function AssignmentDetailModal({ open, onClose, assignment, onAss
     if (assignment) {
       setIsSubmittedSuccess(false);
       setIsEditingSubmission(false);
+      setErrorMessage(null);
       if (assignment.status === 'submitted' || assignment.status === 'graded') {
         setActiveTab(1); // Jump directly to submission / grade
       } else {
@@ -102,7 +105,11 @@ export default function AssignmentDetailModal({ open, onClose, assignment, onAss
   };
 
   const handleSubmit = async () => {
-    if (attachedFiles.length === 0 && !studentNote.trim()) return;
+    if (attachedFiles.length === 0 && !studentNote.trim()) {
+      setErrorMessage('Silakan lampirkan berkas jawaban atau isi catatan tugas terlebih dahulu.');
+      return;
+    }
+    setErrorMessage(null);
     setIsSubmitting(true);
     try {
       if (onAssignmentSubmitted) {
@@ -112,6 +119,7 @@ export default function AssignmentDetailModal({ open, onClose, assignment, onAss
       setIsEditingSubmission(false);
     } catch (err) {
       console.error('Submission error in modal:', err);
+      setErrorMessage(getErrorMessage(err, 'Gagal mengumpulkan tugas. Silakan coba kembali.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -643,6 +651,11 @@ export default function AssignmentDetailModal({ open, onClose, assignment, onAss
 
               {/* Submitted File List or Attached Files */}
               <Box>
+                {errorMessage && (
+                  <Alert severity="error" sx={{ borderRadius: '12px', mb: 1.5, fontSize: '0.82rem' }}>
+                    {errorMessage}
+                  </Alert>
+                )}
                 {isExpired && !isSubmitted && !isGraded && (
                   <Alert severity="error" sx={{ borderRadius: '12px', mb: 1.5, fontSize: '0.82rem', fontWeight: 500 }}>
                     Waktu pengumpulan tugas telah ditutup karena telah melewati batas waktu toleransi keterlambatan (grace period).

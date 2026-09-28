@@ -16,6 +16,7 @@ import useConfig from 'hooks/useConfig';
 import { getTeachersApi } from 'api/adminUsers';
 import { getActiveAcademicYearApi } from 'api/adminAcademic';
 import { createSupervisionApi } from 'api/supervision';
+import { getErrorMessage } from 'utils/errorMessage';
 
 export default function ScheduleSupervisionModal({
   open,
@@ -147,7 +148,7 @@ export default function ScheduleSupervisionModal({
       onClose();
     } catch (err) {
       console.error('Failed to create supervision schedule:', err);
-      setErrorMessage(err.message || 'Gagal menyimpan jadwal supervisi ke server. Coba periksa koneksi.');
+      setErrorMessage(getErrorMessage(err, 'Gagal menyimpan jadwal supervisi. Silakan periksa kembali data yang dimasukkan.'));
     } finally {
       setIsSubmitting(false);
     }

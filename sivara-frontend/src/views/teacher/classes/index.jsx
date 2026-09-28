@@ -108,6 +108,41 @@ function getSubjectIllustration(subjectName = '') {
   return <GeneralIllustration />;
 }
 
+// Custom session formatter helper for consistent session timelines
+function formatSessionsList(rawSessions = []) {
+  if (!Array.isArray(rawSessions)) return [];
+  return rawSessions.map((s, idx) => {
+    const sNum = s.sessionNumber ?? s.session_number ?? s.number ?? (idx + 1);
+    return {
+      id: s.id,
+      number: sNum,
+      sessionNumber: sNum,
+      title: s.title || s.topic || `Pertemuan ${sNum}`,
+      topic: s.topic || '',
+      description: s.description || '',
+      learningObjectives: s.learningObjectives || '',
+      rawDate: s.date,
+      date: s.date
+        ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'full' }).format(new Date(s.date))
+        : `Sesi ${sNum}`,
+      startTime: s.startTime || '',
+      endTime: s.endTime || '',
+      room: s.room || '',
+      status:
+        s.status?.toLowerCase() === 'completed'
+          ? 'completed'
+          : s.status?.toLowerCase() === 'in_progress'
+            ? 'active'
+            : 'pending',
+      rawStatus: s.status || 'PLANNED',
+      isToday: isDateToday(s.date),
+      summary: s.attendanceSummary || null,
+      journalNotes: s.journalNotes || '',
+      materials: s.materials || s.sessionMaterials || []
+    };
+  });
+}
+
 // Custom illustrations for page metrics (No animation, styled like NoScheduleIllustration)
 const StudentIllustration = ({ color, orangeColor }) => (
   <svg width="60" height="60" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ flexShrink: 0 }}>
@@ -499,29 +534,7 @@ export default function ClassesPage() {
       // 1. Process Course Sessions Timeline
       let formattedSessions = [];
       if (sessionsRes.status === 'fulfilled' && Array.isArray(sessionsRes.value)) {
-        formattedSessions = sessionsRes.value.map((s, idx) => {
-          const sNum = s.sessionNumber ?? s.session_number ?? s.number ?? (idx + 1);
-          return {
-            id: s.id,
-            number: sNum,
-            sessionNumber: sNum,
-            title: s.topic || s.title || `Pertemuan ${sNum}`,
-            rawDate: s.date,
-            date: s.date
-              ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'full' }).format(new Date(s.date))
-              : `Sesi ${sNum}`,
-            status:
-              s.status?.toLowerCase() === 'completed'
-                ? 'completed'
-                : s.status?.toLowerCase() === 'in_progress'
-                  ? 'active'
-                  : 'pending',
-            isToday: isDateToday(s.date),
-            summary: s.attendanceSummary || null,
-            learningObjectives: s.learningObjectives,
-            materials: s.materials || []
-          };
-        });
+        formattedSessions = formatSessionsList(sessionsRes.value);
       }
 
       // 2. Process Attendance Map
@@ -1150,10 +1163,58 @@ export default function ClassesPage() {
             <SessionAgenda
               sessions={selectedClass.sessions}
               classId={selectedClass.id}
+              selectedClass={selectedClass}
               onShowSummary={(session) => {
                 setActiveSessionSummary(session);
                 setIsRangkumanOpen(true);
               }}
+              onSessionsUpdated={async (classId, newRawOrFormatted) => {
+                let finalFormatted = [];
+                if (Array.isArray(newRawOrFormatted) && newRawOrFormatted.length > 0) {
+                  if (newRawOrFormatted[0].rawDate || (typeof newRawOrFormatted[0].date === 'string' && newRawOrFormatted[0].date.includes(','))) {
+                    finalFormatted = newRawOrFormatted;
+                  } else {
+                    finalFormatted = formatSessionsList(newRawOrFormatted);
+                  }
+                } else {
+                  try {
+                    const res = await getCourseSessionsApi(classId);
+                    finalFormatted = formatSessionsList(Array.isArray(res) ? res : res?.data || []);
+                  } catch (err) {
+                    console.error('Failed to refetch sessions:', err);
+                  }
+                }
+
+                setSelectedClass((prev) => {
+                  if (!prev || prev.id !== classId) return prev;
+                  return {
+                    ...prev,
+                    sessions: finalFormatted,
+                    materiProgress: {
+                      ...prev.materiProgress,
+                      total: finalFormatted.length,
+                      current: finalFormatted.filter((s) => s.status === 'completed').length
+                    }
+                  };
+                });
+
+                setClassesList((prev) =>
+                  prev.map((c) =>
+                    c.id === classId
+                      ? {
+                          ...c,
+                          sessions: finalFormatted,
+                          materiProgress: {
+                            ...c.materiProgress,
+                            total: finalFormatted.length,
+                            current: finalFormatted.filter((s) => s.status === 'completed').length
+                          }
+                        }
+                      : c
+                  )
+                );
+              }}
+              showToast={showToast}
               navigate={navigate}
             />
           )}

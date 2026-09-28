@@ -23,6 +23,14 @@ export const getCourseSessionsApi = async (courseId) => {
 };
 
 /**
+ * Otomatis generate 14 sesi KBM semester untuk suatu course
+ */
+export const generateCourseSessionsApi = async (courseId, data = {}) => {
+  const res = await httpClient.post(`/courses/${courseId}/sessions/generate`, data);
+  return res?.data || res;
+};
+
+/**
  * Mengambil detail 1 sesi tertentu (berdasarkan courseId dan sessionId)
  */
 export const getSessionDetailApi = async (courseId, sessionId) => {

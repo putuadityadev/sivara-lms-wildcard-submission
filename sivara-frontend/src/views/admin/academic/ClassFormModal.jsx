@@ -1,15 +1,15 @@
-// ==============================|| CLASS / ROMBEL FORM MODAL ||============================== //
-
 import { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
 
 // material-ui
 import Box from '@mui/material/Box';
+import Alert from '@mui/material/Alert';
 
 // project imports
 import Modal from 'ui-component/extended/Modal';
 import { Form, FormRow, FormField, FormActions } from 'ui-component/extended/Form';
 import useConfig from 'hooks/useConfig';
+import { getErrorMessage } from 'utils/errorMessage';
 
 const GRADE_LEVEL_OPTIONS = [
   { value: 7, label: 'Tingkat 7 (Fase D)' },
@@ -38,6 +38,7 @@ export default function ClassFormModal({
   });
 
   const [errors, setErrors] = useState({});
+  const [apiError, setApiError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -63,6 +64,7 @@ export default function ClassFormModal({
       });
     }
     setErrors({});
+    setApiError('');
   }, [classToEdit, open]);
 
   const handleChange = (field, value) => {
@@ -70,11 +72,23 @@ export default function ClassFormModal({
     if (errors[field]) {
       setErrors((prev) => ({ ...prev, [field]: '' }));
     }
+    if (apiError) setApiError('');
   };
 
   const validate = () => {
     const newErrors = {};
-    if (!String(formData.suffix).trim()) newErrors.suffix = 'Huruf/Kode rombel wajib diisi';
+    const suffixTrimmed = String(formData.suffix || '').trim();
+    if (!suffixTrimmed) {
+      newErrors.suffix = 'Huruf/Kode rombel wajib diisi (contoh: A, B, atau C)';
+    }
+
+    const capacityNum = Number(formData.maxCapacity);
+    if (!capacityNum || capacityNum < 1) {
+      newErrors.maxCapacity = 'Kapasitas maksimal minimal 1 siswa';
+    } else if (capacityNum > 60) {
+      newErrors.maxCapacity = 'Kapasitas maksimal maksimal 60 siswa per kelas';
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -84,6 +98,7 @@ export default function ClassFormModal({
     if (!validate()) return;
 
     setIsSubmitting(true);
+    setApiError('');
     try {
       const generatedName = `Kelas ${formData.grade}-${formData.suffix.toUpperCase()}`;
       const selectedTeacher = teachers.find((t) => t.id === formData.homeroomTeacherId);
@@ -105,6 +120,7 @@ export default function ClassFormModal({
       onClose();
     } catch (err) {
       console.error('Error in ClassFormModal submit:', err);
+      setApiError(getErrorMessage(err, 'Gagal menyimpan data rombel/kelas. Silakan coba kembali.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -128,6 +144,11 @@ export default function ClassFormModal({
       sx={{ borderRadius: `${borderRadius}px` }}
     >
       <Box sx={{ pt: 1, pb: 1 }}>
+        {apiError && (
+          <Alert severity="error" onClose={() => setApiError('')} sx={{ mb: 2, borderRadius: '8px' }}>
+            {apiError}
+          </Alert>
+        )}
         <Form onSubmit={handleSubmit} spacing={2.5}>
           <FormRow spacing={2}>
             <FormField

@@ -31,7 +31,9 @@ import {
   IconSparkles,
   IconUserCheck,
   IconBooks,
-  IconBuildingArch
+  IconBuildingArch,
+  IconClock,
+  IconCalendarTime
 } from '@tabler/icons-react';
 
 import useConfig from 'hooks/useConfig';
@@ -496,18 +498,21 @@ export default function AcademicMatrixView({
                         }}
                       >
                         {isAssigned ? (
-                          /* Cell Assigned: Clean Pill with Teacher Name & Avatar */
+                          /* Cell Assigned: Clean Pill with Teacher Name & Avatar + Schedule Badge */
                           <Tooltip
                             title={
                               <Box sx={{ p: 0.25 }}>
                                 <Typography variant="subtitle2" sx={{ color: '#fff', fontWeight: 600, fontSize: '0.75rem' }}>
                                   {plot.teacherName}
                                 </Typography>
-                                <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.8)', fontSize: '0.7rem', display: 'block' }}>
+                                <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.85)', fontSize: '0.7rem', display: 'block' }}>
                                   {sub.name} • {cls.name}
                                 </Typography>
-                                <Typography variant="caption" sx={{ color: 'secondary.light', fontSize: '0.68rem', display: 'block', mt: 0.5 }}>
-                                  Klik untuk ubah atau hapus penugasan
+                                <Typography variant="caption" sx={{ color: 'secondary.light', fontSize: '0.7rem', display: 'block', mt: 0.35 }}>
+                                  Jadwal: {plot.schedule || 'Belum diatur'} • Ruang: {plot.room || cls.room || 'Ruang Kelas'}
+                                </Typography>
+                                <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.6)', fontSize: '0.66rem', display: 'block', mt: 0.25 }}>
+                                  Klik untuk ubah guru atau jadwal tatap muka
                                 </Typography>
                               </Box>
                             }
@@ -558,6 +563,52 @@ export default function AcademicMatrixView({
                                   {plot.teacherName.split(',')[0]}
                                 </Typography>
                               </Stack>
+
+                              {/* Subtle Schedule Badge */}
+                              {plot.schedule ? (
+                                <Stack
+                                  direction="row"
+                                  spacing={0.35}
+                                  alignItems="center"
+                                  justifyContent="center"
+                                  sx={{
+                                    mt: 0.35,
+                                    px: 0.6,
+                                    py: 0.15,
+                                    borderRadius: '4px',
+                                    bgcolor: 'rgba(103, 58, 183, 0.08)',
+                                    width: 'fit-content',
+                                    mx: 'auto'
+                                  }}
+                                >
+                                  <IconClock size={10} color={theme.palette.secondary.main} />
+                                  <Typography
+                                    variant="caption"
+                                    sx={{
+                                      fontSize: '0.67rem',
+                                      fontWeight: 500,
+                                      color: 'secondary.dark',
+                                      lineHeight: 1.15,
+                                      whiteSpace: 'nowrap'
+                                    }}
+                                  >
+                                    {plot.schedule}
+                                  </Typography>
+                                </Stack>
+                              ) : (
+                                <Typography
+                                  variant="caption"
+                                  sx={{
+                                    display: 'block',
+                                    fontSize: '0.65rem',
+                                    color: 'grey.400',
+                                    mt: 0.25,
+                                    lineHeight: 1.15
+                                  }}
+                                >
+                                  Jadwal: —
+                                </Typography>
+                              )}
                             </Box>
                           </Tooltip>
                         ) : (
