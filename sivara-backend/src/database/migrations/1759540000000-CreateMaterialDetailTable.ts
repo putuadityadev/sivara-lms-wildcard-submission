@@ -11,7 +11,6 @@ export class CreateMaterialDetailTable1759540000000
         `);
 
     if (!tableExists || tableExists.length === 0) {
-      // Create material_detail table
       await queryRunner.query(`
                 CREATE TABLE "material_details" (
                     "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
@@ -40,7 +39,6 @@ export class CreateMaterialDetailTable1759540000000
         `);
 
     if (!enumExists || enumExists.length === 0) {
-      // Create content_type enum
       await queryRunner.query(`
                 CREATE TYPE "material_details_content_type_enum" AS ENUM('pdf', 'youtube', 'external_link')
             `);
@@ -57,7 +55,6 @@ export class CreateMaterialDetailTable1759540000000
       columnType.length > 0 &&
       columnType[0].udt_name !== 'material_details_content_type_enum'
     ) {
-      // Update content_type column to use enum
       await queryRunner.query(`
                 ALTER TABLE "material_details" 
                 ALTER COLUMN "content_type" TYPE "material_details_content_type_enum" 

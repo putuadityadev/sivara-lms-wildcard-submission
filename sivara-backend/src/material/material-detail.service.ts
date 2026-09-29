@@ -42,7 +42,6 @@ export class MaterialDetailService {
   async create(
     createMaterialDetailDto: CreateMaterialDetailDto,
   ): Promise<MaterialDetailResponseDto> {
-    // Validate that the material exists
     const material = await this.materialRepository.findOne({
       where: { id: createMaterialDetailDto.material_id },
     });
@@ -53,7 +52,6 @@ export class MaterialDetailService {
       );
     }
 
-    // Validate content type specific fields
     this.validateContentTypeFields(createMaterialDetailDto);
 
     // Process YouTube URL if provided
@@ -94,7 +92,6 @@ export class MaterialDetailService {
   async findByMaterialId(
     materialId: string,
   ): Promise<MaterialDetailResponseDto[]> {
-    // Validate that the material exists
     const material = await this.materialRepository.findOne({
       where: { id: materialId },
     });
@@ -154,7 +151,6 @@ export class MaterialDetailService {
       }
     }
 
-    // Validate content type specific fields
     const mergedDto = { ...materialDetail, ...updateMaterialDetailDto };
     this.validateContentTypeFields(mergedDto);
 
@@ -186,7 +182,6 @@ export class MaterialDetailService {
     materialId: string,
     detailIds: string[],
   ): Promise<MaterialDetailResponseDto[]> {
-    // Validate that the material exists
     const material = await this.materialRepository.findOne({
       where: { id: materialId },
     });
@@ -195,7 +190,6 @@ export class MaterialDetailService {
       throw new NotFoundException(`Material with ID '${materialId}' not found`);
     }
 
-    // Update order for each detail
     for (let i = 0; i < detailIds.length; i++) {
       await this.materialDetailRepository.update(
         { id: detailIds[i], material_id: materialId },

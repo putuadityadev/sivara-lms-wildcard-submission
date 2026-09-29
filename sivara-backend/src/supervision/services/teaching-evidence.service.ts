@@ -48,7 +48,6 @@ export class TeachingEvidenceService {
     dto: CreateTeachingEvidenceDto,
     userId: string,
   ): Promise<TeachingEvidence> {
-    // Validate teacher ownership and supervision status
     const supervision = await this.validateTeacherOwnership(
       supervisionId,
       userId,
@@ -58,13 +57,11 @@ export class TeachingEvidenceService {
     // Validate evidence count (max 10)
     await this.validateEvidenceCount(supervisionId, true);
 
-    // Extract video ID for YouTube videos
     let videoId: string | undefined;
     if (dto.evidenceType === EvidenceType.VIDEO && dto.url) {
       videoId = extractYouTubeVideoId(dto.url) || undefined;
     }
 
-    // Create evidence record
     const evidence = this.evidenceRepository.create({
       supervisionId,
       evidenceType: dto.evidenceType,
@@ -114,7 +111,6 @@ export class TeachingEvidenceService {
       );
     }
 
-    // Validate teacher ownership and supervision status
     await this.validateTeacherOwnership(evidence.supervisionId, userId);
     await this.validateSupervisionStatus(evidence.supervision);
 
@@ -144,7 +140,6 @@ export class TeachingEvidenceService {
       );
     }
 
-    // Validate teacher ownership and supervision status
     await this.validateTeacherOwnership(evidence.supervisionId, userId);
     await this.validateSupervisionStatus(evidence.supervision);
 
@@ -156,7 +151,6 @@ export class TeachingEvidenceService {
       await this.deletePhotoFromStorage(evidence.url);
     }
 
-    // Remove evidence record
     await this.evidenceRepository.remove(evidence);
   }
 
@@ -257,7 +251,6 @@ export class TeachingEvidenceService {
     description: string,
     userId: string,
   ): Promise<TeachingEvidence> {
-    // Validate teacher ownership and supervision status
     const supervision = await this.validateTeacherOwnership(
       supervisionId,
       userId,
@@ -267,7 +260,6 @@ export class TeachingEvidenceService {
     // Validate evidence count (max 10)
     await this.validateEvidenceCount(supervisionId, true);
 
-    // Validate photo file
     const validation = validatePhotoFile({
       mimetype: file.mimetype,
       size: file.size,
@@ -295,7 +287,6 @@ export class TeachingEvidenceService {
         file.mimetype,
       );
 
-      // Create evidence record
       const evidence = this.evidenceRepository.create({
         supervisionId,
         evidenceType: EvidenceType.PHOTO,
@@ -332,7 +323,6 @@ export class TeachingEvidenceService {
 
       await this.storageService.deleteFile(key);
     } catch (error) {
-      // Log error but don't fail the deletion
       console.error('Failed to delete photo from storage:', error);
     }
   }

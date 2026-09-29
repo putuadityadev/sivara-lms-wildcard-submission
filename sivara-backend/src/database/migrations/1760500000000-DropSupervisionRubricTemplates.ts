@@ -48,9 +48,6 @@ export class DropSupervisionRubricTemplates1760500000000
         DROP TABLE "supervision_rubric_templates"
       `);
 
-      console.log(
-        '✓ Dropped supervision_rubric_templates table (no longer used in supervision revamp)',
-      );
     } else {
       console.log(
         '✓ supervision_rubric_templates table does not exist, skipping...',
@@ -87,8 +84,5 @@ export class DropSupervisionRubricTemplates1760500000000
       ON "supervision_rubric_templates" ("category")
     `);
 
-    console.log(
-      '⚠ Recreated supervision_rubric_templates table structure (data not restored)',
-    );
   }
 }

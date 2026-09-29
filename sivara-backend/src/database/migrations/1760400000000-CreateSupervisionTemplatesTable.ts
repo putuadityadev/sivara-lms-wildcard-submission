@@ -6,7 +6,6 @@ export class CreateSupervisionTemplatesTable1760400000000
   name = 'CreateSupervisionTemplatesTable1760400000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
-    // Create template_type_enum
     const templateTypeEnumExists = await queryRunner.query(`
       SELECT 1 FROM pg_type WHERE typname = 'template_type_enum'
     `);
@@ -27,7 +26,6 @@ export class CreateSupervisionTemplatesTable1760400000000
     `);
 
     if (!tableExists || tableExists.length === 0) {
-      // Create supervision_templates table
       await queryRunner.query(`
         CREATE TABLE "supervision_templates" (
           "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
@@ -94,7 +92,6 @@ export class CreateSupervisionTemplatesTable1760400000000
       `);
     }
 
-    // Create indexes for better performance
     const indexes = [
       {
         name: 'IDX_supervision_templates_type',
@@ -128,7 +125,6 @@ export class CreateSupervisionTemplatesTable1760400000000
       }
     }
 
-    // Create GIN index for JSONB structure field
     const structureIndexExists = await queryRunner.query(`
       SELECT 1 FROM pg_indexes 
       WHERE indexname = 'IDX_supervision_templates_structure'

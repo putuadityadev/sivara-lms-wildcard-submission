@@ -37,14 +37,6 @@ import {
   TeachingEvidenceResponseDto,
 } from '../dto/teaching-evidence';
 
-/**
- * Teaching Evidence Controller
- *
- * Manages teaching evidence (YouTube videos and photos) for supervisions.
- * Teachers can submit evidence for their own supervisions.
- * Principals and admins can view evidence for any supervision.
- * All operations are tenant-scoped.
- */
 @ApiTags('Teaching Evidence')
 @ApiBearerAuth('access-token')
 @Controller('supervisions/:supervisionId/evidence')

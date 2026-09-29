@@ -37,7 +37,7 @@ const TEACHERS = [
 const PRINCIPAL_DATA = {
   fullName: 'I Made Suartana, S.Pd., M.Pd.',
   email: 'imadesuartana@sivara.id',
-  password: 'Suartana001!',
+  password: process.env.PRINCIPAL_DEFAULT_PASSWORD || 'Suartana001!',
   idNumber: 'NIP198507152010011005',
 };
 

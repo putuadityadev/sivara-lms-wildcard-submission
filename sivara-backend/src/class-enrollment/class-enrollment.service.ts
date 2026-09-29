@@ -49,7 +49,6 @@ export class ClassEnrollmentService {
     createEnrollmentDto: CreateClassEnrollmentDto,
   ): Promise<ClassEnrollmentResponseDto> {
     try {
-      // Validate class exists
       const classEntity = await this.classRepository.findOne({
         where: { id: createEnrollmentDto.class_id },
         relations: ['academic_year'],
@@ -60,7 +59,6 @@ export class ClassEnrollmentService {
         );
       }
 
-      // Validate student exists and has student role
       const student = await this.userRepository.findOne({
         where: { id: createEnrollmentDto.student_id },
       });
@@ -75,7 +73,6 @@ export class ClassEnrollmentService {
         );
       }
 
-      // Validate student grade matches class level
       const studentEntity = await this.studentRepository.findOne({
         where: { userId: createEnrollmentDto.student_id },
       });
@@ -174,7 +171,6 @@ export class ClassEnrollmentService {
 
       const savedEnrollment = await this.enrollmentRepository.save(enrollment);
 
-      // Update class current_students count
       await this.updateEnrollmentCount(createEnrollmentDto.class_id);
 
       return new ClassEnrollmentResponseDto(savedEnrollment);
@@ -328,7 +324,6 @@ export class ClassEnrollmentService {
     try {
       await this.enrollmentRepository.delete(id);
 
-      // Update class current_students count after deletion
       await this.updateEnrollmentCount(enrollment.class_id);
     } catch {
       throw new BadRequestException('Failed to delete class enrollment');
@@ -350,7 +345,6 @@ export class ClassEnrollmentService {
       );
     }
 
-    // Validate new class exists
     const newClass = await this.classRepository.findOne({
       where: { id: newClassId },
     });
@@ -379,7 +373,6 @@ export class ClassEnrollmentService {
       notes: notes || 'Student transferred to another class',
     });
 
-    // Create new enrollment in the new class
     const newEnrollment = this.enrollmentRepository.create({
       student_id: enrollment.student_id,
       class_id: newClassId,
@@ -412,7 +405,6 @@ export class ClassEnrollmentService {
         ? EnrollmentStatus.INACTIVE
         : EnrollmentStatus.ACTIVE;
 
-    // Create update object with proper typing
     const updateData: Partial<ClassEnrollment> = {
       status: newStatus,
     };
@@ -431,7 +423,6 @@ export class ClassEnrollmentService {
       where: { id },
     });
 
-    // Update class current_students count after status change
     await this.updateEnrollmentCount(enrollment.class_id);
 
     return new ClassEnrollmentResponseDto(updatedEnrollment!);
@@ -458,17 +449,12 @@ export class ClassEnrollmentService {
    * Only returns students whose grade matches the class level and are not enrolled in any active class
    */
   async getEligibleStudentsForClass(classId: string): Promise<User[]> {
-    // Get class information
     const classEntity = await this.classRepository.findOne({
       where: { id: classId },
     });
     if (!classEntity) {
       throw new NotFoundException(`Class with ID '${classId}' not found`);
     }
-
-    console.log(
-      `[getEligibleStudentsForClass] Looking for students with grade: ${classEntity.level} for class: ${classId}`,
-    );
 
     // First, let's check all students with their grades for debugging
     const allStudents = await this.userRepository
@@ -478,38 +464,17 @@ export class ClassEnrollmentService {
       .where('user.role = :role', { role: UserRole.STUDENT })
       .getRawMany();
 
-    console.log(
-      `[getEligibleStudentsForClass] Total students found: ${allStudents.length}`,
-    );
-    console.log(
-      `[getEligibleStudentsForClass] Students with grades:`,
-      allStudents.map((s) => ({
-        name: s.user_fullName,
-        grade: s.student_grade,
-      })),
-    );
-
     // Use only valid enum values for grade matching
     const gradeToMatch = classEntity.level;
     // Since the database enum only accepts '7', '8', '9', we only use the exact value
     const gradeVariations = [gradeToMatch];
 
-    console.log(
-      `[getEligibleStudentsForClass] Looking for grade variations:`,
-      gradeVariations,
-    );
-
-    // Check students with matching grade using flexible matching
     const studentsWithMatchingGrade = await this.userRepository
       .createQueryBuilder('user')
       .innerJoin('student_profiles', 'student', 'student.user_id = user.id')
       .where('user.role = :role', { role: UserRole.STUDENT })
       .andWhere('student.grade IN (:...grades)', { grades: gradeVariations })
       .getMany();
-
-    console.log(
-      `[getEligibleStudentsForClass] Students with matching grade ${classEntity.level}: ${studentsWithMatchingGrade.length}`,
-    );
 
     // Get students with matching grade who are not already enrolled in ANY active class
     const eligibleStudents = await this.userRepository
@@ -528,18 +493,6 @@ export class ClassEnrollmentService {
       .orderBy('user.fullName', 'ASC')
       .getMany();
 
-    console.log(
-      `[getEligibleStudentsForClass] Final eligible students: ${eligibleStudents.length}`,
-    );
-    console.log(
-      `[getEligibleStudentsForClass] Eligible students:`,
-      eligibleStudents.map((s) => ({
-        id: s.id,
-        name: s.fullName,
-        email: s.email,
-      })),
-    );
-
     return eligibleStudents;
   }
 
@@ -557,16 +510,10 @@ export class ClassEnrollmentService {
         })
         .getCount();
 
-      console.log(
-        `Updating class ${classId} enrollment count to ${activeEnrollmentCount}`,
-      );
-
-      // Update the class current_students field
       const updateResult = await this.classRepository.update(classId, {
         current_students: activeEnrollmentCount,
       });
 
-      console.log(`Update result for class ${classId}:`, updateResult);
     } catch (error) {
       console.error(
         `Error updating enrollment count for class ${classId}:`,

@@ -83,7 +83,6 @@ export class TenantDatabaseService implements OnModuleDestroy {
         `idleTimeout: ${this.idleTimeoutMs}ms`,
     );
 
-    // Start periodic cleanup of idle connections
     this.startIdleConnectionCleanup();
   }
 
@@ -112,7 +111,6 @@ export class TenantDatabaseService implements OnModuleDestroy {
     // Check if we have an existing connection in the pool
     const existingEntry = this.connectionPool.get(slug);
     if (existingEntry && existingEntry.dataSource.isInitialized) {
-      // Update last used timestamp
       existingEntry.lastUsed = Date.now();
       this.logger.debug(
         `[Connection Pool] Reusing connection for tenant: ${slug} ` +
@@ -127,7 +125,6 @@ export class TenantDatabaseService implements OnModuleDestroy {
       this.logger.debug(`Removed uninitialized connection for tenant: ${slug}`);
     }
 
-    // Create new connection with retry logic
     this.logger.log(
       `[Connection Pool] Establishing new connection for tenant: ${slug} ` +
         `(Current pool size: ${this.connectionPool.size})`,
@@ -215,7 +212,6 @@ export class TenantDatabaseService implements OnModuleDestroy {
   ): DatabaseConnectionException {
     const errorMessage = error.message.toLowerCase();
 
-    // Check for timeout errors
     if (
       errorMessage.includes('timeout') ||
       errorMessage.includes('timed out')
@@ -226,7 +222,6 @@ export class TenantDatabaseService implements OnModuleDestroy {
       );
     }
 
-    // Check for authentication errors
     if (
       errorMessage.includes('authentication') ||
       errorMessage.includes('password') ||
@@ -236,7 +231,6 @@ export class TenantDatabaseService implements OnModuleDestroy {
       return new DatabaseAuthenticationException(slug, error);
     }
 
-    // Check for connection refused errors
     if (
       errorMessage.includes('econnrefused') ||
       errorMessage.includes('connection refused') ||
@@ -282,7 +276,6 @@ export class TenantDatabaseService implements OnModuleDestroy {
 
     const dataSource = new DataSource(options);
 
-    // Initialize with timeout
     await this.initializeWithTimeout(dataSource, context.slug);
 
     return dataSource;
@@ -395,7 +388,6 @@ export class TenantDatabaseService implements OnModuleDestroy {
    * Starts periodic cleanup of idle connections
    */
   private startIdleConnectionCleanup(): void {
-    // Run cleanup every 5 minutes
     const cleanupIntervalMs = 300000;
 
     this.cleanupTimer = setInterval(() => {
@@ -454,7 +446,6 @@ export class TenantDatabaseService implements OnModuleDestroy {
       'Shutting down TenantDatabaseService, closing all connections...',
     );
 
-    // Stop cleanup timer
     if (this.cleanupTimer) {
       clearInterval(this.cleanupTimer);
       this.cleanupTimer = null;

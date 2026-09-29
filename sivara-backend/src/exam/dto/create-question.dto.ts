@@ -1,15 +1,10 @@
 import {
   IsString,
   IsNotEmpty,
-  IsEnum,
   IsOptional,
   IsInt,
-  Min,
-  Max,
   IsArray,
-  ValidateIf,
-} from 'class-validator';
-import { QuestionType } from '../entities/exam-question.entity';
+} from "class-validator";
 
 export class OptionDto {
   @IsString()

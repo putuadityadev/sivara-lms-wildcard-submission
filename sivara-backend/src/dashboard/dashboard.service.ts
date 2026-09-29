@@ -8,7 +8,7 @@ import { CourseSchedule, DayOfWeek } from '../course/entities/course-schedule.en
 import { Class } from '../class/entities/class.entity';
 import { ClassEnrollment, EnrollmentStatus } from '../class-enrollment/entities/class-enrollment.entity';
 import { Assignment } from '../assignment/entities/assignment.entity';
-import { AssignmentSubmission, SubmissionStatus } from '../assignment/entities/assignment-submission.entity';
+import { AssignmentSubmission } from "../assignment/entities/assignment-submission.entity";
 import { LiveCourseAttendance } from '../attendance/entities/live-course-attendance.entity';
 import { Material } from '../material/entities/material.entity';
 import { Exam, ExamStatus } from '../exam/entities/exam.entity';

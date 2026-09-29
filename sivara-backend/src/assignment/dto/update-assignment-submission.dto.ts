@@ -5,8 +5,7 @@ import {
   IsNumber,
   Min,
   Max,
-  IsUrl,
-} from 'class-validator';
+} from "class-validator";
 
 export class UpdateAssignmentSubmissionDto {
   @ApiProperty({ required: false })

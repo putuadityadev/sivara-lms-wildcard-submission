@@ -1,5 +1,4 @@
 import { DataSource } from 'typeorm';
-import { AY_ID } from './01-academic-year.seeder';
 
 export const SUBJECT_IDS = {
   PJOK_7: '578401f0-f9db-45ca-92c6-a4a4c3098b33',

@@ -4,7 +4,6 @@ export class CreateExamTables1776500000000 implements MigrationInterface {
   name = 'CreateExamTables1776500000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
-    // Create enum types
     await queryRunner.query(
       `CREATE TYPE "public"."exam_questions_type_enum" AS ENUM('multiple_choice', 'essay')`,
     );
@@ -18,7 +17,6 @@ export class CreateExamTables1776500000000 implements MigrationInterface {
       `CREATE TYPE "public"."exams_status_enum" AS ENUM('draft', 'published', 'completed')`,
     );
 
-    // Create exams table
     await queryRunner.query(
       `CREATE TABLE "exams" (
         "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
@@ -48,7 +46,6 @@ export class CreateExamTables1776500000000 implements MigrationInterface {
       `CREATE INDEX "IDX_exams_academic_year" ON "exams" ("academic_year_id")`,
     );
 
-    // Create exam_questions table
     await queryRunner.query(
       `CREATE TABLE "exam_questions" (
         "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
@@ -68,7 +65,6 @@ export class CreateExamTables1776500000000 implements MigrationInterface {
       `CREATE INDEX "IDX_exam_questions_exam_order" ON "exam_questions" ("exam_id", "order")`,
     );
 
-    // Create exam_sessions table
     await queryRunner.query(
       `CREATE TABLE "exam_sessions" (
         "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
@@ -87,7 +83,6 @@ export class CreateExamTables1776500000000 implements MigrationInterface {
       `CREATE UNIQUE INDEX "IDX_exam_sessions_exam_student" ON "exam_sessions" ("exam_id", "student_id")`,
     );
 
-    // Create exam_responses table
     await queryRunner.query(
       `CREATE TABLE "exam_responses" (
         "id" uuid NOT NULL DEFAULT uuid_generate_v4(),

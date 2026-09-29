@@ -4,7 +4,6 @@ export class FixUserTimestamps1760024800000 implements MigrationInterface {
   name = 'FixUserTimestamps1760024800000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
-    // Update existing records with null timestamps
     await queryRunner.query(`
       UPDATE "user" 
       SET "createdAt" = CURRENT_TIMESTAMP 
@@ -32,7 +31,6 @@ export class FixUserTimestamps1760024800000 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    // Remove default values and NOT NULL constraints
     await queryRunner.query(`
       ALTER TABLE "user" 
       ALTER COLUMN "createdAt" DROP DEFAULT,

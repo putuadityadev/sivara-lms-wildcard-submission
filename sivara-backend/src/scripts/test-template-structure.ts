@@ -5,11 +5,10 @@
 
 import { v4 as uuidv4 } from 'uuid';
 import {
-  TemplateType,
   ScoringType,
   TemplateStructure,
   ScoringRules,
-} from '../supervision/entities/supervision-template.entity';
+} from "../supervision/entities/supervision-template.entity";
 
 /**
  * Weekly Monitoring Template

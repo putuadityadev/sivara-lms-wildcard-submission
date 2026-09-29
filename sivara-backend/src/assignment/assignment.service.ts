@@ -2,8 +2,7 @@ import {
   Injectable,
   NotFoundException,
   Scope,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+} from "@nestjs/common";
 import { Repository, In } from 'typeorm';
 import { Assignment } from './entities/assignment.entity';
 import { CreateAssignmentDto } from './dto/create-assignment.dto';

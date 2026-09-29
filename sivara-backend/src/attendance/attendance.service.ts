@@ -3,11 +3,9 @@ import {
   BadRequestException,
   NotFoundException,
   ConflictException,
-  ForbiddenException,
   UnprocessableEntityException,
   Scope,
-} from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
+} from "@nestjs/common";
 import { Repository } from 'typeorm';
 import {
   LiveCourseAttendance,

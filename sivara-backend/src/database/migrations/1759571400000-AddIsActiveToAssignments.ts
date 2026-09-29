@@ -13,7 +13,6 @@ export class AddIsActiveToAssignments1759571400000
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    // Remove isActive column
     await queryRunner.query(`ALTER TABLE "assignments" DROP COLUMN "isActive"`);
   }
 }

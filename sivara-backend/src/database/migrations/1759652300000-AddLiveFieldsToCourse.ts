@@ -15,7 +15,6 @@ export class AddLiveFieldsToCourse1759652300000 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    // Remove the added columns
     await queryRunner.query(`ALTER TABLE "courses" DROP COLUMN "is_live"`);
     await queryRunner.query(`ALTER TABLE "courses" DROP COLUMN "time_end"`);
     await queryRunner.query(`ALTER TABLE "courses" DROP COLUMN "time_start"`);

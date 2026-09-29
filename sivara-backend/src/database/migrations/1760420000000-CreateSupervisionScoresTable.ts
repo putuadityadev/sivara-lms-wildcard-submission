@@ -13,7 +13,6 @@ export class CreateSupervisionScoresTable1760420000000
     `);
 
     if (!tableExists || tableExists.length === 0) {
-      // Create supervision_scores table
       await queryRunner.query(`
         CREATE TABLE "supervision_scores" (
           "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
@@ -76,7 +75,6 @@ export class CreateSupervisionScoresTable1760420000000
       `);
     }
 
-    // Create GIN index for JSONB breakdown field
     const breakdownIndexExists = await queryRunner.query(`
       SELECT 1 FROM pg_indexes 
       WHERE indexname = 'IDX_supervision_scores_breakdown'

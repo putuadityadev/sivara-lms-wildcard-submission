@@ -1,5 +1,4 @@
 import { Injectable, NotFoundException, BadRequestException, Scope } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In, MoreThan } from 'typeorm';
 import { plainToClass } from 'class-transformer';
 import * as bcrypt from 'bcrypt';
@@ -37,10 +36,9 @@ import {
   TeacherPerformanceDto,
   TeacherPerformanceOverviewDto,
   TeacherPerformanceDetailDto,
-  CoursePerformanceDto,
   TeacherStatus,
   CourseStatus as DTOCourseStatus,
-} from './dto/teacher-performance.dto';
+} from "./dto/teacher-performance.dto";
 
 /**
  * TeacherService - Tenant-aware service
@@ -90,13 +88,11 @@ export class TeacherService {
       throw new NotFoundException('Teacher not found');
     }
 
-    // Get teacher's classes with relations
     const classes = await this.classRepository.find({
       where: { homeroom_teacher_id: teacherId },
       relations: ['academic_year'],
     });
 
-    // Get teacher's courses with relations
     const courses = await this.courseRepository.find({
       where: { teacher_id: teacherId },
       relations: ['subject', 'class', 'class.academic_year'],
@@ -110,7 +106,6 @@ export class TeacherService {
       relations: ['subject'],
     });
 
-    // Get pending enrollment requests for teacher's classes
     const classIds = classes.map((cls) => cls.id);
     const courseClassIds = allCourses.map((c) => c.class_id).filter(Boolean);
     const allRelevantClassIds = [...new Set([...classIds, ...courseClassIds])];
@@ -223,7 +218,6 @@ export class TeacherService {
       createTeacherDto.employeeNumber ||
       `GUR-${Date.now().toString().slice(-6)}`;
 
-    // Create User first
     const user = this.userRepository.create({
       fullName: createTeacherDto.fullName,
       email: createTeacherDto.email,
@@ -235,7 +229,6 @@ export class TeacherService {
     const savedUser = await this.userRepository.save(user);
 
     try {
-      // Create Teacher record with additional details
       const teacher = this.teacherRepository.create({
         userId: savedUser.id,
         user: savedUser,
@@ -303,7 +296,6 @@ export class TeacherService {
 
     queryBuilder.orderBy(`user.${finalSortBy}`, sortOrder);
 
-    // Get total count
     const total = await queryBuilder.getCount();
 
     // Apply pagination
@@ -565,7 +557,6 @@ export class TeacherService {
           }
         }
 
-        // Create teacher with details
         const createdTeacher = await this.createTeacherWithDetails(teacherDto);
         createdTeachers.push(createdTeacher);
       } catch (error) {
@@ -595,13 +586,11 @@ export class TeacherService {
     const activeTeachers = teachers.filter((t) => t.status === 'ACTIVE').length;
     const inactiveTeachers = totalTeachers - activeTeachers;
 
-    // Get total courses and active courses
     const totalCourses = await this.courseRepository.count();
     const activeCourses = await this.courseRepository.count({
       where: { status: CourseStatus.ACTIVE },
     });
 
-    // Get supervision data
     const totalSupervisions = await this.supervisionRepository.count();
     const supervisions = await this.supervisionRepository.find({
       relations: ['responses'],
@@ -637,7 +626,6 @@ export class TeacherService {
         ? (attendanceData.presentCount / attendanceData.totalCount) * 100
         : 0;
 
-    // Get teacher performance data
     const teacherPerformances = await Promise.all(
       teachers.map((teacher) => this.getTeacherPerformance(teacher.user.id)),
     );
@@ -667,7 +655,6 @@ export class TeacherService {
       throw new NotFoundException('Teacher not found');
     }
 
-    // Get teacher's courses
     const courses = await this.courseRepository.find({
       where: { teacher_id: teacherId },
       relations: ['class', 'subject', 'academic_year'],
@@ -676,7 +663,6 @@ export class TeacherService {
     const totalCourses = courses.length;
     const activeCourses = courses.filter((c) => c.status === CourseStatus.ACTIVE).length;
 
-    // Get total students from all courses
     const totalStudents = await this.enrollmentRepository.count({
       where: {
         class_id: In(courses.map((c) => c.class_id)),
@@ -684,7 +670,6 @@ export class TeacherService {
       },
     });
 
-    // Get attendance rate for this teacher's courses
     const attendanceData = await this.attendanceRepository
       .createQueryBuilder('attendance')
       .innerJoin('attendance.course', 'course')
@@ -710,14 +695,12 @@ export class TeacherService {
       },
     });
 
-    // Get assignment count for teacher
     const assignmentCount = await this.assignmentRepository.count({
       where: {
         course: { id: In(courses.map((c) => c.id)) },
       },
     });
 
-    // Get supervision data
     const supervisions = await this.supervisionRepository.find({
       where: { teacherId: teacher.id },
       relations: ['responses'],
@@ -786,7 +769,6 @@ export class TeacherService {
   ): Promise<TeacherPerformanceDetailDto> {
     const basePerformance = await this.getTeacherPerformance(teacherId);
 
-    // Get teacher entity to get the correct teacher ID
     const teacher = await this.teacherRepository.findOne({
       where: { user_id: teacherId },
       relations: ['user'],
@@ -796,7 +778,6 @@ export class TeacherService {
       throw new NotFoundException('Teacher not found');
     }
 
-    // Get courses with detailed performance
     const courses = await this.courseRepository.find({
       where: { teacher_id: teacherId },
       relations: ['class', 'subject', 'academic_year'],
@@ -804,7 +785,6 @@ export class TeacherService {
 
     const coursePerformances = await Promise.all(
       courses.map(async (course) => {
-        // Get students count for this course
         const studentsCount = await this.enrollmentRepository.count({
           where: {
             class_id: course.class_id,
@@ -812,7 +792,6 @@ export class TeacherService {
           },
         });
 
-        // Get attendance rate for this course
         const courseAttendanceData = await this.attendanceRepository
           .createQueryBuilder('attendance')
           .where('attendance.course_id = :courseId', { courseId: course.id })
@@ -831,7 +810,6 @@ export class TeacherService {
               100
             : 0;
 
-        // Get material and assignment counts for this course
         const materialCount = await this.materialRepository.count({
           where: { subject_id: course.subject_id },
         });
@@ -840,7 +818,6 @@ export class TeacherService {
           where: { course: { id: course.id } },
         });
 
-        // Get last activity for this course
         const lastMaterial = await this.materialRepository.findOne({
           where: { subject_id: course.subject_id },
           order: { created_at: 'DESC' },

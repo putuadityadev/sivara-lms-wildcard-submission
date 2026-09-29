@@ -44,18 +44,6 @@ import { TenantUserService } from '../user/tenant-user.service';
 
 type AuthenticatedRequest = ExpressRequest & { user: UserResponseDto };
 
-/**
- * Multi-tenant authentication controller
- *
- * Handles login, token refresh, and user authentication validation.
- * Supports both tenant-scoped and extranet (central DB) authentication.
- *
- * This controller enforces tenant context validation via TenantGuard.
- * The guard allows extranet requests to pass, so both tenant and extranet
- * authentication endpoints work correctly.
- *
- * Requirements: 7.1 - Apply TenantGuard to tenant-scoped controllers
- */
 @ApiTags('Auth')
 @Controller('auth')
 @UseGuards(TenantGuard) // Requirement 7.1: Enforce tenant context validation (allows extranet)
@@ -81,7 +69,7 @@ export class AuthController {
         summary: 'Valid credentials',
         value: {
           email: 'principal@school.edu',
-          password: 'P@ssw0rd123!',
+          password: '********',
         },
       },
     },

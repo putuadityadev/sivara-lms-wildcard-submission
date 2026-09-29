@@ -5,7 +5,6 @@ import {
   BadRequestException,
   Scope,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import {
   AssignmentSubmission,

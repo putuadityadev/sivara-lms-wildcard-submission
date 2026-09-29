@@ -36,8 +36,6 @@ export class ExamService {
     private cacheService: ExamCacheService,
   ) {}
 
-  // ─── Helpers ────────────────────────────────────────────────────────────────
-
   private timeToMinutes(time: string): number {
     if (!time) return 0;
     const [hours, minutes] = time.split(':').map(Number);
@@ -83,9 +81,7 @@ export class ExamService {
       if (type === QuestionType.ESSAY) {
         if (q.rubric) {
           options = [{ rubric: String(q.rubric) }];
-        } else if (Array.isArray(options) && options.length > 0 && options[0]?.rubric) {
-          options = options;
-        } else {
+        } else if (!Array.isArray(options) || options.length === 0 || !options[0]?.rubric) {
           options = [];
         }
       } else if (Array.isArray(options)) {
@@ -173,8 +169,6 @@ export class ExamService {
     };
   }
 
-  // ─── Conflict Check ─────────────────────────────────────────────────────────
-
   private async checkScheduleConflict(
     date: string,
     start_time: string,
@@ -215,8 +209,6 @@ export class ExamService {
     }
   }
 
-  // ─── CRUD ───────────────────────────────────────────────────────────────────
-
   async createExam(userId: string, createExamDto: CreateExamDto) {
     const { course_id, start_time, end_time } = createExamDto;
 
@@ -244,7 +236,9 @@ export class ExamService {
     if (!academic_year_id) {
       try {
         academic_year_id = AcademicYearContextService.getAcademicYearId();
-      } catch (err) {}
+      } catch {
+        academic_year_id = undefined;
+      }
     }
 
     if (!subject_id) {
@@ -327,8 +321,8 @@ export class ExamService {
       if (academicYearId) {
         whereCondition = { academic_year_id: academicYearId };
       }
-    } catch (error) {
-      // Not tracked
+    } catch {
+      whereCondition = {};
     }
 
     if (user && user.role === UserRole.TEACHER) {
@@ -478,8 +472,6 @@ export class ExamService {
     return { success: true, message: 'Ujian berhasil dihapus' };
   }
 
-  // ─── Questions ──────────────────────────────────────────────────────────────
-
   async getExamQuestions(examId: string, user?: any) {
     await this.verifyExamOwnership(examId, user);
     return this.questionRepository.find({
@@ -571,8 +563,6 @@ export class ExamService {
     await this.cacheService.invalidateExamQuestions(examId);
   }
 
-  // ─── Publish ─────────────────────────────────────────────────────────────────
-
   async publishExam(id: string, user?: any) {
     const exam = await this.verifyExamOwnership(id, user);
 
@@ -616,8 +606,6 @@ export class ExamService {
     await this.examRepository.save(exam);
     return { message: 'Berhasil mengubah status publikasi nilai', score_published };
   }
-
-  // ─── Grading & Results ───────────────────────────────────────────────────────
 
   async getGradingList(examId: string, user?: any) {
     await this.verifyExamOwnership(examId, user);

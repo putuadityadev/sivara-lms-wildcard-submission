@@ -1,11 +1,10 @@
 import {
   Injectable,
   NotFoundException,
-  BadRequestException,
   ConflictException,
   Scope,
   Logger,
-} from '@nestjs/common';
+} from "@nestjs/common";
 import { Repository } from 'typeorm';
 import { CourseSession, SessionStatus } from './entities/course-session.entity';
 import { Course } from './entities/course.entity';

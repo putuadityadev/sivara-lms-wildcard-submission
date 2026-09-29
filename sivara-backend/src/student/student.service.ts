@@ -1,6 +1,5 @@
 import { Injectable, NotFoundException, Scope, Inject } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Like, ILike, In } from 'typeorm';
+import { Repository, In } from "typeorm";
 import { plainToClass } from 'class-transformer';
 import { CreateStudentDto } from './dto/create-student.dto';
 import { UpdateStudentDto } from './dto/update-student.dto';
@@ -62,10 +61,8 @@ export class StudentService {
   async create(
     createStudentDto: CreateStudentDto,
   ): Promise<StudentResponseDto> {
-    // Get tenant-specific entity manager from the repository
     const manager = this.userRepository.manager;
 
-    // Get academic year from context
     const academicYearId = AcademicYearContextService.getAcademicYearId();
 
     // Use transaction to ensure data consistency
@@ -73,7 +70,6 @@ export class StudentService {
       // Hash password before saving
       const hashedPassword = await bcrypt.hash(createStudentDto.password, 10);
 
-      // Create user record using repository
       const user = this.userRepository.create({
         fullName: createStudentDto.fullName,
         email: createStudentDto.email,
@@ -88,7 +84,6 @@ export class StudentService {
 
       const savedUser = await transactionalManager.save(user);
 
-      // Create student record linked to user
       const student = this.studentRepository.create({
         userId: savedUser.id,
         user: savedUser,
@@ -129,7 +124,6 @@ export class StudentService {
   }
 
   async findAll(): Promise<StudentResponseDto[]> {
-    // Get students with their related student data
     const students = await this.studentRepository.find({
       relations: ['user'],
       order: { createdAt: 'DESC' },
@@ -177,7 +171,6 @@ export class StudentService {
     const academicYearId =
       AcademicYearContextService.getContext()?.academicYearId;
 
-    // Build query
     const queryBuilder = this.studentRepository
       .createQueryBuilder('student')
       .leftJoinAndSelect('student.user', 'user')
@@ -233,14 +226,12 @@ export class StudentService {
 
     queryBuilder.orderBy(sortField, sortOrder);
 
-    // Get total count
     const total = await queryBuilder.getCount();
 
     // Apply pagination
     const skip = (page - 1) * limit;
     queryBuilder.skip(skip).take(limit);
 
-    // Execute query
     const students = await queryBuilder.getMany();
 
     // Map to response DTOs
@@ -321,7 +312,6 @@ export class StudentService {
     id: string,
     updateStudentDto: UpdateStudentDto,
   ): Promise<StudentResponseDto> {
-    // Get tenant-specific entity manager from the repository
     const manager = this.userRepository.manager;
 
     return await manager.transaction(async (transactionalManager) => {
@@ -337,7 +327,6 @@ export class StudentService {
         throw new NotFoundException(`Student with ID ${id} not found`);
       }
 
-      // Update user data
       const userUpdateData: Partial<User> = {
         updatedAt: new Date(),
       };
@@ -363,7 +352,6 @@ export class StudentService {
         await transactionalManager.update(User, id, userUpdateData);
       }
 
-      // Update student-specific data
       const studentUpdateData: Partial<Student> = {};
       if (updateStudentDto.grade) {
         studentUpdateData.grade = updateStudentDto.grade;
@@ -408,7 +396,6 @@ export class StudentService {
         await transactionalManager.save(student);
       }
 
-      // Get updated student data with user relation
       const updatedStudent = await transactionalManager.findOne(Student, {
         where: {
           userId: id,
@@ -443,7 +430,6 @@ export class StudentService {
   }
 
   async removeStudent(id: string): Promise<void> {
-    // Get tenant-specific entity manager from the repository
     const manager = this.userRepository.manager;
 
     return await manager.transaction(async (transactionalManager) => {
@@ -587,7 +573,6 @@ export class StudentService {
     await manager.transaction(async (transactionalManager) => {
       for (const s of hashedStudents) {
         try {
-          // Create user
           const user = this.userRepository.create({
             fullName: s.fullName,
             email: s.email,
@@ -601,7 +586,6 @@ export class StudentService {
           });
           const savedUser = await transactionalManager.save(user);
 
-          // Create student
           const student = this.studentRepository.create({
             userId: savedUser.id,
             user: savedUser,
@@ -677,7 +661,6 @@ export class StudentService {
   }
 
   async syncStudentData(): Promise<SyncResponseDto> {
-    // Get tenant-specific entity manager from the repository
     const manager = this.userRepository.manager;
 
     return await manager.transaction(async (transactionalManager) => {
@@ -699,7 +682,6 @@ export class StudentService {
 
       const createdStudentIds: string[] = [];
 
-      // Create student records for users without them
       for (const user of usersWithoutStudentRecord) {
         const student = this.studentRepository.create({
           user_id: user.id,

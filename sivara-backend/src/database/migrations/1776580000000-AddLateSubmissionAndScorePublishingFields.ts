@@ -23,17 +23,14 @@ export class AddLateSubmissionAndScorePublishingFields1776580000000
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    // Remove is_late_submission from exam_sessions table
     await queryRunner.query(
       `ALTER TABLE "exam_sessions" DROP COLUMN "is_late_submission"`,
     );
 
-    // Remove score_published from exams table
     await queryRunner.query(
       `ALTER TABLE "exams" DROP COLUMN "score_published"`,
     );
 
-    // Remove late_submission_allowed_minutes from exams table
     await queryRunner.query(
       `ALTER TABLE "exams" DROP COLUMN "late_submission_allowed_minutes"`,
     );

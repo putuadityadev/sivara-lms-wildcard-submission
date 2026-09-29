@@ -6,7 +6,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Like, FindOptionsWhere } from 'typeorm';
+import { Repository } from "typeorm";
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { Tenant, TenantStatus } from '../entities/tenant.entity';

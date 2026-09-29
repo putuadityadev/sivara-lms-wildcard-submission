@@ -11,10 +11,9 @@ import {
   HttpCode,
   HttpStatus,
   ParseUUIDPipe,
-  ParseBoolPipe,
   ParseIntPipe,
   DefaultValuePipe,
-} from '@nestjs/common';
+} from "@nestjs/common";
 import {
   ApiTags,
   ApiOperation,

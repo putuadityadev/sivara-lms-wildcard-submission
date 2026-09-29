@@ -10,7 +10,6 @@ import { Request } from 'express';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Tenant, TenantStatus } from '../../console/entities/tenant.entity';
-import { ITenantContext } from '../interfaces/tenant-context.interface';
 import { TenantCacheService } from '../services/tenant-cache.service';
 import { TenantConnectionManagerService } from '../services/tenant-connection-manager.service';
 

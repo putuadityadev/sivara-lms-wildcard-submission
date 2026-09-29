@@ -3,8 +3,7 @@ import {
   ScoringType,
   TemplateStructure,
   ScoringRules,
-  TemplateIndicator,
-} from '../entities/supervision-template.entity';
+} from "../entities/supervision-template.entity";
 
 export interface IndicatorResponse {
   indicatorId: string;

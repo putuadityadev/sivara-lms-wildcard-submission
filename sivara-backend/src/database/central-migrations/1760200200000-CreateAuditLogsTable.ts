@@ -14,7 +14,6 @@ export class CreateAuditLogsTable1760200200000 implements MigrationInterface {
     `);
 
     if (!tableExists || tableExists.length === 0) {
-      // Create audit_logs table
       await queryRunner.query(`
         CREATE TABLE "audit_logs" (
           "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
@@ -27,7 +26,6 @@ export class CreateAuditLogsTable1760200200000 implements MigrationInterface {
         )
       `);
 
-      // Create indexes for efficient querying
       await queryRunner.query(
         `CREATE INDEX "IDX_audit_logs_tenant_id" ON "audit_logs" ("tenant_id")`,
       );

@@ -69,10 +69,8 @@ export class TenantProvisioningService {
   ): Promise<ProvisioningResult> {
     this.logger.log(`Starting tenant provisioning for: ${dto.slug}`);
 
-    // Step 1: Validate slug
     this.validateSlug(dto.slug);
 
-    // Step 2: Check for existing tenant
     await this.checkSlugUniqueness(dto.slug);
 
     // Generate database name and domain
@@ -98,7 +96,6 @@ export class TenantProvisioningService {
     let tenantDataSource: DataSource | null = null;
 
     try {
-      // Step 3: Create tenant record with status 'pending'
       tenant = this.tenantRepository.create({
         name: dto.name,
         slug: dto.slug,
@@ -114,11 +111,9 @@ export class TenantProvisioningService {
       tenant = await queryRunner.manager.save(tenant);
       this.logger.log(`Created tenant record with ID: ${tenant.id}`);
 
-      // Step 4: Create PostgreSQL database
       await this.createDatabase(databaseName);
       this.logger.log(`Created database: ${databaseName}`);
 
-      // Step 5: Run migrations on new database
       tenantDataSource = await this.runMigrations(
         databaseName,
         databaseHost,
@@ -126,7 +121,6 @@ export class TenantProvisioningService {
       );
       this.logger.log(`Migrations completed for: ${databaseName}`);
 
-      // Step 6: Create default admin user
       await this.createDefaultAdminUser(
         tenantDataSource,
         dto.adminEmail,
@@ -135,7 +129,6 @@ export class TenantProvisioningService {
       );
       this.logger.log(`Created default admin user: ${dto.adminEmail}`);
 
-      // Step 7: Update tenant status to 'active'
       tenant.status = TenantStatus.ACTIVE;
       tenant = await queryRunner.manager.save(tenant);
       this.logger.log(`Tenant ${dto.slug} is now active`);

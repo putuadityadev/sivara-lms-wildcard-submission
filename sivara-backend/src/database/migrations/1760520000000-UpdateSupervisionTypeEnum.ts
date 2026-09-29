@@ -39,7 +39,6 @@ export class UpdateSupervisionTypeEnum1760520000000
       );
     }
 
-    // Create new enum type with new values
     await queryRunner.query(`
       CREATE TYPE "public"."supervision_type_enum_new" AS ENUM(
         'WEEKLY_MONITORING',
@@ -90,7 +89,6 @@ export class UpdateSupervisionTypeEnum1760520000000
       );
     }
 
-    // Create old enum type with old values
     await queryRunner.query(`
       CREATE TYPE "public"."supervision_type_enum_old" AS ENUM(
         'ADMINISTRATIVE',
@@ -101,7 +99,6 @@ export class UpdateSupervisionTypeEnum1760520000000
       )
     `);
 
-    // Update supervisions table to use old enum
     await queryRunner.query(`
       ALTER TABLE "supervisions" 
       ALTER COLUMN "type" DROP DEFAULT

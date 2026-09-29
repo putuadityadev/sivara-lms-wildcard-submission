@@ -1,5 +1,4 @@
 import { DataSource } from 'typeorm';
-import { AY_ID } from './01-academic-year.seeder';
 import { STUDENTS_7A } from './06-student.seeder';
 
 export async function seedEnrollments(ds: DataSource, classMap: Map<string, string>) {
@@ -32,7 +31,6 @@ export async function seedEnrollments(ds: DataSource, classMap: Map<string, stri
     }
   }
 
-  // Update current_students count in classes table for Kelas 7A
   await ds.query(
     `UPDATE classes 
      SET current_students = (SELECT COUNT(*) FROM class_enrollments WHERE class_id = $1 AND status = 'ACTIVE') 

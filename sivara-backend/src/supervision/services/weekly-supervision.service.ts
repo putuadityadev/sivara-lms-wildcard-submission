@@ -5,7 +5,6 @@ import {
   ForbiddenException,
   Scope,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
   Supervision,
@@ -106,7 +105,6 @@ export class WeeklySupervisionService {
     createSupervisionDto: CreateSupervisionDto,
     principalId: string,
   ): Promise<SupervisionResponseDto> {
-    // Validate principal exists
     const principal = await this.userRepository.findOne({
       where: { id: principalId, role: UserRole.PRINCIPAL },
     });
@@ -136,7 +134,6 @@ export class WeeklySupervisionService {
     // Use the actual teacher.id for the supervision record
     const actualTeacherId = teacher.id;
 
-    // Validate academic year exists
     const academicYear = await this.academicYearRepository.findOne({
       where: { id: createSupervisionDto.academicYearId },
     });
@@ -156,7 +153,6 @@ export class WeeklySupervisionService {
           `Template with ID "${createSupervisionDto.templateId}" not found`,
         );
       }
-      // Validate template has a valid structure
       if (
         !template.structure ||
         !template.structure.sections ||
@@ -197,7 +193,6 @@ export class WeeklySupervisionService {
       }
     }
 
-    // Create supervision with the actual teacher.id
     const supervision = this.supervisionRepository.create({
       ...createSupervisionDto,
       teacherId: actualTeacherId, // Use the actual teacher.id from teachers table
@@ -406,7 +401,6 @@ export class WeeklySupervisionService {
       );
     }
 
-    // Update fields
     if (updateSupervisionDto.title) {
       supervision.title = updateSupervisionDto.title;
     }
@@ -454,12 +448,10 @@ export class WeeklySupervisionService {
       );
     }
 
-    // Validate template exists
     if (!supervision.template) {
       throw new BadRequestException('Cannot save responses without a template');
     }
 
-    // Validate all indicator IDs exist in template
     const templateIndicatorIds = new Set<string>();
     for (const section of supervision.template.structure.sections) {
       for (const indicator of section.indicators) {
@@ -484,7 +476,6 @@ export class WeeklySupervisionService {
       .where('supervisionId = :supervisionId', { supervisionId: id })
       .execute();
 
-    // Create new responses
     const responses = saveResponsesDto.responses.map((r) =>
       this.responseRepository.create({
         supervisionId: id,
@@ -495,7 +486,6 @@ export class WeeklySupervisionService {
       }),
     );
 
-    // Save new responses
     await this.responseRepository.save(responses);
 
     // Update supervision status to IN_PROGRESS if still SCHEDULED
@@ -538,12 +528,10 @@ export class WeeklySupervisionService {
       supervision.principalId = userId;
     }
 
-    // Validate supervision is not already completed
     if (supervision.status === SupervisionStatus.COMPLETED) {
       throw new BadRequestException('Supervision is already completed');
     }
 
-    // Validate template exists
     if (!supervision.template) {
       throw new BadRequestException(
         'Cannot submit supervision without a template',
@@ -565,7 +553,6 @@ export class WeeklySupervisionService {
       }
     }
 
-    // Validate all required indicators are filled
     const indicatorResponses = supervision.responses.map((r) => ({
       indicatorId: r.indicatorId,
       responseValue: r.responseValue,
@@ -589,7 +576,6 @@ export class WeeklySupervisionService {
       );
     }
 
-    // Update supervision
     supervision.status = SupervisionStatus.COMPLETED;
     supervision.completedDate = new Date();
     if (submitSupervisionDto.notes) {
@@ -659,7 +645,6 @@ export class WeeklySupervisionService {
       );
     }
 
-    // Get user to check role
     const user = await this.userRepository.findOne({
       where: { id: userId },
     });
@@ -689,13 +674,11 @@ export class WeeklySupervisionService {
       // If principalId matches userId, principal can add follow-ups
     }
 
-    // Validate due date is in the future
     const dueDate = new Date(createFollowUpDto.dueDate);
     if (dueDate < new Date()) {
       throw new BadRequestException('Due date must be in the future');
     }
 
-    // Create follow-up
     const followUp = this.followUpRepository.create({
       ...createFollowUpDto,
       supervisionId,

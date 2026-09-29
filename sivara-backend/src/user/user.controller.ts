@@ -83,7 +83,7 @@ export class UserController {
         value: {
           fullName: 'Dr. Siti Nurhaliza',
           email: 'principal@school.edu',
-          password: 'P@ssw0rd123!',
+          password: '********',
           role: 'PRINCIPAL',
           IDNumber: 'ID-12345',
         },
@@ -93,7 +93,7 @@ export class UserController {
         value: {
           fullName: 'Admin Sevira',
           email: 'admin@school.edu',
-          password: 'P@ssw0rd123!',
+          password: '********',
           role: 'ADMIN',
           IDNumber: 'ADM-0001',
         },
@@ -293,7 +293,7 @@ export class UserController {
       updatePassword: {
         summary: 'Update password',
         value: {
-          password: 'N3wP@ssw0rd!',
+          password: '********',
         },
       },
     },

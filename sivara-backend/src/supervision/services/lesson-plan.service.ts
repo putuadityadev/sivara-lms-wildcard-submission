@@ -5,7 +5,6 @@ import {
   ForbiddenException,
   Scope,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { LessonPlan } from '../entities/lesson-plan.entity';
 import {
@@ -63,10 +62,8 @@ export class LessonPlanService {
     userId: string,
     tenantSlug: string,
   ): Promise<LessonPlanResponseDto> {
-    // Validate file
     this.validateFile(file);
 
-    // Validate user exists and has TEACHER or PRINCIPAL role
     const user = await this.userRepository.findOne({
       where: { id: userId },
     });
@@ -79,7 +76,6 @@ export class LessonPlanService {
       );
     }
 
-    // Validate teacher exists
     const teacher = await this.teacherRepository.findOne({
       where: { id: createLessonPlanDto.teacherId },
     });
@@ -89,7 +85,6 @@ export class LessonPlanService {
       );
     }
 
-    // Validate subject exists
     const subject = await this.subjectRepository.findOne({
       where: { id: createLessonPlanDto.subjectId },
     });
@@ -99,7 +94,6 @@ export class LessonPlanService {
       );
     }
 
-    // Validate academic year exists
     const academicYear = await this.academicYearRepository.findOne({
       where: { id: createLessonPlanDto.academicYearId },
     });
@@ -131,7 +125,6 @@ export class LessonPlanService {
       file.mimetype,
     );
 
-    // Create lesson plan
     const lessonPlan = this.lessonPlanRepository.create({
       ...createLessonPlanDto,
       filePath: fileKey, // Store the key, not the full URL
@@ -248,11 +241,9 @@ export class LessonPlanService {
     if (file) {
       this.validateFile(file);
 
-      // Delete old file
       try {
         await this.storageService.deleteFile(lessonPlan.filePath);
       } catch (error) {
-        // Log error but don't fail the update
         console.error('Failed to delete old file:', error);
       }
 
@@ -260,14 +251,12 @@ export class LessonPlanService {
       const fileKey = this.generateFileKey(tenantSlug, file.originalname);
       await this.storageService.uploadFile(file.buffer, fileKey, file.mimetype);
 
-      // Update file info
       lessonPlan.filePath = fileKey;
       lessonPlan.fileName = file.originalname;
       lessonPlan.fileSize = file.size;
       lessonPlan.mimeType = file.mimetype;
     }
 
-    // Update other fields
     if (updateLessonPlanDto.title) {
       lessonPlan.title = updateLessonPlanDto.title;
     }
@@ -307,15 +296,12 @@ export class LessonPlanService {
       throw new ForbiddenException('You can only delete your own lesson plans');
     }
 
-    // Delete file from storage
     try {
       await this.storageService.deleteFile(lessonPlan.filePath);
     } catch (error) {
-      // Log error but don't fail the delete
       console.error('Failed to delete file from storage:', error);
     }
 
-    // Delete lesson plan record
     await this.lessonPlanRepository.remove(lessonPlan);
   }
 
@@ -371,14 +357,12 @@ export class LessonPlanService {
       throw new BadRequestException('File is required');
     }
 
-    // Check file type
     if (!this.ALLOWED_MIME_TYPES.includes(file.mimetype)) {
       throw new BadRequestException(
         'Invalid file type. Only PDF, DOC, and DOCX files are allowed',
       );
     }
 
-    // Check file size
     if (file.size > this.MAX_FILE_SIZE) {
       throw new BadRequestException(
         `File size exceeds maximum allowed size of ${this.MAX_FILE_SIZE / 1024 / 1024}MB`,

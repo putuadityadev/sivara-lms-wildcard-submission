@@ -11,7 +11,6 @@ import {
 import { CourseSession } from '../../course/entities/course-session.entity';
 import { Course } from '../../course/entities/course.entity';
 import { User } from '../../user/entities/user.entity';
-import { AcademicYear } from '../../academic-year/entities/academic-year.entity';
 
 export enum AttendanceStatus {
   PRESENT = 'PRESENT',

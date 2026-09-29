@@ -5,8 +5,7 @@ import {
   ForbiddenException,
   Scope,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, FindManyOptions } from 'typeorm';
+import { Repository } from "typeorm";
 import {
   SupervisionTemplate,
   TemplateType,
@@ -44,7 +43,6 @@ export class TemplateService {
     createTemplateDto: CreateTemplateDto,
     userId: string,
   ): Promise<TemplateResponseDto> {
-    // Validate user exists and has PRINCIPAL role
     const user = await this.userRepository.findOne({
       where: { id: userId, role: UserRole.PRINCIPAL },
     });
@@ -52,7 +50,6 @@ export class TemplateService {
       throw new ForbiddenException('Only principals can create templates');
     }
 
-    // Validate academic year exists
     const academicYear = await this.academicYearRepository.findOne({
       where: { id: createTemplateDto.academicYearId },
     });
@@ -62,7 +59,6 @@ export class TemplateService {
       );
     }
 
-    // Check for duplicate template name in the same academic year
     const existingTemplate = await this.templateRepository.findOne({
       where: {
         name: createTemplateDto.name,
@@ -75,7 +71,6 @@ export class TemplateService {
       );
     }
 
-    // Validate template structure
     if (
       !createTemplateDto.structure ||
       !createTemplateDto.structure.sections ||
@@ -86,7 +81,6 @@ export class TemplateService {
       );
     }
 
-    // Validate each section has at least one indicator
     for (const section of createTemplateDto.structure.sections) {
       if (!section.indicators || section.indicators.length === 0) {
         throw new BadRequestException(
@@ -116,7 +110,6 @@ export class TemplateService {
       }
     }
 
-    // Create template
     const template = this.templateRepository.create({
       ...createTemplateDto,
       createdBy: userId,
@@ -230,7 +223,6 @@ export class TemplateService {
       }
     }
 
-    // Update template
     await this.templateRepository.update(id, updateTemplateDto);
 
     return this.findOne(id);
@@ -258,10 +250,6 @@ export class TemplateService {
     await this.templateRepository.update(id, { isActive: false });
   }
 
-  /**
-   * Check if an active WEEKLY_MONITORING template exists for an academic year
-   * Used by frontend to disable/enable template type selection
-   */
   async hasActiveWeeklyMonitoringTemplate(
     academicYearId: string,
   ): Promise<{ exists: boolean; templateName?: string; templateId?: string }> {

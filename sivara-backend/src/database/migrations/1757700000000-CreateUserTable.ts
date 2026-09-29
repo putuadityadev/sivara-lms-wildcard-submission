@@ -22,7 +22,6 @@ export class CreateUserTable1757700000000 implements MigrationInterface {
     `);
 
     if (!tableExists || tableExists.length === 0) {
-      // Create user table
       await queryRunner.query(`
         CREATE TABLE "user" (
           "id" uuid NOT NULL DEFAULT uuid_generate_v4(), 
@@ -39,7 +38,6 @@ export class CreateUserTable1757700000000 implements MigrationInterface {
         )
       `);
 
-      // Create unique indexes
       await queryRunner.query(
         `CREATE UNIQUE INDEX "IDX_e12875dfb3b1d92d7d7c5377e2" ON "user" ("email")`,
       );

@@ -61,7 +61,6 @@ export class SimplifyMaterialsTable1759063157593 implements MigrationInterface {
         `);
 
     if (statusColumnExists && statusColumnExists.length > 0) {
-      // Check current enum values
       const currentEnumValues = await queryRunner.query(`
                 SELECT enumlabel FROM pg_enum 
                 WHERE enumtypid = (SELECT oid FROM pg_type WHERE typname = 'materials_status_enum')
@@ -89,7 +88,6 @@ export class SimplifyMaterialsTable1759063157593 implements MigrationInterface {
           `ALTER TABLE "materials" ADD "status_temp" character varying(20)`,
         );
 
-        // Update temporary column with new values - use safe casting
         await queryRunner.query(
           `UPDATE "materials" SET "status_temp" = 'incomplete' WHERE "status"::text IN ('draft', 'archived')`,
         );
@@ -104,7 +102,6 @@ export class SimplifyMaterialsTable1759063157593 implements MigrationInterface {
         await queryRunner.query(`ALTER TABLE "materials" DROP COLUMN "status"`);
         await queryRunner.query(`DROP TYPE "materials_status_enum"`);
 
-        // Create new enum type
         await queryRunner.query(
           `CREATE TYPE "materials_status_enum" AS ENUM('completed', 'incomplete')`,
         );
@@ -150,7 +147,6 @@ export class SimplifyMaterialsTable1759063157593 implements MigrationInterface {
       }
     }
 
-    // Update title column length
     await queryRunner.query(
       `ALTER TABLE "materials" ALTER COLUMN "title" TYPE character varying(255)`,
     );
@@ -206,7 +202,6 @@ export class SimplifyMaterialsTable1759063157593 implements MigrationInterface {
       `ALTER TABLE "materials" ALTER COLUMN "status" SET DEFAULT 'draft'`,
     );
 
-    // Remove PDF file path column
     await queryRunner.query(
       `ALTER TABLE "materials" DROP COLUMN "pdf_file_path"`,
     );

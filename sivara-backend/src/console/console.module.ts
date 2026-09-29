@@ -15,10 +15,6 @@ import { ConsoleDashboardController } from './controllers/console-dashboard.cont
 import { ConsoleGuard } from './guards/console.guard';
 import { MultiTenantModule } from '../multi-tenant/multi-tenant.module';
 
-/**
- * ConsoleModule provides authentication, dashboard, and tenant management
- * for the Sivara Console control plane used by the SaaS Owner
- */
 @Module({
   imports: [
     TypeOrmModule.forFeature([Tenant, SuperAdmin, AuditLog], 'central'),

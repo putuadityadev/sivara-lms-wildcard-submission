@@ -42,7 +42,7 @@ async function seedAdmin() {
     const adminData = {
       fullName: 'Administrator',
       email: 'admin@sevira.com',
-      password: 'Admin123!',
+      password: process.env.ADMIN_DEFAULT_PASSWORD || 'Admin123!',
       role: UserRole.PRINCIPAL,
       IDNumber: 'ADMIN001',
     };

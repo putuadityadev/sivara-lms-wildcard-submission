@@ -1,4 +1,4 @@
-import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
+import { Module } from "@nestjs/common";
 import { APP_GUARD } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -18,7 +18,6 @@ import { CourseSchedule } from './course/entities/course-schedule.entity';
 import { CourseSession } from './course/entities/course-session.entity';
 import { SessionMaterial } from './course/entities/session-material.entity';
 import { AcademicYearModule } from './academic-year/academic-year.module';
-import { AcademicYearMiddleware } from './academic-year/middleware/academic-year.middleware';
 import { SubjectModule } from './subject/subject.module';
 import { ClassModule } from './class/class.module';
 import { ClassEnrollmentModule } from './class-enrollment/class-enrollment.module';
@@ -200,21 +199,15 @@ export const TenantEntities = [
     // Date Disabled: 2024-01-17
     // ============================================================================
 
-    // Phase 2: Simple Modules (Days 2-3)
-    // ✅ MIGRATED: 2024-01-17 - Uses @InjectTenantRepository and request-scoped services
     AcademicYearModule,
     SubjectModule,
 
-    // Phase 3: Medium Modules (Days 4-6)
-    // ✅ MIGRATED: 2024-01-17 - ClassModule migrated with tenant-aware repositories
     ClassModule,
     // ✅ MIGRATED: 2024-01-17 - ClassEnrollmentModule migrated with tenant-aware repositories
     ClassEnrollmentModule,
     // ✅ MIGRATED: 2024-01-17 - MaterialModule migrated with tenant-aware repositories and file paths
     MaterialModule,
 
-    // Phase 4: Complex Modules (Days 7-10)
-    // ✅ MIGRATED: 2024-01-17 - CourseModule migrated with tenant-aware repositories
     CourseModule,
     // ✅ MIGRATED: 2024-01-17 - AssignmentModule migrated with tenant-aware repositories and file paths
     AssignmentModule,
@@ -223,8 +216,6 @@ export const TenantEntities = [
     ExamModule,
     QueueBoardModule,
 
-    // Phase 5: Advanced Modules (Days 11-15)
-    // ✅ MIGRATED: 2024-01-17 - SupervisionModule migrated with tenant-aware repositories and file paths
     SupervisionModule,
     // ✅ MIGRATED: 2024-01-17 - StudentModule re-enabled with tenant support
     StudentModule,

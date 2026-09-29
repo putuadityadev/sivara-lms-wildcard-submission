@@ -43,12 +43,10 @@ export class DashboardService {
     supervisionsPendingReview: number;
     averageScoreThisWeek: number;
   }> {
-    // Get total active teachers
     const totalActiveTeachers = await this.teacherRepository.count({
       where: { status: TeacherStatus.ACTIVE },
     });
 
-    // Get current week date range
     const now = new Date();
     const startOfWeek = new Date(now);
     startOfWeek.setDate(now.getDate() - now.getDay());
@@ -58,7 +56,6 @@ export class DashboardService {
     endOfWeek.setDate(startOfWeek.getDate() + 6);
     endOfWeek.setHours(23, 59, 59, 999);
 
-    // Get supervisions completed this week
     const supervisionsCompletedThisWeek =
       await this.supervisionRepository.count({
         where: {
@@ -68,7 +65,6 @@ export class DashboardService {
         },
       });
 
-    // Get supervisions pending review
     const supervisionsPendingReview = await this.supervisionRepository.count({
       where: {
         academicYearId,
@@ -145,7 +141,6 @@ export class DashboardService {
 
     const data = await Promise.all(
       teachers.map(async (teacher) => {
-        // Get latest supervision
         const latestSupervision = await this.supervisionRepository.findOne({
           where: {
             teacherId: teacher.id,
@@ -163,7 +158,6 @@ export class DashboardService {
           },
         });
 
-        // Get pending follow-ups count
         const pendingFollowUps = await this.followUpRepository.count({
           where: {
             supervision: {
@@ -231,7 +225,6 @@ export class DashboardService {
     activeFollowUps: number;
     overdueFollowUps: number;
   }> {
-    // Get all active teachers
     const allTeachers = await this.teacherRepository.find({
       where: { status: TeacherStatus.ACTIVE },
     });
@@ -250,7 +243,6 @@ export class DashboardService {
       }
     }
 
-    // Get active follow-ups
     const activeFollowUps = await this.followUpRepository.count({
       where: {
         supervision: { academicYearId },
@@ -258,7 +250,6 @@ export class DashboardService {
       },
     });
 
-    // Get overdue follow-ups
     const now = new Date();
     const overdueFollowUps = await this.followUpRepository
       .createQueryBuilder('followUp')
@@ -297,7 +288,6 @@ export class DashboardService {
       },
     });
 
-    // Get latest supervision
     const latestSupervision = await this.supervisionRepository.findOne({
       where: {
         teacherId,
@@ -347,7 +337,6 @@ export class DashboardService {
       };
     }
 
-    // Get follow-ups count
     const pendingFollowUps = await this.followUpRepository.count({
       where: {
         supervision: {

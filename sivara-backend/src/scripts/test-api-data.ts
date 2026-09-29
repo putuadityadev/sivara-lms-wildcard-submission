@@ -1,6 +1,5 @@
 import { DataSource } from 'typeorm';
 import { config } from 'dotenv';
-import * as http from 'http';
 config();
 
 const ds = new DataSource({

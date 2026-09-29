@@ -38,14 +38,13 @@ export class MakePrincipalIdNullable1760530000000
           ALTER COLUMN "principalId" DROP NOT NULL
         `);
 
-        console.log('✓ Made supervisions.principalId nullable');
       } else {
         console.log(
           '✓ supervisions.principalId is already nullable, skipping...',
         );
       }
     } else {
-      console.log('⚠ supervisions.principalId column not found, skipping...');
+      console.error('⚠ supervisions.principalId column not found, skipping...');
     }
   }
 
@@ -70,6 +69,5 @@ export class MakePrincipalIdNullable1760530000000
       ALTER COLUMN "principalId" SET NOT NULL
     `);
 
-    console.log('✓ Made supervisions.principalId NOT NULL again');
   }
 }

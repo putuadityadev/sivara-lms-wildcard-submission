@@ -206,7 +206,6 @@ export class VerifyAllIndexes1760450000000 implements MigrationInterface {
           ON "${index.table}" ${usingClause} ("${index.column}")
         `);
 
-        console.log(`✓ Created index: ${index.name}`);
       }
     }
 
@@ -225,18 +224,13 @@ export class VerifyAllIndexes1760450000000 implements MigrationInterface {
           ON "${index.table}" (${columnList})
         `);
 
-        console.log(`✓ Created composite index: ${index.name}`);
       }
     }
 
-    console.log('✓ All indexes verified and created successfully');
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     // This migration is idempotent and only creates missing indexes
     // No need to drop indexes in down migration as they may have been created by other migrations
-    console.log(
-      'Skipping down migration - indexes may be managed by other migrations',
-    );
   }
 }

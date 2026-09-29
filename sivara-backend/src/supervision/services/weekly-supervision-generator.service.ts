@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { Cron } from "@nestjs/schedule";
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import {
@@ -55,7 +55,6 @@ export class WeeklySupervisionGeneratorService {
     this.logger.log('Starting weekly supervision generation job...');
 
     try {
-      // Get all active tenants
       const tenants = await this.tenantRepository.find({
         where: { status: TenantStatus.ACTIVE },
       });
@@ -98,7 +97,6 @@ export class WeeklySupervisionGeneratorService {
     let errors = 0;
 
     try {
-      // Get tenant info from central database
       this.logger.debug(
         `[DEBUG] Step 1: Fetching tenant from central database...`,
       );
@@ -113,7 +111,6 @@ export class WeeklySupervisionGeneratorService {
         `[DEBUG] Tenant found: ${JSON.stringify({ id: tenant.id, slug: tenant.slug, dbName: tenant.databaseName })}`,
       );
 
-      // Build tenant context
       const tenantContext = {
         tenantId: tenant.id,
         slug: tenant.slug,
@@ -127,7 +124,6 @@ export class WeeklySupervisionGeneratorService {
         `[DEBUG] Step 2: Tenant context built: ${JSON.stringify(tenantContext)}`,
       );
 
-      // Get tenant data source
       this.logger.debug(`[DEBUG] Step 3: Getting tenant data source...`);
       const dataSource =
         await this.tenantDatabaseService.getDataSource(tenantContext);
@@ -135,7 +131,6 @@ export class WeeklySupervisionGeneratorService {
         `[DEBUG] Data source obtained. Database: ${dataSource.options.database}`,
       );
 
-      // Get repositories from tenant data source
       this.logger.debug(
         `[DEBUG] Step 4: Creating repositories from tenant data source...`,
       );
@@ -151,7 +146,6 @@ export class WeeklySupervisionGeneratorService {
       const teacherRepository = dataSource.getRepository(Teacher);
       this.logger.debug(`[DEBUG] All repositories created successfully`);
 
-      // Get active academic year for this tenant
       this.logger.debug(`[DEBUG] Step 5: Fetching active academic year...`);
       const academicYear = await academicYearRepository.findOne({
         where: { is_active: true },
@@ -167,7 +161,6 @@ export class WeeklySupervisionGeneratorService {
         `[DEBUG] Active academic year found: ${JSON.stringify({ id: academicYear.id, name: academicYear.name })}`,
       );
 
-      // Get default weekly monitoring template
       this.logger.debug(
         `[DEBUG] Step 6: Fetching weekly monitoring template...`,
       );
@@ -193,7 +186,6 @@ export class WeeklySupervisionGeneratorService {
         `[DEBUG] Template found: ${JSON.stringify({ id: template.id, name: template.name, type: template.type })}`,
       );
 
-      // Get all active courses
       this.logger.debug(`[DEBUG] Step 7: Fetching active courses...`);
       const courses = await courseRepository.find({
         where: {
@@ -219,7 +211,6 @@ export class WeeklySupervisionGeneratorService {
         `[DEBUG] Step 8: Week calculation - current: ${currentWeek}, next: ${nextWeek}`,
       );
 
-      // Get next week date range
       const { weekStartDate, weekEndDate } = this.getNextWeekDateRange();
       this.logger.debug(
         `[DEBUG] Week date range: ${weekStartDate.toISOString()} to ${weekEndDate.toISOString()}`,
@@ -294,7 +285,6 @@ export class WeeklySupervisionGeneratorService {
             `[DEBUG] Auto-check completed: ${JSON.stringify(autoCheckData)}`,
           );
 
-          // Create supervision record
           this.logger.debug(`[DEBUG] Creating supervision entity...`);
           this.logger.debug(
             `[DEBUG] Supervision type value: ${SupervisionType.WEEKLY_MONITORING}`,

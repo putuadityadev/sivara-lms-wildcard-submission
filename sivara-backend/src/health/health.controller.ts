@@ -4,13 +4,6 @@ import { DataSource } from 'typeorm';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { SkipThrottle } from '@nestjs/throttler';
 
-/**
- * Health check endpoints for production monitoring.
- * Used by load balancers, uptime monitors, and deployment pipelines.
- *
- * GET /api/health       — lightweight liveness probe (no DB call)
- * GET /api/health/ready  — readiness probe (checks DB connectivity)
- */
 @Controller('health')
 @ApiTags('Health')
 @SkipThrottle() // Health checks should never be rate-limited
@@ -46,7 +39,6 @@ export class HealthController {
   async readiness() {
     const checks: Record<string, { status: string; latency_ms?: number }> = {};
 
-    // Check central database
     const dbStart = Date.now();
     try {
       await this.centralDataSource.query('SELECT 1');
@@ -59,7 +51,6 @@ export class HealthController {
       checks.database = { status: 'error' };
     }
 
-    // Check memory usage
     const memUsage = process.memoryUsage();
     checks.memory = {
       status:
@@ -79,4 +70,3 @@ export class HealthController {
     };
   }
 }
-

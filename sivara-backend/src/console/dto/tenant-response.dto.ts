@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from "@nestjs/swagger";
 import { Tenant, TenantStatus } from '../entities/tenant.entity';
 
 /**
@@ -72,7 +72,7 @@ export class TenantCreationResponseDto {
 
   @ApiProperty({
     description: 'Admin credentials for the new tenant',
-    example: { email: 'admin@school.com', temporaryPassword: 'TempP@ss123' },
+    example: { email: 'admin@school.com', temporaryPassword: '********' },
   })
   adminCredentials: {
     email: string;

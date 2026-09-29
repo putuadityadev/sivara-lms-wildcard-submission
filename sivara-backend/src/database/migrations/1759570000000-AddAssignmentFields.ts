@@ -10,7 +10,6 @@ export class AddAssignmentFields1759570000000 implements MigrationInterface {
         `);
 
     if (!enumExists || enumExists.length === 0) {
-      // Create enum type for submission type
       await queryRunner.query(
         `CREATE TYPE "public"."assignments_submissiontype_enum" AS ENUM('file_upload', 'external_link', 'both')`,
       );
@@ -55,7 +54,6 @@ export class AddAssignmentFields1759570000000 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    // Remove columns
     await queryRunner.query(
       `ALTER TABLE "assignments" DROP COLUMN IF EXISTS "autoEnrollStudents"`,
     );

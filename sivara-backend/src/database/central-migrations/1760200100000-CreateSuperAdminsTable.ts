@@ -14,7 +14,6 @@ export class CreateSuperAdminsTable1760200100000 implements MigrationInterface {
     `);
 
     if (!tableExists || tableExists.length === 0) {
-      // Create super_admins table
       await queryRunner.query(`
         CREATE TABLE "super_admins" (
           "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
@@ -29,7 +28,6 @@ export class CreateSuperAdminsTable1760200100000 implements MigrationInterface {
         )
       `);
 
-      // Create index for email lookups
       await queryRunner.query(
         `CREATE UNIQUE INDEX "IDX_super_admins_email" ON "super_admins" ("email")`,
       );

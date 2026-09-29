@@ -6,7 +6,6 @@ export class CreateTeachingEvidenceTable1760550000000
   name = 'CreateTeachingEvidenceTable1760550000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
-    // Create evidence_type enum
     const enumExists = await queryRunner.query(`
       SELECT 1 FROM pg_type WHERE typname = 'evidence_type_enum'
     `);
@@ -24,7 +23,6 @@ export class CreateTeachingEvidenceTable1760550000000
     `);
 
     if (!tableExists || tableExists.length === 0) {
-      // Create teaching_evidence table
       await queryRunner.query(`
         CREATE TABLE "teaching_evidence" (
           "id" uuid NOT NULL DEFAULT uuid_generate_v4(),

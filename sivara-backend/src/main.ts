@@ -1,11 +1,10 @@
-import { NestFactory } from '@nestjs/core';
+import { NestFactory, Reflector } from "@nestjs/core";
 import { AppModule } from './app.module';
 import {
   ValidationPipe,
   ClassSerializerInterceptor,
   Logger,
 } from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';

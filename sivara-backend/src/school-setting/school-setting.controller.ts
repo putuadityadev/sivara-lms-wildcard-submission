@@ -150,7 +150,7 @@ export class SchoolSettingController {
       const oldUrl = mediaType === 'background' ? currentSettings?.backgroundUrl : currentSettings?.logoUrl;
       if (oldUrl && !oldUrl.startsWith('data:')) {
         const oldKey = oldUrl
-          .replace(/^(https?:\/\/[^\/]+)?\/?(api\/)?storage\/?/, '')
+          .replace(/^(https?:\/\/[^/]+)?\/?(api\/)?storage\/?/, '')
           .split('?')[0];
         if (oldKey) {
           await this.storageService.deleteFile(oldKey).catch(() => {});

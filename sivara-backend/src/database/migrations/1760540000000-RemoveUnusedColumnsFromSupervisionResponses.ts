@@ -36,9 +36,6 @@ export class RemoveUnusedColumnsFromSupervisionResponses1760540000000
     `);
 
     if (!tableExists[0].exists) {
-      console.log(
-        'Table supervision_responses does not exist, skipping migration',
-      );
       return;
     }
 
@@ -63,7 +60,6 @@ export class RemoveUnusedColumnsFromSupervisionResponses1760540000000
       `);
 
       if (columnExists[0].exists) {
-        console.log(`Dropping column: ${columnName}`);
         await queryRunner.query(
           `ALTER TABLE "supervision_responses" DROP COLUMN "${columnName}"`,
         );
@@ -72,12 +68,10 @@ export class RemoveUnusedColumnsFromSupervisionResponses1760540000000
       }
     }
 
-    console.log('✓ Removed unused columns from supervision_responses');
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     // Restore old columns as nullable (to prevent data loss on rollback)
-    console.log('Restoring old columns as nullable...');
 
     // Check if columns already exist before adding
     const checkAndAddColumn = async (columnName: string, columnDef: string) => {
@@ -93,7 +87,6 @@ export class RemoveUnusedColumnsFromSupervisionResponses1760540000000
         await queryRunner.query(
           `ALTER TABLE "supervision_responses" ADD COLUMN "${columnName}" ${columnDef}`,
         );
-        console.log(`✓ Restored column: ${columnName}`);
       } else {
         console.log(`Column ${columnName} already exists, skipping`);
       }
@@ -106,6 +99,5 @@ export class RemoveUnusedColumnsFromSupervisionResponses1760540000000
     await checkAndAddColumn('recommendations', 'TEXT');
     await checkAndAddColumn('isCompleted', 'BOOLEAN DEFAULT false');
 
-    console.log('✓ Rollback completed');
   }
 }

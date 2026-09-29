@@ -12,8 +12,8 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { join, resolve } from 'path';
-import { existsSync, createReadStream } from 'fs';
+import { resolve } from "path";
+import { existsSync } from "fs";
 import { StorageService } from './storage.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 

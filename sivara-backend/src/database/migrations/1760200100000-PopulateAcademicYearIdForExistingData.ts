@@ -89,19 +89,6 @@ export class PopulateAcademicYearIdForExistingData1760200100000
       SELECT COUNT(*) as count FROM live_course_attendances WHERE academic_year_id IS NULL
     `);
 
-    console.log('Migration Summary:');
-    console.log(
-      `Students without academic_year_id: ${studentsWithoutYear[0].count}`,
-    );
-    console.log(
-      `Assignments without academic_year_id: ${assignmentsWithoutYear[0].count}`,
-    );
-    console.log(
-      `Materials without academic_year_id: ${materialsWithoutYear[0].count}`,
-    );
-    console.log(
-      `Attendance records without academic_year_id: ${attendanceWithoutYear[0].count}`,
-    );
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {

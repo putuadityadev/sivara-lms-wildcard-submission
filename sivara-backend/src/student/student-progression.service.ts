@@ -4,7 +4,6 @@ import {
   BadRequestException,
   Scope,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import {
   Student,
@@ -73,11 +72,9 @@ export class StudentProgressionService {
       grade: string;
     }>;
   }> {
-    // Get current academic year from context
     const currentAcademicYearId =
       AcademicYearContextService.getAcademicYearId();
 
-    // Validate target academic year exists
     const targetAcademicYear = await this.academicYearRepository.findOne({
       where: { id: targetAcademicYearId },
     });
@@ -88,7 +85,6 @@ export class StudentProgressionService {
       );
     }
 
-    // Fetch all active students
     const students = await this.studentRepository.find({
       where: {
         enrollmentStatus: EnrollmentStatus.ACTIVE,
@@ -121,7 +117,6 @@ export class StudentProgressionService {
       grade: string;
     }> = [];
 
-    // Process each student
     for (const student of studentsToProcess) {
       if (student.grade === StudentGrade.GRADE_9) {
         // Grade 9 students graduate - mark as graduated

@@ -4,10 +4,9 @@ import {
   IsOptional,
   IsEnum,
   IsBoolean,
-  IsDateString,
   MaxLength,
   MinLength,
-} from 'class-validator';
+} from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CourseStatus } from '../entities/course.entity';
 

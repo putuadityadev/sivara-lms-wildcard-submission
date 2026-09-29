@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, Scope } from '@nestjs/common';
+import { Injectable, NotFoundException, Scope, Logger } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { User, UserRole } from './entities/user.entity';
 import { InjectTenantRepository } from '../multi-tenant/decorators/inject-tenant-repository.decorator';
@@ -20,6 +20,8 @@ import * as bcrypt from 'bcryptjs';
  */
 @Injectable({ scope: Scope.REQUEST })
 export class TenantUserService {
+  private readonly logger = new Logger(TenantUserService.name);
+
   constructor(
     @InjectTenantRepository(User)
     private readonly userRepository: Repository<User>,
@@ -195,7 +197,7 @@ export class TenantUserService {
           await manager.query(`DELETE FROM attendances WHERE student_id = $1`, [id]);
           await manager.query(`DELETE FROM student_profiles WHERE user_id = $1`, [id]);
         } catch (e) {
-          // Ignore if child records do not exist
+          this.logger.debug('Optional child student records deletion bypassed:', e);
         }
 
         for (const classId of classIds) {
@@ -217,7 +219,9 @@ export class TenantUserService {
         );
         try {
           await manager.query(`DELETE FROM teacher_profiles WHERE user_id = $1`, [id]);
-        } catch (e) {}
+        } catch (e) {
+          this.logger.debug('Optional teacher profile deletion bypassed:', e);
+        }
       }
 
       const result = await manager.delete(User, id);

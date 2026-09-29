@@ -8,7 +8,7 @@ import {
   Delete,
   UseGuards,
   HttpCode,
-  HttpStatus,
+  HttpStatus,Req
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -37,7 +37,7 @@ import { ApiResponseDto } from '../common/dto/api-response.dto';
 import { AcademicYearStatus } from './entities/academic-year.entity';
 import { GradebookService } from './services/gradebook.service';
 import { PromotionService, ExecutePromotionDto } from './services/promotion.service';
-import { Req } from '@nestjs/common';
+
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { UserRole } from '../user/entities/user.entity';
 

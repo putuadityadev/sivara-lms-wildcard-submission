@@ -9,17 +9,15 @@ import {
   HttpCode,
   HttpStatus,
   ParseUUIDPipe,
-  Query,
   UseInterceptors,
   UploadedFile,
   BadRequestException,
   Req,
   Res,
   UseGuards,
-} from '@nestjs/common';
+} from "@nestjs/common";
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
-import { extname } from 'path';
 import type { Request, Response } from 'express';
 import {
   ApiTags,

@@ -4,7 +4,6 @@ export class RemoveStudentNumber1758400000000 implements MigrationInterface {
   name = 'RemoveStudentNumber1758400000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
-    // Remove unique constraint on student_number first
     await queryRunner.query(
       `ALTER TABLE "students" DROP CONSTRAINT "UQ_a711caeb43450bf6ce3e9086dfa"`,
     );

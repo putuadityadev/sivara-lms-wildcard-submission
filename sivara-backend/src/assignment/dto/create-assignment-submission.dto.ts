@@ -4,8 +4,7 @@ import {
   IsString,
   IsUUID,
   IsOptional,
-  IsUrl,
-} from 'class-validator';
+} from "class-validator";
 
 export class CreateAssignmentSubmissionDto {
   @ApiProperty()

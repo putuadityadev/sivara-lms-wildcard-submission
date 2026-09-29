@@ -31,7 +31,6 @@ export class TenantAwareExceptionFilter implements ExceptionFilter {
     const request = ctx.getRequest<Request>();
     const response = ctx.getResponse<Response>();
 
-    // Extract tenant context from request
     const tenantContext = request['tenantContext'] as
       | ITenantContext
       | undefined;
@@ -40,10 +39,8 @@ export class TenantAwareExceptionFilter implements ExceptionFilter {
     // Determine status code and error details
     const { statusCode, errorResponse } = this.getErrorDetails(exception);
 
-    // Log error with tenant context
     this.logError(exception, request, tenantInfo);
 
-    // Build response with tenant context
     const errorResponseWithTenant = {
       ...errorResponse,
       tenant: tenantInfo,
@@ -81,7 +78,6 @@ export class TenantAwareExceptionFilter implements ExceptionFilter {
       const statusCode = exception.getStatus();
       const exceptionResponse = exception.getResponse();
 
-      // Handle both string and object responses
       const errorResponse =
         typeof exceptionResponse === 'string'
           ? {
@@ -94,7 +90,6 @@ export class TenantAwareExceptionFilter implements ExceptionFilter {
       return { statusCode, errorResponse };
     }
 
-    // Handle non-HTTP exceptions
     let statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
     let message =
       'Terjadi kendala pada server saat memproses data. Silakan coba beberapa saat lagi.';
@@ -180,7 +175,6 @@ export class TenantAwareExceptionFilter implements ExceptionFilter {
       userId: (request['user'] as any)?.id,
     };
 
-    // Log with appropriate level based on status code
     if (exception instanceof HttpException) {
       const statusCode = exception.getStatus();
 

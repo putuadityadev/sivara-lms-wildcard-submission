@@ -1,6 +1,5 @@
 import { DataSource } from 'typeorm';
 import { STUDENTS_7A } from './06-student.seeder';
-import { AY_ID } from './01-academic-year.seeder';
 import { TEACHER_IDS } from './05-teacher.seeder';
 
 export async function seedAttendance(

@@ -21,10 +21,6 @@ import { seedSupervisionAndExams } from './14-supervision-exam.seeder';
 
 async function runAllSeeders() {
   const dbName = process.env.TENANT_DB_NAME || 'sivara_tenant_spensixkita';
-  console.log('╔════════════════════════════════════════════════════════════╗');
-  console.log('║        SIVARA LMS — MASTER PROTOTYPE SEEDER (01-14)        ║');
-  console.log('╚════════════════════════════════════════════════════════════╝');
-  console.log(`📡 Connecting to tenant database: ${dbName}...`);
 
   const startTime = Date.now();
   const ds = new DataSource({
@@ -39,7 +35,6 @@ async function runAllSeeders() {
   });
 
   await ds.initialize();
-  console.log('✓ Database connection established successfully!\n');
 
   try {
     process.stdout.write('[01/14] Seeding Academic Year ......... ');
@@ -100,9 +95,6 @@ async function runAllSeeders() {
     console.log('[OK] (RPP, Weekly Supervision, and Session Quiz)');
 
     const duration = ((Date.now() - startTime) / 1000).toFixed(2);
-    console.log('\n============================================================');
-    console.log(`🎉 ALL 14 SEEDERS EXECUTED SUCCESSFULLY IN ${duration}s!`);
-    console.log('============================================================\n');
   } catch (error) {
     console.error('\n❌ Error during seeding execution:', error);
     throw error;

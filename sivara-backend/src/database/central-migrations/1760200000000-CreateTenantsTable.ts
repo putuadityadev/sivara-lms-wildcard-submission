@@ -25,7 +25,6 @@ export class CreateTenantsTable1760200000000 implements MigrationInterface {
     `);
 
     if (!tableExists || tableExists.length === 0) {
-      // Create tenants table
       await queryRunner.query(`
         CREATE TABLE "tenants" (
           "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
@@ -46,7 +45,6 @@ export class CreateTenantsTable1760200000000 implements MigrationInterface {
         )
       `);
 
-      // Create indexes for faster lookups
       await queryRunner.query(
         `CREATE UNIQUE INDEX "IDX_tenants_slug" ON "tenants" ("slug")`,
       );

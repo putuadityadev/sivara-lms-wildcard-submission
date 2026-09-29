@@ -16,10 +16,7 @@ import {
 } from '@nestjs/swagger';
 import { ConsoleAuthService } from '../services/console-auth.service';
 import { ConsoleLoginDto } from '../dto/console-login.dto';
-import {
-  ConsoleAuthResponseDto,
-  SuperAdminResponseDto,
-} from '../dto/console-auth-response.dto';
+import { ConsoleAuthResponseDto } from "../dto/console-auth-response.dto";
 import {
   RefreshTokenDto,
   ConsoleRefreshTokenResponseDto,

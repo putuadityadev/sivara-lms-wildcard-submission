@@ -62,7 +62,7 @@ async function verify() {
   console.log('1. Authenticating Admin (adminspensixkita@sivara.id)...');
   const loginRes = await post('/api/auth/login', {
     email: 'adminspensixkita@sivara.id',
-    password: 'Admin123!',
+    password: process.env.TEST_ADMIN_PASSWORD || 'Admin123!',
   });
   console.log('Login Status:', loginRes.status);
   const token =

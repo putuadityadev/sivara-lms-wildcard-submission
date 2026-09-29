@@ -134,9 +134,8 @@ export class ClassService {
     if (!academicYearId) {
       try {
         academicYearId = AcademicYearContextService.getAcademicYearId();
-      } catch (error) {
-        // Academic year context not set - will return all classes
-        console.log('Academic year context not set, returning all classes');
+      } catch {
+        academicYearId = null;
       }
     }
 
@@ -168,9 +167,8 @@ export class ClassService {
     if (!academicYearId) {
       try {
         academicYearId = AcademicYearContextService.getAcademicYearId();
-      } catch (error) {
-        // Academic year context not set - will return all classes
-        console.log('Academic year context not set, returning all classes');
+      } catch {
+        academicYearId = null;
       }
     }
 
@@ -412,10 +410,6 @@ export class ClassService {
 
     const count = parseInt(result.count) || 0;
 
-    console.log(
-      `[class.service.ts] updateStudentCount for class ${classId}: ${count}`,
-    );
-
     await this.classRepository.update(classId, {
       current_students: count,
     });
@@ -479,10 +473,6 @@ export class ClassService {
       .getRawOne();
 
     const enrollmentCount = parseInt(result.count) || 0;
-
-    console.log(
-      `[class.service.ts] Updating class ${id} enrollment count to ${enrollmentCount}`,
-    );
 
     // Update current_students count
     await this.classRepository.update(id, {

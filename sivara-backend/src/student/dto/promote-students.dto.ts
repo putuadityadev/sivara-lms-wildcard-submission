@@ -1,4 +1,4 @@
-import { IsUUID, IsArray, IsOptional, ArrayNotEmpty } from 'class-validator';
+import { IsUUID, IsArray, IsOptional } from "class-validator";
 import { Type } from 'class-transformer';
 
 /**

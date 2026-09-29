@@ -39,7 +39,7 @@ export class UpdateAttendanceStatusEnum1759652500000
     // Note: PostgreSQL doesn't support removing enum values directly
     // This would require recreating the enum type and updating all references
     // For now, we'll leave the enum values in place
-    console.log(
+    console.error(
       'Warning: Cannot remove enum values in PostgreSQL. Manual intervention required if rollback is needed.',
     );
     return Promise.resolve();

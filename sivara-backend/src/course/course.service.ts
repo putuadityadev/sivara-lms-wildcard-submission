@@ -4,8 +4,8 @@ import {
   ConflictException,
   BadRequestException,
   Scope,
+  Logger,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DeepPartial } from 'typeorm';
 import { Course } from './entities/course.entity';
 import { CourseSchedule, DayOfWeek } from './entities/course-schedule.entity';
@@ -43,6 +43,8 @@ import { Material } from '../material/entities/material.entity';
  */
 @Injectable({ scope: Scope.REQUEST })
 export class CourseService {
+  private readonly logger = new Logger(CourseService.name);
+
   constructor(
     @InjectTenantRepository(Course)
     private readonly courseRepository: Repository<Course>,
@@ -801,7 +803,9 @@ export class CourseService {
           });
         }
       } catch (err) {
-        // Non-blocking auto generation
+        this.logger.warn(
+          `Non-blocking auto session generation failed: ${(err as Error)?.message}`,
+        );
       }
     }
 
