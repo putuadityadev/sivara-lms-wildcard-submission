@@ -41,6 +41,15 @@ export class TenantMiddleware implements NestMiddleware {
     // Log incoming request
     this.logger.log(`[${req.method}] ${req.url} - Host: ${req.headers.host}`);
 
+    // 0. Health checks and root probe bypass
+    if (
+      req.url.startsWith('/api/health') ||
+      req.url.startsWith('/health') ||
+      req.url === '/'
+    ) {
+      return next();
+    }
+
     // Check for X-Tenant-Context header bypass
     const testingContext = req.headers['x-tenant-context'] as string;
     if (testingContext === 'console' || testingContext === 'extranet') {
@@ -103,6 +112,11 @@ export class TenantMiddleware implements NestMiddleware {
     const host = req.headers.host || '';
     let subdomain = this.extractSubdomain(host);
 
+    // Treat 'api' gateway subdomain as no tenant subdomain
+    if (subdomain === 'api') {
+      subdomain = '';
+    }
+
     this.logger.debug(
       `Processing request for host: ${host}, subdomain: ${subdomain}`,
     );
@@ -121,21 +135,14 @@ export class TenantMiddleware implements NestMiddleware {
       return next();
     }
 
-    // Smart fallback in development if no subdomain is present
+    // Fallback if no subdomain is present (e.g. api.sivara.id or direct API access)
     if (!subdomain) {
       const defaultTenantSlug =
         this.configService.get<string>('DEFAULT_TENANT_SLUG') || 'spensixkita';
-      const nodeEnv =
-        this.configService.get<string>('NODE_ENV') || 'development';
-      if (
-        nodeEnv !== 'production' ||
-        this.configService.get<string>('ALLOW_DEFAULT_TENANT') === 'true'
-      ) {
-        subdomain = defaultTenantSlug;
-        this.logger.debug(
-          `No subdomain found on host ${host}. Falling back to default tenant '${subdomain}' in ${nodeEnv} mode`,
-        );
-      }
+      subdomain = defaultTenantSlug;
+      this.logger.debug(
+        `No subdomain found on host ${host}. Falling back to default tenant '${subdomain}'`,
+      );
     }
 
     const tenant = await this.resolveTenant(subdomain);
