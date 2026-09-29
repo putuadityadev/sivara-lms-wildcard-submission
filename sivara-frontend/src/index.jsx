@@ -7,7 +7,7 @@ import reportWebVitals from 'reportWebVitals';
 import { ConfigProvider } from 'contexts/ConfigContext';
 
 // style + assets
-import 'assets/scss/style.scss';
+import './assets/scss/style.scss';
 
 // google-fonts — Sivara Design uses Poppins only
 import '@fontsource/poppins/300.css';

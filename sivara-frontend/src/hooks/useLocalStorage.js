@@ -3,7 +3,6 @@ import { useState, useEffect, useCallback } from 'react';
 // ==============================|| HOOKS - LOCAL STORAGE ||============================== //
 
 export function useLocalStorage(key, defaultValue) {
-  // Load initial state from localStorage or fallback to default
   const readValue = () => {
     if (typeof window === 'undefined') return defaultValue;
 
@@ -27,7 +26,6 @@ export function useLocalStorage(key, defaultValue) {
     }
   }, [key, state]);
 
-  // Update single field
   const setField = useCallback((key, value) => {
     setState((prev) => ({
       ...prev,

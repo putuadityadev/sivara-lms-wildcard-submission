@@ -36,8 +36,7 @@ import {
   IconCalendarEvent,
   IconX,
   IconKey,
-  IconCopy
-} from '@tabler/icons-react';
+} from "@tabler/icons-react";
 
 import AnimateButton from 'ui-component/extended/AnimateButton';
 import useConfig from 'hooks/useConfig';

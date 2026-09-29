@@ -13,8 +13,8 @@ import { useSchoolProfile } from 'contexts/SchoolContext';
 import Loader from 'ui-component/Loader';
 
 // assets
-import schoolBg from 'assets/images/school_bg.jpg';
-import sivaraLogo from 'assets/images/sivara_logo.png';
+import schoolBg from '../../assets/images/school_bg.jpg';
+import sivaraLogo from '../../assets/images/sivara_logo.png';
 import { IconSchool } from '@tabler/icons-react';
 
 // ================================|| SIVARA LMS — MINIMALIST SPLIT LOGIN PAGE ||================================ //

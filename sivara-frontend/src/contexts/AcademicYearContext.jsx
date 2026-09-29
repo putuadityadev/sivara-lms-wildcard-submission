@@ -147,9 +147,9 @@ export function useAcademicYear() {
       hasActiveYear: false,
       isLoadingAcademicYear: false,
       isOnboardingOpen: false,
-      openOnboardingModal: () => {},
-      closeOnboardingModal: () => {},
-      refreshActiveAcademicYear: () => {}
+      openOnboardingModal: () => undefined,
+      closeOnboardingModal: () => undefined,
+      refreshActiveAcademicYear: async () => null
     };
   }
   return context;

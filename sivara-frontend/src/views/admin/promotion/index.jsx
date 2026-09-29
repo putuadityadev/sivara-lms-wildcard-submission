@@ -37,13 +37,11 @@ import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import FormLabel from '@mui/material/FormLabel';
-import Divider from '@mui/material/Divider';
 
 // assets & icons
 import {
   IconSearch,
   IconRefresh,
-  IconUsers,
   IconCheck,
   IconAward,
   IconAlertTriangle,
@@ -52,8 +50,7 @@ import {
   IconShieldCheck,
   IconSchool,
   IconArrowRight,
-  IconFilter
-} from '@tabler/icons-react';
+} from "@tabler/icons-react";
 
 import AnimateButton from 'ui-component/extended/AnimateButton';
 import useConfig from 'hooks/useConfig';

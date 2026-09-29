@@ -48,7 +48,7 @@ import {
 } from 'ui-component/illustrations/MetricIllustrations';
 import useConfig from 'hooks/useConfig';
 
-import { getAdminSupervisionsApi } from 'api/adminMonitoring';
+import { getAdminSupervisionsApi, getAdminSupervisionDetailApi } from 'api/adminMonitoring';
 
 export default function AdminSupervision() {
   const theme = useTheme();
@@ -415,8 +415,8 @@ export default function AdminSupervision() {
                               if (detail && detail.id) {
                                 setSelectedSupervision(detail);
                               }
-                            } catch (e) {
-                              // keep selected sup
+                            } catch (err) {
+                              console.warn('Gagal memuat detail supervisi, menggunakan data ringkasan:', err);
                             }
                           }}
                           sx={{

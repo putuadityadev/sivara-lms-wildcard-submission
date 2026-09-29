@@ -146,7 +146,6 @@ export function AuthProvider({ children }) {
     }, 100);
   }, []);
 
-  // ─── Initialize: Validate session from backend on mount ───
   useEffect(() => {
     let isMounted = true;
 
@@ -209,7 +208,6 @@ export function AuthProvider({ children }) {
     };
   }, [clearSession]);
 
-  // ─── Listen for 401 unauthorized events from httpClient ───
   useEffect(() => {
     const handleUnauthorized = () => {
       clearSession('Sesi Anda telah berakhir. Silakan login kembali.');
@@ -221,7 +219,6 @@ export function AuthProvider({ children }) {
     };
   }, [clearSession]);
 
-  // ─── Login ───
   const login = useCallback(async (identifier, password) => {
     try {
       // Clear any previous session expired message
@@ -253,7 +250,6 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  // ─── Logout ───
   const logout = useCallback(async () => {
     try {
       await logoutApi();

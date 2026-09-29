@@ -46,9 +46,8 @@ import {
   IconCircleCheck,
   IconChecklist,
   IconCalendar,
-  IconTarget,
-  IconQuote
-} from '@tabler/icons-react';
+  IconQuote,
+} from "@tabler/icons-react";
 
 // project imports
 import DetailBreadcrumb from 'ui-component/extended/DetailBreadcrumb';
@@ -1317,7 +1316,7 @@ export default function SupervisionDetailPage() {
           open={isPrintOpen}
           onClose={() => setIsPrintOpen(false)}
           supervisionItem={item}
-          allSupervisions={supervisions}
+          allSupervisions={item ? [item] : []}
         />
       )}
 

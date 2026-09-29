@@ -121,7 +121,7 @@ export default function AssignmentFormModal({
     const selectedClass = classList.find((c) => c.id === formData.classId) || classList[0] || {};
 
     const payload = {
-      ...(assignmentToEdit || {}),
+      ...assignmentToEdit,
       id: assignmentToEdit ? assignmentToEdit.id : `asg-${Date.now()}`,
       title: formData.title,
       classId: formData.classId,

@@ -6,7 +6,7 @@ import RolePlaceholderCard from 'ui-component/cards/RolePlaceholderCard';
 export default function PrincipalClasses() {
   return (
     <RolePlaceholderCard
-      role="principal"
+      userRole="principal"
       roleLabel="Kepala Sekolah"
       title="Monitoring KBM & Ruang Kelas"
       subtitle="Pantau dinamika pembelajaran dan jalannya sesi tatap muka seluruh rombongan belajar."

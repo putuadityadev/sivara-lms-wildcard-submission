@@ -1,6 +1,6 @@
 // ==============================|| SIVARA LMS — ACADEMIC YEAR ONBOARDING MODAL ||============================== //
 
-import React, { useState } from 'react';
+import { useState } from "react";
 import PropTypes from 'prop-types';
 
 // material-ui
@@ -27,9 +27,7 @@ import {
   IconArrowRight,
   IconArrowLeft,
   IconRocket,
-  IconBooks,
-  IconClipboardCheck
-} from '@tabler/icons-react';
+} from "@tabler/icons-react";
 
 // project imports
 import AcademicYearOnboardingIllustration from 'ui-component/illustrations/AcademicYearOnboardingIllustration';
@@ -114,7 +112,7 @@ export default function AcademicYearOnboardingModal({ open, onClose, onSuccess }
         try {
           await activateAcademicYearApi(createdData.id);
         } catch (e) {
-          // ignore if already active
+          console.warn('Academic year activation note (might already be active):', e);
         }
       }
 

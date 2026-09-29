@@ -12,7 +12,6 @@ import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
 import Chip from '@mui/material/Chip';
 import Button from '@mui/material/Button';
-import Avatar from '@mui/material/Avatar';
 import TextField from '@mui/material/TextField';
 import InputAdornment from '@mui/material/InputAdornment';
 import MenuItem from '@mui/material/MenuItem';
@@ -31,9 +30,8 @@ import {
   IconSearch,
   IconArrowRight,
   IconEye,
-  IconCalendarTime,
-  IconClipboardCheck
-} from '@tabler/icons-react';
+  IconClipboardCheck,
+} from "@tabler/icons-react";
 import useConfig from 'hooks/useConfig';
 import EmptyState from 'ui-component/cards/EmptyState';
 

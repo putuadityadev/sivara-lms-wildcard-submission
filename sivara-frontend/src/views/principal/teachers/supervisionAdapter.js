@@ -120,7 +120,7 @@ export function adaptSupervision(s) {
         atp: auto.has_rpp ? 'Sesuai Fase Pembelajaran' : 'Belum Terverifikasi',
         kktp: auto.has_rpp ? 'Tersedia dengan Rubrik Asesmen' : 'Belum Ditentukan',
         asesmenDiagnostik: auto.has_assignment ? 'Dilakukan di awal materi' : 'Belum terjadwal',
-        ...(parsedNotes?.aspects?.planning || {})
+        ...parsedNotes?.aspects?.planning
       },
       observation: {
         fokusPerilaku: parsedNotes?.aspects?.observation?.fokusPerilaku || 'Penerapan Pembelajaran Aktif & Pemanfaatan LMS SIVARA',
@@ -129,14 +129,14 @@ export function adaptSupervision(s) {
         interaksiScore: 4,
         refleksiScore: 3,
         catatanFaktual: s.description || (typeof s.notes === 'string' && !parsedNotes ? s.notes : (uiStatus === 'completed' ? 'Pelaksanaan pembelajaran berjalan tertib sesuai rencana pembelajaran.' : 'Observasi belum dilaksanakan.')),
-        ...(parsedNotes?.aspects?.observation || {})
+        ...parsedNotes?.aspects?.observation
       },
       feedback: {
         kekuatan: parsedNotes?.aspects?.feedback?.kekuatan || (uiStatus === 'completed' ? 'Penguasaan materi ajar dan ketertiban administrasi kelas sangat baik.' : '-'),
         areaPengembangan: parsedNotes?.aspects?.feedback?.areaPengembangan || (uiStatus === 'completed' ? 'Optimalisasi waktu refleksi mandiri bagi peserta didik.' : '-'),
         rencanaTindakLanjut: parsedNotes?.aspects?.feedback?.rencanaTindakLanjut || s.followUp || (uiStatus === 'completed' ? 'Pembahasan praktik baik dalam Komunitas Belajar (Kombel) Guru.' : '-'),
         targetPenyelesaian: parsedNotes?.aspects?.feedback?.targetPenyelesaian || formattedDate,
-        ...(parsedNotes?.aspects?.feedback || {})
+        ...parsedNotes?.aspects?.feedback
       }
     },
     evidence: {

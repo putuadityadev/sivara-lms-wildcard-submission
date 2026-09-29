@@ -34,8 +34,7 @@ import {
   IconCheck,
   IconClock,
   IconClipboardCheck,
-  IconEdit
-} from '@tabler/icons-react';
+} from "@tabler/icons-react";
 
 import { SUPERVISION_STATUS_OPTIONS } from './supervisionAdapter';
 

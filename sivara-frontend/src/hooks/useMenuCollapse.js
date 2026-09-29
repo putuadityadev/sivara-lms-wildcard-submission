@@ -45,8 +45,11 @@ function setParentOpenedMenu(items, pathname, menuId, setSelected, setOpen) {
 
 export default function useMenuCollapse(menu, pathname, miniMenuOpened, setSelected, setOpen, setAnchorEl) {
   useEffect(() => {
-    setOpen(false); // Close the menu initially
-    !miniMenuOpened ? setSelected(null) : setAnchorEl(null); // Reset selection based on menu state
+    if (!miniMenuOpened) {
+      setSelected(null);
+    } else {
+      setAnchorEl(null);
+    }
 
     // If menu has children, determine which should be opened
     if (menu.children?.length) {

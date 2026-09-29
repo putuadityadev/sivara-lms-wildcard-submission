@@ -1,6 +1,6 @@
 // ==============================|| NETWORK STATUS BANNER ||============================== //
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from "react";
 import { Alert, Collapse, Box } from '@mui/material';
 import { IconWifiOff, IconWifi } from '@tabler/icons-react';
 import useNetworkStatus from '../hooks/useNetworkStatus';

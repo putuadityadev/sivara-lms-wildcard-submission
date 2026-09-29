@@ -117,9 +117,6 @@ export default function AttendancePage() {
   // Tab State: 0 = Isi Presensi, 1 = Riwayat Pertemuan
   const [activeTab, setActiveTab] = useState(0);
 
-  // ---------------------------------------------------------------------------
-  // 1. Fetch Teacher Courses
-  // ---------------------------------------------------------------------------
   useEffect(() => {
     let isMounted = true;
     async function loadCourses() {
@@ -173,9 +170,6 @@ export default function AttendancePage() {
     }
   }, [currentClass?.id, currentClass?.hasScheduleToday, sessionParam]);
 
-  // ---------------------------------------------------------------------------
-  // 2. Fetch Sessions for Selected Course (Race-Condition Immune)
-  // ---------------------------------------------------------------------------
   useEffect(() => {
     let isCancelled = false;
     async function loadSessions() {
@@ -236,9 +230,6 @@ export default function AttendancePage() {
     };
   }, [selectedClassId, sessionParam]);
 
-  // ---------------------------------------------------------------------------
-  // 3. Fetch Student Attendance Roster for Selected Session (Race-Condition Immune)
-  // ---------------------------------------------------------------------------
   useEffect(() => {
     let isCurrent = true;
     if (selectedClassId && selectedSessionId) {
@@ -1022,7 +1013,7 @@ export default function AttendancePage() {
                     </TableHead>
                     <TableBody>
                       {loadingStudents ? (
-                        Array.from(new Array(6)).map((_, i) => (
+                        Array.from({ length: 6 }).map((_, i) => (
                           <TableRow key={i}>
                             <TableCell><Skeleton width={20} /></TableCell>
                             <TableCell><Skeleton width={60} /></TableCell>

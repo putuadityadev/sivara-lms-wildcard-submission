@@ -126,7 +126,6 @@ const MainRoutes = {
   path: '/',
   element: <AuthGuard />,
   children: [
-    // ─── 1. Canonical Root / Dashboard Dispatchers ───
     {
       index: true,
       element: <RoleHomeDispatcher />
@@ -140,7 +139,6 @@ const MainRoutes = {
       element: <RoleHomeDispatcher />
     },
 
-    // ─── 2. ADMIN ROUTES (Admin RoleGuard + Desktop Layout) ───
     {
       element: <RoleGuard allowedRoles={[ROLES.ADMIN]} />,
       children: [
@@ -168,7 +166,6 @@ const MainRoutes = {
       ]
     },
 
-    // ─── 3. TEACHER ROUTES (Teacher RoleGuard + Desktop Layout) ───
     {
       element: <RoleGuard allowedRoles={[ROLES.TEACHER]} />,
       children: [
@@ -190,7 +187,6 @@ const MainRoutes = {
       ]
     },
 
-    // ─── 4. PRINCIPAL ROUTES (Principal RoleGuard + Desktop Layout) ───
     {
       element: <RoleGuard allowedRoles={[ROLES.PRINCIPAL]} />,
       children: [
@@ -207,7 +203,6 @@ const MainRoutes = {
       ]
     },
 
-    // ─── 5. STUDENT ROUTES (Student RoleGuard + Mobile-First App Layout) ───
     {
       element: <RoleGuard allowedRoles={[ROLES.STUDENT]} />,
       children: [
@@ -226,7 +221,6 @@ const MainRoutes = {
       ]
     },
 
-    // ─── 6. SHARED ROUTES (Profile / Settings - Adaptive Layout by Role) ───
     {
       element: <SharedRoleLayout />,
       children: [
@@ -235,7 +229,6 @@ const MainRoutes = {
       ]
     },
 
-    // ─── 7. SMART ROLE-AWARE LEGACY REDIRECT DISPATCHERS ───
     { path: 'classes', element: <RoleRedirectDispatcher feature="classes" /> },
     { path: 'attendance', element: <RoleRedirectDispatcher feature="attendance" /> },
     { path: 'assignments', element: <RoleRedirectDispatcher feature="assignments" /> },
@@ -243,7 +236,6 @@ const MainRoutes = {
     { path: 'materials', element: <RoleRedirectDispatcher feature="materials" /> },
     { path: 'exams', element: <RoleRedirectDispatcher feature="exams" /> },
 
-    // ─── 8. ERROR & CATCH-ALL ROUTES ───
     { path: 'unauthorized', element: <UnauthorizedPage /> },
     { path: '*', element: <NotFoundPage /> }
   ]

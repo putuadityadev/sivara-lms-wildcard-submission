@@ -18,7 +18,6 @@ import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
-import LinearProgress from '@mui/material/LinearProgress';
 import Divider from '@mui/material/Divider';
 import Avatar from '@mui/material/Avatar';
 import Snackbar from '@mui/material/Snackbar';
@@ -35,11 +34,9 @@ import {
   IconCheck,
   IconSearch,
   IconEye,
-  IconCalendarTime,
   IconBook,
-  IconUsers,
-  IconSparkles
-} from '@tabler/icons-react';
+  IconSparkles,
+} from "@tabler/icons-react";
 
 // project components
 import MetricSegmentBar from 'ui-component/cards/MetricSegmentBar';

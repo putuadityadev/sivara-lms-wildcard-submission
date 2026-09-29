@@ -11,9 +11,8 @@ import Chip from '@mui/material/Chip';
 import {
   IconClock,
   IconMapPin,
-  IconCoffee,
-  IconAlertTriangle
-} from '@tabler/icons-react';
+  IconAlertTriangle,
+} from "@tabler/icons-react";
 
 import { getSubjectIllustration } from 'ui-component/illustrations/SubjectIllustrations';
 

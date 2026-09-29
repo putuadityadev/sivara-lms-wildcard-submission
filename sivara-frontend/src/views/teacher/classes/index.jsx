@@ -367,9 +367,6 @@ export default function ClassesPage() {
     setToast({ open: true, message, severity });
   };
 
-  // ---------------------------------------------------------------------------
-  // Filtering Logic
-  // ---------------------------------------------------------------------------
   const filteredClasses = useMemo(() => {
     return classesList.filter((c) =>
       c.name.toLowerCase().includes(classSearchQuery.toLowerCase()) ||
@@ -512,9 +509,6 @@ export default function ClassesPage() {
     }
   };
 
-  // ---------------------------------------------------------------------------
-  // Action Handlers
-  // ---------------------------------------------------------------------------
   const handleSelectClass = async (cls) => {
     setSelectedClass(cls);
     setSearchParams({ class: cls.id });

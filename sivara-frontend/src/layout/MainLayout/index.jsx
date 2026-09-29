@@ -37,7 +37,9 @@ export default function MainLayout() {
   }, [miniDrawer]);
 
   useEffect(() => {
-    downMD && handlerDrawerOpen(false);
+    if (downMD) {
+      handlerDrawerOpen(false);
+    }
   }, [downMD]);
 
   if (isLoading || menuMasterLoading) return <Loader />;
@@ -68,7 +70,12 @@ export default function MainLayout() {
 
       {/* main content */}
       <MainContentStyled {...{ borderRadius, open: drawerOpen }}>
-        <Box sx={{ ...{ px: { xs: 0 } }, minHeight: 'calc(100vh - 128px)', display: 'flex', flexDirection: 'column' }}>
+        <Box sx={({
+	px: { xs: 0 },
+	minHeight: 'calc(100vh - 128px)',
+	display: 'flex',
+	flexDirection: 'column'
+})}>
           <Outlet />
           <Footer />
         </Box>

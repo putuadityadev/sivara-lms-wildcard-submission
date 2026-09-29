@@ -9,7 +9,7 @@ import Stack from '@mui/material/Stack';
 import Chip from '@mui/material/Chip';
 
 // assets
-import { IconCalendarEvent, IconClipboardList, IconSchool } from '@tabler/icons-react';
+import { IconCalendarEvent, IconClipboardList } from "@tabler/icons-react";
 import useConfig from 'hooks/useConfig';
 
 // ==============================|| ADMIN DASHBOARD HEADER GREETING ||============================== //

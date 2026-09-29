@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from "react";
 import { useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -22,7 +22,7 @@ import {
   IconServer,
 } from '@tabler/icons-react';
 import { useConsoleAuth } from '../../contexts/ConsoleAuthContext';
-import schoolBg from 'assets/images/school_bg.jpg';
+import schoolBg from '../../../assets/images/school_bg.jpg';
 
 export default function ConsoleLoginView() {
   const { login } = useConsoleAuth();

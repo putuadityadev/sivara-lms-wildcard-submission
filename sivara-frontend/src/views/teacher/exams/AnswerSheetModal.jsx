@@ -16,7 +16,6 @@ import TextField from '@mui/material/TextField';
 import InputAdornment from '@mui/material/InputAdornment';
 import CircularProgress from '@mui/material/CircularProgress';
 import Alert from '@mui/material/Alert';
-import Divider from '@mui/material/Divider';
 
 // assets & icons
 import {
@@ -24,9 +23,8 @@ import {
   IconX,
   IconDeviceFloppy,
   IconPencil,
-  IconAward,
-  IconBook2
-} from '@tabler/icons-react';
+  IconBook2,
+} from "@tabler/icons-react";
 
 // project imports
 import Modal from 'ui-component/extended/Modal';

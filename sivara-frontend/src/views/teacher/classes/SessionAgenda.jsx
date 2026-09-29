@@ -19,7 +19,6 @@ import DialogActions from '@mui/material/DialogActions';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
-import Grid from '@mui/material/Grid';
 import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
 import FormControlLabel from '@mui/material/FormControlLabel';
@@ -39,10 +38,9 @@ import {
   IconPaperclip,
   IconNotebook,
   IconRefresh,
-  IconClock,
   IconBuildingArch,
-  IconFileText
-} from '@tabler/icons-react';
+  IconFileText,
+} from "@tabler/icons-react";
 
 import Modal from 'ui-component/extended/Modal';
 import { Form, FormRow, FormField, FormActions } from 'ui-component/extended/Form';
@@ -108,9 +106,6 @@ export default function SessionAgenda({
     return sessions.filter((s) => s.status === 'active' || (s.isToday && s.status !== 'completed')).length;
   }, [sessions]);
 
-  // ---------------------------------------------------------------------------
-  // Action Handlers: Auto-Generate 14 Sessions
-  // ---------------------------------------------------------------------------
   const handleGenerate14Sessions = async () => {
     if (!classId) return;
     setIsGenerating(true);
@@ -134,9 +129,6 @@ export default function SessionAgenda({
     }
   };
 
-  // ---------------------------------------------------------------------------
-  // Action Handlers: Add / Edit Session Modal
-  // ---------------------------------------------------------------------------
   const handleOpenAddSession = () => {
     const nextNumber = sessions.length > 0 ? Math.max(...sessions.map((s) => Number(s.sessionNumber || s.number || 0))) + 1 : 1;
     setSessionFormData({
@@ -217,9 +209,6 @@ export default function SessionAgenda({
     }
   };
 
-  // ---------------------------------------------------------------------------
-  // Action Handlers: Teacher Journal & Complete Session
-  // ---------------------------------------------------------------------------
   const handleOpenJournalModal = (session) => {
     setJournalSession(session);
     setJournalNotes(session.journalNotes || '');
@@ -247,9 +236,6 @@ export default function SessionAgenda({
     }
   };
 
-  // ---------------------------------------------------------------------------
-  // Action Handlers: Link Material to Session
-  // ---------------------------------------------------------------------------
   const handleOpenLinkMaterial = (session) => {
     setLinkTargetSession(session);
     setSelectedMaterialId('');
@@ -280,9 +266,6 @@ export default function SessionAgenda({
     }
   };
 
-  // ---------------------------------------------------------------------------
-  // Action Handlers: Delete Session
-  // ---------------------------------------------------------------------------
   const handleConfirmDeleteSession = async () => {
     if (!sessionToDelete) return;
     setIsSubmittingModal(true);
@@ -305,9 +288,6 @@ export default function SessionAgenda({
     }
   };
 
-  // ---------------------------------------------------------------------------
-  // RENDER: EMPTY STATE WITH 1-CLICK CTA
-  // ---------------------------------------------------------------------------
   if (!sessions || sessions.length === 0) {
     return (
       <Box
@@ -383,9 +363,6 @@ export default function SessionAgenda({
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // RENDER: SESSION LIST & TIMELINE
-  // ---------------------------------------------------------------------------
   return (
     <Box>
       {/* Top Header Action Bar */}
@@ -712,9 +689,6 @@ export default function SessionAgenda({
     </Box>
   );
 
-  // ---------------------------------------------------------------------------
-  // MODAL 1: FORM TAMBAH / EDIT SESI
-  // ---------------------------------------------------------------------------
   function renderSessionFormModal() {
     return (
       <Modal
@@ -838,9 +812,6 @@ export default function SessionAgenda({
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // MODAL 2: CATATAN JURNAL & TANDAI SELESAI
-  // ---------------------------------------------------------------------------
   function renderJournalModal() {
     return (
       <Modal
@@ -884,9 +855,6 @@ export default function SessionAgenda({
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // MODAL 3: TAUTKAN MATERI KE SESI
-  // ---------------------------------------------------------------------------
   function renderLinkMaterialModal() {
     const classMaterials = selectedClass?.materials || [];
 
@@ -961,9 +929,6 @@ export default function SessionAgenda({
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // MODAL 4: CONFIRM DELETE
-  // ---------------------------------------------------------------------------
   function renderDeleteConfirmModal() {
     return (
       <Dialog
@@ -997,9 +962,6 @@ export default function SessionAgenda({
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // MODAL 5: CONFIRM REGENERATE 14 SESSIONS
-  // ---------------------------------------------------------------------------
   function renderRegenerateConfirmModal() {
     return (
       <Dialog

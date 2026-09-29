@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import consoleApiClient, {
   CONSOLE_TOKEN_KEY,
   CONSOLE_REFRESH_TOKEN_KEY,
@@ -63,7 +63,7 @@ export const ConsoleAuthProvider = ({ children }) => {
           localStorage.setItem(CONSOLE_USER_KEY, JSON.stringify(userObj));
         }
       } catch (err) {
-        // Token might be expired, interceptor will attempt refresh
+        console.warn('Console auth session check failed:', err);
       } finally {
         setIsLoading(false);
       }

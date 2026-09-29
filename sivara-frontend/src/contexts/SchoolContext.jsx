@@ -32,7 +32,7 @@ export function SchoolProvider({ children }) {
 
   const updateSchoolProfile = useCallback((newData) => {
     setSchoolProfile((prev) => ({
-      ...(prev || {}),
+      ...prev,
       ...newData,
     }));
   }, []);

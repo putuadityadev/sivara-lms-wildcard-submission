@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 
 // material-ui
 import Box from '@mui/material/Box';
-import schoolBg from 'assets/images/school_bg.jpg';
+import schoolBg from '../../assets/images/school_bg.jpg';
 import { useSchoolProfile } from 'contexts/SchoolContext';
 
 // ==============================|| SIVARA LMS AUTH WRAPPER ||============================== //

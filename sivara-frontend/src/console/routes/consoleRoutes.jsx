@@ -1,4 +1,4 @@
-import React, { lazy } from 'react';
+import { lazy } from "react";
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import Loadable from '../../ui-component/Loadable';
 import ConsoleLayout from '../layout/ConsoleLayout';

@@ -153,9 +153,6 @@ export default function AssignmentsPage() {
     setToast((prev) => ({ ...prev, open: false }));
   };
 
-  // ---------------------------------------------------------------------------
-  // 1. Fetch Teacher Courses
-  // ---------------------------------------------------------------------------
   useEffect(() => {
     let isMounted = true;
     async function loadCourses() {
@@ -185,9 +182,6 @@ export default function AssignmentsPage() {
     };
   }, []);
 
-  // ---------------------------------------------------------------------------
-  // 2. Fetch Assignments for Course or All Courses
-  // ---------------------------------------------------------------------------
   const loadAssignments = useCallback(async (courseId) => {
     setLoadingAssignments(true);
     try {
@@ -251,9 +245,6 @@ export default function AssignmentsPage() {
     loadAssignments(selectedClass);
   }, [selectedClass, loadAssignments]);
 
-  // ---------------------------------------------------------------------------
-  // 3. View Assignment Detail & Load Submissions
-  // ---------------------------------------------------------------------------
   const handleViewDetail = useCallback(async (assignment) => {
     setLoadingDetail(true);
     try {

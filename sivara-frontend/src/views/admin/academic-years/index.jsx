@@ -29,7 +29,6 @@ import ListItemText from '@mui/material/ListItemText';
 
 // assets
 import {
-  IconCalendarTime,
   IconPlus,
   IconCircleCheck,
   IconLock,
@@ -40,7 +39,7 @@ import {
   IconTrash,
   IconRefresh,
   IconCalendarEvent,
-} from '@tabler/icons-react';
+} from "@tabler/icons-react";
 
 import {
   getAcademicYearsApi,

@@ -26,7 +26,6 @@ import TableBody from '@mui/material/TableBody';
 import TablePagination from '@mui/material/TablePagination';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
-import Tooltip from '@mui/material/Tooltip';
 import Alert from '@mui/material/Alert';
 
 // assets & icons
@@ -40,16 +39,13 @@ import {
   IconDownload,
   IconExternalLink,
   IconSearch,
-  IconCheck,
   IconClock,
   IconSchool,
   IconNotes,
   IconTarget,
   IconMapPin,
   IconUserCheck,
-  IconAlertCircle,
-  IconPlayerPlay
-} from '@tabler/icons-react';
+} from "@tabler/icons-react";
 
 // project components
 import DetailBreadcrumb from 'ui-component/extended/DetailBreadcrumb';

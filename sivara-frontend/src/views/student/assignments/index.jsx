@@ -19,9 +19,7 @@ import {
   IconSearch,
   IconClock,
   IconCheck,
-  IconAward,
-  IconClipboardCheck
-} from '@tabler/icons-react';
+} from "@tabler/icons-react";
 
 import { TaskIllustration } from 'ui-component/illustrations/MetricIllustrations';
 
@@ -72,9 +70,6 @@ export default function StudentAssignments() {
   const [toastMessage, setToastMessage] = useState(null);
   const [toastSeverity, setToastSeverity] = useState('success');
 
-  // ---------------------------------------------------------------------------
-  // Load Student Assignments & Submissions from API
-  // ---------------------------------------------------------------------------
   const loadStudentAssignments = useCallback(async () => {
     setLoading(true);
     try {

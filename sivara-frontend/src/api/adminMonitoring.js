@@ -6,8 +6,6 @@ import httpClient from './httpClient';
  * ============================================================================
  */
 
-// ─── 1. Monitoring KBM (14 Sesi) ─────────────────────────────────────────────
-
 /**
  * Mengambil semua course KBM yang aktif untuk disaring (Tingkat, Rombel, Mapel)
  */
@@ -55,8 +53,6 @@ export const getCourseSessionAttendanceApi = async (courseId, sessionId) => {
 };
 
 
-// ─── 2. Rekapitulasi Presensi Sekolah ────────────────────────────────────────
-
 /**
  * Mengambil ringkasan agregat presensi untuk suatu course (rekap per siswa)
  */
@@ -82,8 +78,6 @@ export const getSessionAttendanceApi = async (courseId, sessionDate) => {
   });
 };
 
-// ─── 3. Live Ujian CBT & Reset Sesi ──────────────────────────────────────────
-
 /**
  * Mengambil daftar seluruh ujian (termasuk yang sedang aktif/published)
  */
@@ -106,8 +100,6 @@ export const resetExamSessionApi = async (examId, sessionId, reason = '') => {
     reason
   });
 };
-
-// ─── 4. Konsol Audit Supervisi Guru ──────────────────────────────────────────
 
 /**
  * Mengambil daftar rekapitulasi supervisi klinis guru

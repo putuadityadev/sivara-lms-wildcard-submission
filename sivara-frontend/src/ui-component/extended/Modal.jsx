@@ -8,13 +8,11 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
-import Box from '@mui/material/Box';
 
 // icons
 import CloseIcon from '@mui/icons-material/Close';
 
 // project imports
-import AnimateButton from './AnimateButton';
 
 // ==============================|| SIVARA CUSTOM MODAL ||============================== //
 

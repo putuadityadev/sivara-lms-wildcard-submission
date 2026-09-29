@@ -33,16 +33,13 @@ import {
   IconX,
   IconDeviceFloppy,
   IconPencil,
-  IconAward,
   IconBook2,
   IconArrowLeft,
   IconRefresh,
   IconAlertTriangle,
   IconClock,
   IconCalendar,
-  IconMessage2,
-  IconListCheck
-} from '@tabler/icons-react';
+} from "@tabler/icons-react";
 
 // project imports
 import DetailBreadcrumb from 'ui-component/extended/DetailBreadcrumb';
@@ -87,9 +84,6 @@ export default function ExamSubmissionDetailView() {
   const [isResetting, setIsResetting] = useState(false);
   const [resetReason, setResetReason] = useState('Kendala teknis saat mengerjakan ujian');
 
-  // ---------------------------------------------------------------------------
-  // 1. Fetch Exam & Student Submission Details (Fallback / Direct Link / Refresh)
-  // ---------------------------------------------------------------------------
   const loadData = useCallback(async () => {
     if (!examId || !sessionId) return;
     setIsLoading(true);
@@ -113,7 +107,7 @@ export default function ExamSubmissionDetailView() {
         );
 
         if (found) {
-          const answersMap = { ...(found.answers || {}) };
+          const answersMap = { ...found.answers };
           if (Array.isArray(found.responses)) {
             found.responses.forEach((resp) => {
               if (resp.question_id) answersMap[resp.question_id] = resp.answer;
@@ -139,9 +133,6 @@ export default function ExamSubmissionDetailView() {
     loadData();
   }, [loadData]);
 
-  // ---------------------------------------------------------------------------
-  // 2. Questions & Essay Initialization
-  // ---------------------------------------------------------------------------
   const questions = useMemo(() => exam?.questions || [], [exam]);
 
   const essayQuestions = useMemo(() => {
@@ -170,9 +161,6 @@ export default function ExamSubmissionDetailView() {
     setEssayScores(initial);
   }, [result, essayQuestions]);
 
-  // ---------------------------------------------------------------------------
-  // 3. Live Total Score Calculation
-  // ---------------------------------------------------------------------------
   const liveScoreData = useMemo(() => {
     if (!result) return { total: 0, pgTotal: 0, essayTotal: 0, maxPossible: 100 };
     let pgScore = 0;
@@ -243,9 +231,6 @@ export default function ExamSubmissionDetailView() {
     return questions;
   }, [questions, activeFilterTab]);
 
-  // ---------------------------------------------------------------------------
-  // 4. Grading Handlers
-  // ---------------------------------------------------------------------------
   const handleScoreChange = (qId, val, maxPoints) => {
     if (val === '') {
       setEssayScores((prev) => ({ ...prev, [qId]: '' }));
@@ -303,9 +288,6 @@ export default function ExamSubmissionDetailView() {
     }
   };
 
-  // ---------------------------------------------------------------------------
-  // 5. Reset Session Handler (Allow student to retake)
-  // ---------------------------------------------------------------------------
   const handleConfirmResetSession = async () => {
     if (!examId || !sessionId) return;
     setIsResetting(true);
@@ -333,9 +315,6 @@ export default function ExamSubmissionDetailView() {
     }
   };
 
-  // ---------------------------------------------------------------------------
-  // RENDER: Loading Skeleton State
-  // ---------------------------------------------------------------------------
   if (isLoading) {
     return (
       <Box sx={{ py: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>

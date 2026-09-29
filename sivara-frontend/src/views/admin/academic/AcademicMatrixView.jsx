@@ -33,8 +33,7 @@ import {
   IconBooks,
   IconBuildingArch,
   IconClock,
-  IconCalendarTime
-} from '@tabler/icons-react';
+} from "@tabler/icons-react";
 
 import useConfig from 'hooks/useConfig';
 

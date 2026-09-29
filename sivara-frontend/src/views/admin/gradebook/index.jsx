@@ -32,10 +32,7 @@ import {
   IconCertificate,
   IconLock,
   IconRefresh,
-  IconPrinter,
-  IconCalendarEvent,
-  IconSchool,
-} from '@tabler/icons-react';
+} from "@tabler/icons-react";
 
 import {
   getAcademicYearsApi,

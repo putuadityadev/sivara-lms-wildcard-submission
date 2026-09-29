@@ -36,9 +36,8 @@ import {
   IconUsers,
   IconRefresh,
   IconCalendarTime,
-  IconBook,
-  IconFileSpreadsheet
-} from '@tabler/icons-react';
+  IconFileSpreadsheet,
+} from "@tabler/icons-react";
 
 // project components
 import MetricSegmentBar from 'ui-component/cards/MetricSegmentBar';

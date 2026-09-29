@@ -28,10 +28,9 @@ import { handlerDrawerOpen, useGetMenuMaster } from 'api/menu';
 // assets
 import {
   IconLogout,
-  IconUser,
   IconLayoutSidebarLeftCollapse,
-  IconLayoutSidebarLeftExpand
-} from '@tabler/icons-react';
+  IconLayoutSidebarLeftExpand,
+} from "@tabler/icons-react";
 
 // ==============================|| SIDEBAR DRAWER ||============================== //
 

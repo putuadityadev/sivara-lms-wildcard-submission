@@ -17,7 +17,7 @@ import Chip from '@mui/material/Chip';
 import Avatar from '@mui/material/Avatar';
 
 // icons
-import { IconUserPlus, IconUserCheck, IconSchool, IconId } from '@tabler/icons-react';
+import { IconUserCheck, IconSchool, IconId } from "@tabler/icons-react";
 
 // project imports
 import Modal from 'ui-component/extended/Modal';

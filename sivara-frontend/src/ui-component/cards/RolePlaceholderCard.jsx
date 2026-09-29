@@ -15,10 +15,10 @@ import Avatar from '@mui/material/Avatar';
 import { IconSparkles, IconLayersLinked, IconArrowRight } from '@tabler/icons-react';
 import useConfig from 'hooks/useConfig';
 
-// ==============================|| SIVARA LMS — ROLE PLACEHOLDER COMPONENT ||============================== //
+// ==============================|| SIVARA LMS — ROLE PREVIEW COMPONENT ||============================== //
 
 export default function RolePlaceholderCard({
-  role = 'student',
+  userRole = 'student',
   roleLabel = 'Siswa',
   title = 'Modul Pembelajaran',
   subtitle = 'Ruang kerja digital untuk mengelola aktivitas belajar.',
@@ -61,8 +61,8 @@ export default function RolePlaceholderCard({
                 width: 54,
                 height: 54,
                 borderRadius: '14px',
-                bgcolor: `${badgeColor}.light` || 'primary.light',
-                color: `${badgeColor}.main` || 'primary.main',
+                bgcolor: badgeColor ? `${badgeColor}.light` : 'primary.light',
+                color: badgeColor ? `${badgeColor}.main` : 'primary.main',
                 boxShadow: '0 4px 12px rgba(103, 58, 183, 0.12)'
               }}
             >
@@ -167,7 +167,7 @@ export default function RolePlaceholderCard({
 }
 
 RolePlaceholderCard.propTypes = {
-  role: PropTypes.string,
+  userRole: PropTypes.string,
   roleLabel: PropTypes.string,
   title: PropTypes.string.isRequired,
   subtitle: PropTypes.string,

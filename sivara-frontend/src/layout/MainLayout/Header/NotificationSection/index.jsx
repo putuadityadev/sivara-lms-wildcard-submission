@@ -84,7 +84,9 @@ export default function NotificationSection({ isModal }) {
   }, [open]);
 
   const handleChange = (event) => {
-    event?.target.value && setValue(event?.target.value);
+    if (event?.target?.value) {
+      setValue(event.target.value);
+    }
   };
 
   return (
@@ -166,7 +168,6 @@ export default function NotificationSection({ isModal }) {
           placement={downMD ? 'bottom' : 'bottom-end'}
           open={open}
           anchorEl={anchorRef.current}
-          role={undefined}
           transition
           disablePortal
           modifiers={[{ name: 'offset', options: { offset: [downMD ? 5 : 0, 20] } }]}

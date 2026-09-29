@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from "react-router-dom";
 
 // material-ui
 import { useTheme } from '@mui/material/styles';
@@ -16,7 +16,6 @@ import Alert from '@mui/material/Alert';
 import CircularProgress from '@mui/material/CircularProgress';
 
 // project imports
-import AnimateButton from 'ui-component/extended/AnimateButton';
 import useAuth from 'hooks/useAuth';
 
 // assets
@@ -66,7 +65,7 @@ export default function AuthLogin() {
       newErrors.email = 'Email atau NIP/NIS akun wajib diisi.';
     }
     if (!password) {
-      newErrors.password = 'Kata sandi wajib diisi.';
+      newErrors['password'] = 'Kata sandi wajib diisi.';
     }
 
     if (Object.keys(newErrors).length > 0) {

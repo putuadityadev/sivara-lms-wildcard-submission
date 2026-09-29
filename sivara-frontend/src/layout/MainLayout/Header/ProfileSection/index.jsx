@@ -24,21 +24,14 @@ import useConfig from 'hooks/useConfig';
 import useAuth from 'hooks/useAuth';
 
 // assets
-import {
-  IconLogout,
-  IconUser,
-  IconSchool,
-  IconUserCheck,
-  IconSettings,
-  IconRefresh
-} from '@tabler/icons-react';
+import { IconLogout, IconUser } from "@tabler/icons-react";
 
 // ==============================|| SIVARA LMS — HEADER PROFILE MENU ||============================== //
 
 export default function ProfileSection() {
   const theme = useTheme();
   const navigate = useNavigate();
-  const { user, role, logout } = useAuth();
+  const { user, logout } = useAuth();
   const {
     state: { borderRadius }
   } = useConfig();
@@ -138,7 +131,6 @@ export default function ProfileSection() {
         placement="bottom-end"
         open={open}
         anchorEl={anchorRef.current}
-        role={undefined}
         transition
         disablePortal
         modifiers={[

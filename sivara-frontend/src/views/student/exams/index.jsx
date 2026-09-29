@@ -28,8 +28,7 @@ import {
   IconClock,
   IconCheck,
   IconSearch,
-  IconArrowRight
-} from '@tabler/icons-react';
+} from "@tabler/icons-react";
 
 import useAuth from 'hooks/useAuth';
 import { getStudentExamsApi, startStudentExamApi } from 'api/exams';

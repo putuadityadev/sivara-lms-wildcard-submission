@@ -14,7 +14,7 @@ import FormHelperText from '@mui/material/FormHelperText';
 import InputAdornment from '@mui/material/InputAdornment';
 
 // assets & icons
-import { IconUpload, IconTrash, IconFile, IconCheck } from '@tabler/icons-react';
+import { IconUpload, IconTrash, IconFile } from "@tabler/icons-react";
 
 // project imports
 import AnimateButton from 'ui-component/extended/AnimateButton';
@@ -120,7 +120,7 @@ export function FormField({
     ...(endAdornment ? { endAdornment: <InputAdornment position="end">{endAdornment}</InputAdornment> } : {}),
     sx: {
       borderRadius: '8px',
-      ...(InputProps.sx || {})
+      ...InputProps.sx
     }
   };
 

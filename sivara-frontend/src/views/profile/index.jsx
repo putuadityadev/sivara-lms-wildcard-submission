@@ -113,15 +113,15 @@ export default function ProfilePage() {
 
     if (formData.newPassword || formData.confirmPassword || formData.currentPassword) {
       if (!formData.currentPassword) {
-        newErrors.currentPassword = 'Masukkan kata sandi saat ini.';
+        newErrors['currentPassword'] = 'Masukkan kata sandi saat ini.';
       }
       if (!formData.newPassword) {
-        newErrors.newPassword = 'Kata sandi baru wajib diisi.';
+        newErrors['newPassword'] = 'Kata sandi baru wajib diisi.';
       } else if (formData.newPassword.length < 6) {
-        newErrors.newPassword = 'Kata sandi minimal 6 karakter.';
+        newErrors['newPassword'] = 'Kata sandi minimal 6 karakter.';
       }
       if (formData.newPassword !== formData.confirmPassword) {
-        newErrors.confirmPassword = 'Konfirmasi kata sandi tidak sesuai.';
+        newErrors['confirmPassword'] = 'Konfirmasi kata sandi tidak sesuai.';
       }
     }
 

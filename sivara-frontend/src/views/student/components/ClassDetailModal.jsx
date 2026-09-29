@@ -292,7 +292,7 @@ export default function ClassDetailModal({ open, onClose, schedule, onOpenMateri
             elevation={0}
             onClick={() => {
               onClose();
-              onOpenMaterials && onOpenMaterials(schedule);
+              onOpenMaterials?.(schedule);
             }}
             sx={{
               p: 1.5,
@@ -339,7 +339,7 @@ export default function ClassDetailModal({ open, onClose, schedule, onOpenMateri
             elevation={0}
             onClick={() => {
               onClose();
-              onOpenAssignments && onOpenAssignments(schedule);
+              onOpenAssignments?.(schedule);
             }}
             sx={{
               p: 1.5,

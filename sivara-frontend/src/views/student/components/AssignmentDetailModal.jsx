@@ -14,13 +14,11 @@ import IconButton from '@mui/material/IconButton';
 import TextField from '@mui/material/TextField';
 import Slide from '@mui/material/Slide';
 import Divider from '@mui/material/Divider';
-import LinearProgress from '@mui/material/LinearProgress';
 import Alert from '@mui/material/Alert';
 
 // assets
 import {
   IconX,
-  IconClock,
   IconAward,
   IconFileText,
   IconUpload,
@@ -30,9 +28,8 @@ import {
   IconPaperclip,
   IconMessageDots,
   IconFileCheck,
-  IconAlertCircle,
-  IconRefresh
-} from '@tabler/icons-react';
+  IconRefresh,
+} from "@tabler/icons-react";
 
 import { getSubjectIllustration } from 'ui-component/illustrations/SubjectIllustrations';
 import { getErrorMessage } from 'utils/errorMessage';

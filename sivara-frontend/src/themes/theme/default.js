@@ -19,8 +19,6 @@ const defaultColor = {
   secondaryDark: '#5e35b1',
   secondary800: '#4527a0',
 
-  // ---- SIVARA COLOR BLOCKS (from DESIGN.md) ----
-  // Pastel section backgrounds used for editorial rhythm
   blockLime: '#e9f5e1',
   blockLilac: '#ede7f6',
   blockCream: '#fdf6ec',
@@ -29,8 +27,6 @@ const defaultColor = {
   blockCoral: '#fbe9e7',
   blockNavy: '#1a1a4e',
 
-  // ---- SEMANTIC COLORS ----
-  // success (readable green for completion badges, success toasts)
   successLight: '#e8f5e9',
   success200: '#a5d6a7',
   successMain: '#43a047',

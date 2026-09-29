@@ -11,18 +11,10 @@ import Card from '@mui/material/Card';
 import Grid from '@mui/material/Grid';
 import CircularProgress from '@mui/material/CircularProgress';
 import Alert from '@mui/material/Alert';
-import Avatar from '@mui/material/Avatar';
 import Divider from '@mui/material/Divider';
 
 // assets
-import {
-  IconAward,
-  IconChartBar,
-  IconCalendar,
-  IconChecklist,
-  IconMessageCircle,
-  IconClock
-} from '@tabler/icons-react';
+import { IconMessageCircle, IconClock } from "@tabler/icons-react";
 
 import { GradeIllustration } from 'ui-component/illustrations/MetricIllustrations';
 import useAuth from 'hooks/useAuth';

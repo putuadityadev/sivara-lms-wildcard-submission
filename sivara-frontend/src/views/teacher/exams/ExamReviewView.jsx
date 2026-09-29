@@ -1,6 +1,6 @@
 // ==============================|| EXAM REVIEW & GRADING VIEW ||============================== //
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import PropTypes from 'prop-types';
 import { useNavigate } from 'react-router-dom';
 
@@ -71,87 +71,86 @@ export default function ExamReviewView({
 
   const [liveResults, setLiveResults] = useState(exam.results || []);
 
-  useEffect(() => {
-    let isMounted = true;
-    async function loadResults() {
-      if (!exam?.id) return;
-      try {
-        const res = await getTeacherExamResultsApi(exam.id);
-        const data = Array.isArray(res) ? res : (res?.data || []);
-        if (isMounted && data.length > 0) {
-          const transformed = data.map((r) => {
-            // Duration calculation fallback if not provided by backend
-            let duration = r.durationSpent;
-            if (!duration || duration === '-') {
-              if (r.startedAt && r.submittedAt) {
-                const diffMs = new Date(r.submittedAt).getTime() - new Date(r.startedAt).getTime();
-                if (diffMs > 0) {
-                  const m = Math.floor(diffMs / 60000);
-                  duration = `${m} Menit`;
-                }
-              } else {
-                duration = '-';
+  const loadResults = useCallback(async () => {
+    if (!exam?.id) return;
+    try {
+      const res = await getTeacherExamResultsApi(exam.id);
+      const data = Array.isArray(res) ? res : (res?.data || []);
+      if (data.length > 0) {
+        const transformed = data.map((r) => {
+          // Duration calculation fallback if not provided by backend
+          let duration = r.durationSpent;
+          if (!duration || duration === '-') {
+            if (r.startedAt && r.submittedAt) {
+              const diffMs = new Date(r.submittedAt).getTime() - new Date(r.startedAt).getTime();
+              if (diffMs > 0) {
+                const m = Math.floor(diffMs / 60000);
+                duration = `${m} Menit`;
               }
+            } else {
+              duration = '-';
             }
+          }
 
-            // Correct & Wrong count fallback
-            const correct =
-              r.correctCount !== undefined && r.correctCount !== null
-                ? r.correctCount
-                : (r.responses || []).filter((rp) => rp.is_correct === true).length;
-            const wrong =
-              r.wrongCount !== undefined && r.wrongCount !== null
-                ? r.wrongCount
-                : (r.responses || []).filter((rp) => rp.is_correct === false).length;
+          // Correct & Wrong count fallback
+          const correct =
+            r.correctCount !== undefined && r.correctCount !== null
+              ? r.correctCount
+              : (r.responses || []).filter((rp) => rp.is_correct === true).length;
+          const wrong =
+            r.wrongCount !== undefined && r.wrongCount !== null
+              ? r.wrongCount
+              : (r.responses || []).filter((rp) => rp.is_correct === false).length;
 
-            // Formatted submittedAt
-            let formattedTime = '-';
-            if (r.submittedAt) {
-              try {
-                const d = new Date(r.submittedAt);
-                if (!isNaN(d.getTime())) {
-                  formattedTime =
-                    d.toLocaleDateString('id-ID', {
-                      day: 'numeric',
-                      month: 'short',
-                      hour: '2-digit',
-                      minute: '2-digit'
-                    }) + ' WITA';
-                } else {
-                  formattedTime = String(r.submittedAt);
-                }
-              } catch {
+          // Formatted submittedAt
+          let formattedTime = '-';
+          if (r.submittedAt) {
+            try {
+              const d = new Date(r.submittedAt);
+              if (!isNaN(d.getTime())) {
+                formattedTime =
+                  d.toLocaleDateString('id-ID', {
+                    day: 'numeric',
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                  }) + ' WITA';
+              } else {
                 formattedTime = String(r.submittedAt);
               }
+            } catch {
+              formattedTime = String(r.submittedAt);
             }
+          }
 
-            // Answers map
-            const answersMap = { ...(r.answers || {}) };
-            if (Array.isArray(r.responses)) {
-              r.responses.forEach((resp) => {
-                if (resp.question_id) answersMap[resp.question_id] = resp.answer;
-                if (resp.question?.order) answersMap[String(resp.question.order)] = resp.answer;
-              });
-            }
+          // Answers map
+          const answersMap = { ...r.answers };
+          if (Array.isArray(r.responses)) {
+            r.responses.forEach((resp) => {
+              if (resp.question_id) answersMap[resp.question_id] = resp.answer;
+              if (resp.question?.order) answersMap[String(resp.question.order)] = resp.answer;
+            });
+          }
 
-            return {
-              ...r,
-              durationSpent: duration,
-              correctCount: correct,
-              wrongCount: wrong,
-              formattedSubmittedAt: formattedTime,
-              answers: answersMap
-            };
-          });
-          setLiveResults(transformed);
-        }
-      } catch (err) {
-        console.warn('Could not fetch exam results from backend:', err);
+          return {
+            ...r,
+            durationSpent: duration,
+            correctCount: correct,
+            wrongCount: wrong,
+            formattedSubmittedAt: formattedTime,
+            answers: answersMap
+          };
+        });
+        setLiveResults(transformed);
       }
+    } catch (err) {
+      console.warn('Could not fetch exam results from backend:', err);
     }
-    loadResults();
-    return () => { isMounted = false; };
   }, [exam?.id]);
+
+  useEffect(() => {
+    loadResults();
+  }, [loadResults]);
 
   const results = liveResults;
   const totalSubmissions = results.length;

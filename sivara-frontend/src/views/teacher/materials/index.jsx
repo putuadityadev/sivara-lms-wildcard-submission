@@ -87,9 +87,6 @@ export default function MaterialsPage() {
     setToast((prev) => ({ ...prev, open: false }));
   };
 
-  // ---------------------------------------------------------------------------
-  // 1. Fetch Teacher Courses
-  // ---------------------------------------------------------------------------
   useEffect(() => {
     let isMounted = true;
     async function loadCourses() {
@@ -135,9 +132,6 @@ export default function MaterialsPage() {
     return courses.find((c) => c.id === selectedClassId) || courses[0] || null;
   }, [courses, selectedClassId]);
 
-  // ---------------------------------------------------------------------------
-  // 2. Fetch Sessions and Materials for Selected Course
-  // ---------------------------------------------------------------------------
   const loadClassSessionsAndMaterials = useCallback(async (courseId) => {
     if (!courseId) return;
     setLoadingMaterials(true);

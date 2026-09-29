@@ -43,9 +43,8 @@ import {
   IconFlagFilled,
   IconLayoutGrid,
   IconCheck,
-  IconAlertTriangle,
-  IconDeviceFloppy
-} from '@tabler/icons-react';
+  IconDeviceFloppy,
+} from "@tabler/icons-react";
 
 import {
   getExamQuestionsApi,
@@ -93,9 +92,6 @@ export default function StudentExamRunnerView() {
   // Sync Debounce Timer Ref
   const syncTimeoutRef = useRef(null);
 
-  // ---------------------------------------------------------------------------
-  // 1. Load Exam & Questions
-  // ---------------------------------------------------------------------------
   const loadExamQuestions = useCallback(async () => {
     if (!examId) return;
     setIsLoading(true);
@@ -181,9 +177,6 @@ export default function StudentExamRunnerView() {
     loadExamQuestions();
   }, [loadExamQuestions]);
 
-  // ---------------------------------------------------------------------------
-  // 2. In-Page Token Verification Handler
-  // ---------------------------------------------------------------------------
   const handleVerifyToken = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     const cleanToken = tokenInput.trim().toUpperCase();
@@ -207,9 +200,6 @@ export default function StudentExamRunnerView() {
     }
   };
 
-  // ---------------------------------------------------------------------------
-  // 3. Countdown Timer Engine
-  // ---------------------------------------------------------------------------
   useEffect(() => {
     if (!isTimerRunning || isSubmitted || tokenRequired) return;
 
@@ -238,9 +228,6 @@ export default function StudentExamRunnerView() {
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
-  // ---------------------------------------------------------------------------
-  // 4. Draft Auto-Sync to Server & LocalStorage
-  // ---------------------------------------------------------------------------
   const syncQuestionToServer = useCallback(
     async (qId, answerValue, isFlagged) => {
       if (!examId || !qId) return;
@@ -286,9 +273,6 @@ export default function StudentExamRunnerView() {
     return () => clearInterval(interval);
   }, [examId, isSubmitted, isLoading, tokenRequired]);
 
-  // ---------------------------------------------------------------------------
-  // 5. Answer Selection & Flag Toggle
-  // ---------------------------------------------------------------------------
   const currentQuestion = questions[currentIndex] || null;
   const totalCount = questions.length;
 
@@ -340,9 +324,6 @@ export default function StudentExamRunnerView() {
     syncQuestionToServer(qId, answers[qId] || '', nextFlag);
   };
 
-  // ---------------------------------------------------------------------------
-  // 6. Final Exam Submission
-  // ---------------------------------------------------------------------------
   const handleSubmitExam = async (isAuto = false) => {
     setConfirmSubmitOpen(false);
     setIsSubmitting(true);
@@ -375,9 +356,6 @@ export default function StudentExamRunnerView() {
     }
   };
 
-  // ---------------------------------------------------------------------------
-  // 7. Computed Metrics
-  // ---------------------------------------------------------------------------
   const answeredCount = useMemo(() => {
     return questions.filter((q) => answers[q.id] !== undefined && answers[q.id] !== '').length;
   }, [questions, answers]);
@@ -392,9 +370,6 @@ export default function StudentExamRunnerView() {
   const isTimerUrgent = timeLeft <= 300; // <= 5 mins
   const isTimerCritical = timeLeft <= 60; // <= 1 min
 
-  // ===========================================================================
-  // RENDER: Full Screen Token Prompt (if locked)
-  // ===========================================================================
   if (tokenRequired) {
     return (
       <Box
@@ -510,9 +485,6 @@ export default function StudentExamRunnerView() {
     );
   }
 
-  // ===========================================================================
-  // RENDER: Celebration / Result Screen (After Submit)
-  // ===========================================================================
   if (isSubmitted) {
     return (
       <Box
@@ -621,9 +593,6 @@ export default function StudentExamRunnerView() {
     );
   }
 
-  // ===========================================================================
-  // RENDER: Loading Skeleton State
-  // ===========================================================================
   if (isLoading) {
     return (
       <Box sx={{ minHeight: '100vh', p: 2.5, bgcolor: '#f8fafc', display: 'flex', flexDirection: 'column' }}>
@@ -643,9 +612,6 @@ export default function StudentExamRunnerView() {
     );
   }
 
-  // ===========================================================================
-  // RENDER: Main Interactive Exam Runner (Duolingo & Quizizz Style)
-  // ===========================================================================
   return (
     <Box
       sx={{

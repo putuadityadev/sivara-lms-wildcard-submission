@@ -28,10 +28,7 @@ import {
   IconPrinter,
   IconX,
   IconCertificate,
-  IconSchool,
-  IconCheck,
-  IconFileText,
-} from '@tabler/icons-react';
+} from "@tabler/icons-react";
 
 import { getStudentReportCardApi } from 'api/adminAcademic';
 

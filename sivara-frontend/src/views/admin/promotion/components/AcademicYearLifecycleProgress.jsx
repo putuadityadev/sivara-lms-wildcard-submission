@@ -1,6 +1,6 @@
 // ==============================|| SIVARA LMS — ACADEMIC YEAR LIFECYCLE & SEMESTER PROGRESS BAR ||============================== //
 
-import React, { useState } from 'react';
+import { useState } from "react";
 import PropTypes from 'prop-types';
 import { useTheme } from '@mui/material/styles';
 import Box from '@mui/material/Box';
@@ -21,10 +21,7 @@ import {
   IconClock,
   IconChevronDown,
   IconLock,
-  IconRocket,
-  IconSchool,
-  IconFileCheck
-} from '@tabler/icons-react';
+} from "@tabler/icons-react";
 import useConfig from 'hooks/useConfig';
 
 export default function AcademicYearLifecycleProgress({ activeYear }) {

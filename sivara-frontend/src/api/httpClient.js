@@ -168,7 +168,6 @@ httpClient.interceptors.response.use(
       originalRequest?.url?.includes('/auth/login') ||
       originalRequest?.url?.includes('/auth/refresh');
 
-    // ─── Handle 401 Unauthorized — Attempt Silent Token Refresh ───
     if (statusCode === 401 && !isAuthEndpoint && originalRequest && !originalRequest._retry) {
       const refreshToken = localStorage.getItem(AUTH_REFRESH_TOKEN_KEY);
 
@@ -247,7 +246,6 @@ httpClient.interceptors.response.use(
       }
     }
 
-    // ─── Extract human-readable error message from backend envelope ───
     let message = 'Terjadi kesalahan pada sistem.';
     const errorsList = responseData?.errors || (Array.isArray(responseData?.message) ? responseData.message : null);
 

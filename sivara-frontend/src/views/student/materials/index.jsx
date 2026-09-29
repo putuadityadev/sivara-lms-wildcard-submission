@@ -13,11 +13,7 @@ import Alert from '@mui/material/Alert';
 import CircularProgress from '@mui/material/CircularProgress';
 
 // assets
-import {
-  IconSearch,
-  IconCheck,
-  IconClockPlay
-} from '@tabler/icons-react';
+import { IconSearch, IconCheck } from "@tabler/icons-react";
 
 import { BookIllustration } from 'ui-component/illustrations/MetricIllustrations';
 import useAuth from 'hooks/useAuth';
