@@ -26,6 +26,7 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import Alert from '@mui/material/Alert';
 import Snackbar from '@mui/material/Snackbar';
+import Tooltip from '@mui/material/Tooltip';
 
 // assets
 import {
@@ -33,7 +34,8 @@ import {
   IconSearch,
   IconAlertTriangle,
   IconDeviceLaptop,
-  IconUsers
+  IconUsers,
+  IconKey
 } from '@tabler/icons-react';
 
 // project components
@@ -314,6 +316,35 @@ export default function AdminLiveExams() {
                   ))
                 )}
               </TextField>
+
+              {currentExam?.token && (
+                <Tooltip title="Klik untuk salin token pengawas ujian" arrow>
+                  <Chip
+                    icon={<IconKey size="14px" />}
+                    label={`Token: ${currentExam.token}`}
+                    onClick={() => {
+                      navigator.clipboard.writeText(currentExam.token);
+                      showToast(`Token ujian "${currentExam.token}" berhasil disalin!`, 'success');
+                    }}
+                    size="small"
+                    sx={{
+                      fontWeight: 700,
+                      fontFamily: 'monospace',
+                      letterSpacing: '0.08em',
+                      fontSize: '0.82rem',
+                      bgcolor: 'primary.light',
+                      color: 'primary.main',
+                      cursor: 'pointer',
+                      border: '1px solid',
+                      borderColor: 'primary.main',
+                      height: 38,
+                      px: 1,
+                      transition: 'all 0.15s ease',
+                      '&:hover': { bgcolor: 'primary.main', color: '#fff', transform: 'scale(1.03)' }
+                    }}
+                  />
+                </Tooltip>
+              )}
 
               <TextField
                 size="small"

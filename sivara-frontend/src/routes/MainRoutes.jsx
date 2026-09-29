@@ -25,6 +25,7 @@ const TeacherAttendancePage = Loadable(lazy(() => import('views/teacher/attendan
 const TeacherAssignmentsPage = Loadable(lazy(() => import('views/teacher/assignments')));
 const TeacherMaterialsPage = Loadable(lazy(() => import('views/teacher/materials')));
 const TeacherExamsPage = Loadable(lazy(() => import('views/teacher/exams')));
+const TeacherExamSubmissionDetailPage = Loadable(lazy(() => import('views/teacher/exams/ExamSubmissionDetailView')));
 
 // 2. Student Views
 const StudentDashboardPage = Loadable(lazy(() => import('views/student/dashboard')));
@@ -32,6 +33,7 @@ const StudentClassesPage = Loadable(lazy(() => import('views/student/classes')))
 const StudentAssignmentsPage = Loadable(lazy(() => import('views/student/assignments')));
 const StudentMaterialsPage = Loadable(lazy(() => import('views/student/materials')));
 const StudentExamsPage = Loadable(lazy(() => import('views/student/exams')));
+const StudentExamRunnerPage = Loadable(lazy(() => import('views/student/exams/StudentExamRunnerView')));
 const StudentGradesPage = Loadable(lazy(() => import('views/student/grades')));
 
 // 3. Principal Views
@@ -181,7 +183,8 @@ const MainRoutes = {
             { path: 'teacher/assessment', element: <TeacherAssignmentsPage /> },
             { path: 'teacher/assessment/:assignmentId', element: <TeacherAssignmentsPage /> },
             { path: 'teacher/materials', element: <TeacherMaterialsPage /> },
-            { path: 'teacher/exams', element: <TeacherExamsPage /> }
+            { path: 'teacher/exams', element: <TeacherExamsPage /> },
+            { path: 'teacher/exams/:examId/submissions/:sessionId', element: <TeacherExamSubmissionDetailPage /> }
           ]
         }
       ]
@@ -216,6 +219,7 @@ const MainRoutes = {
             { path: 'student/assignments', element: <StudentAssignmentsPage /> },
             { path: 'student/materials', element: <StudentMaterialsPage /> },
             { path: 'student/exams', element: <StudentExamsPage /> },
+            { path: 'student/exams/:examId', element: <StudentExamRunnerPage /> },
             { path: 'student/grades', element: <StudentGradesPage /> }
           ]
         }

@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import PropTypes from 'prop-types';
+import { useNavigate } from 'react-router-dom';
 
 // material-ui
 import { useTheme } from '@mui/material/styles';
@@ -21,13 +22,16 @@ import TableCell from '@mui/material/TableCell';
 import TableBody from '@mui/material/TableBody';
 import Paper from '@mui/material/Paper';
 
+import Tooltip from '@mui/material/Tooltip';
+
 // assets & icons
 import {
   IconSearch,
   IconEye,
   IconPrinter,
   IconCircleCheck,
-  IconAlertCircle
+  IconAlertCircle,
+  IconKey
 } from '@tabler/icons-react';
 
 // project imports
@@ -200,9 +204,13 @@ export default function ExamReviewView({
     });
   }, [results, searchQuery, filterTab, exam.kkm]);
 
+  const navigate = useNavigate();
+
   const handleOpenAnswerSheet = (res) => {
-    setSelectedResult(res);
-    setIsAnswerSheetOpen(true);
+    const sId = res.sessionId || res.id;
+    navigate(`/teacher/exams/${exam.id}/submissions/${sId}`, {
+      state: { exam, result: res }
+    });
   };
 
   return (
@@ -215,6 +223,39 @@ export default function ExamReviewView({
         title={exam.title}
         onBack={onBack}
       />
+
+      {/* Token Ujian Pengawas Banner */}
+      {exam.token && exam.token !== '-' && (
+        <Box sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Typography variant="body2" sx={{ color: 'grey.600', fontWeight: 500 }}>
+            Token Pengawas Ujian:
+          </Typography>
+          <Tooltip title="Klik untuk salin token ujian" arrow>
+            <Chip
+              icon={<IconKey size="14px" />}
+              label={exam.token}
+              onClick={() => {
+                navigator.clipboard.writeText(exam.token);
+                if (showToast) showToast(`Token ujian "${exam.token}" berhasil disalin!`, 'success');
+              }}
+              size="small"
+              sx={{
+                fontWeight: 700,
+                letterSpacing: '0.08em',
+                fontFamily: 'monospace',
+                fontSize: '0.85rem',
+                bgcolor: 'primary.light',
+                color: 'primary.main',
+                cursor: 'pointer',
+                border: '1px solid',
+                borderColor: 'primary.main',
+                transition: 'all 0.15s ease',
+                '&:hover': { bgcolor: 'primary.main', color: '#fff', transform: 'scale(1.05)' }
+              }}
+            />
+          </Tooltip>
+        </Box>
+      )}
 
       {/* 2. Standardized Metric Segment Bar (Rule 7 SKILL.md) */}
       <MetricSegmentBar metrics={reviewMetrics} />
@@ -468,6 +509,10 @@ export default function ExamReviewView({
         onClose={() => setIsAnswerSheetOpen(false)}
         result={selectedResult}
         exam={exam}
+        onGraded={() => {
+          loadResults();
+          showToast('Nilai esai ujian siswa berhasil disimpan & dituntaskan!', 'success');
+        }}
       />
     </Box>
   );

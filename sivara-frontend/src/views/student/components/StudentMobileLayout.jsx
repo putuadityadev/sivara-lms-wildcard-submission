@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 
 // material-ui
 import Box from '@mui/material/Box';
@@ -11,6 +11,10 @@ import StudentBottomNav from './StudentBottomNav';
 // ==============================|| SIVARA STUDENT MOBILE — FULL SCREEN / RESPONSIVE LAYOUT ||============================== //
 
 export default function StudentMobileLayout({ children }) {
+  const location = useLocation();
+  // Check if student is actively taking an exam on a dedicated detail page (e.g. /student/exams/:id)
+  const isTakingExam = Boolean(location.pathname.match(/^\/student\/exams\/[^/]+$/));
+
   return (
     <Box
       sx={{
@@ -36,23 +40,25 @@ export default function StudentMobileLayout({ children }) {
           position: 'relative'
         }}
       >
-        {/* Sticky Mobile App Top Bar */}
-        <StudentMobileHeader />
+        {/* Sticky Mobile App Top Bar - Hidden during exam for zero distraction */}
+        {!isTakingExam && <StudentMobileHeader />}
 
         {/* Main Mobile Content Area */}
         <Box
           component="main"
           sx={{
             flex: 1,
-            p: { xs: 2, sm: 2.5 },
-            pb: { xs: 5, sm: 4 } // Space before bottom nav
+            p: isTakingExam ? 0 : { xs: 2, sm: 2.5 },
+            pb: isTakingExam ? 0 : { xs: 5, sm: 4 }, // No bottom space during exam
+            display: 'flex',
+            flexDirection: 'column'
           }}
         >
           {children || <Outlet />}
         </Box>
 
-        {/* Sticky Mobile App Bottom Bar */}
-        <StudentBottomNav />
+        {/* Sticky Mobile App Bottom Bar - Hidden during exam */}
+        {!isTakingExam && <StudentBottomNav />}
       </Box>
     </Box>
   );

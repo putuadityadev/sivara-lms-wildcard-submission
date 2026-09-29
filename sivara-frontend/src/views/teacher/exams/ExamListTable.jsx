@@ -34,7 +34,9 @@ import {
   IconCheck,
   IconClockPlay,
   IconCalendarEvent,
-  IconX
+  IconX,
+  IconKey,
+  IconCopy
 } from '@tabler/icons-react';
 
 import AnimateButton from 'ui-component/extended/AnimateButton';
@@ -48,7 +50,8 @@ export default function ExamListTable({
   onPublishExam,
   onSelectReviewExam,
   searchQuery,
-  onSearchChange
+  onSearchChange,
+  showToast
 }) {
   const theme = useTheme();
   const {
@@ -57,6 +60,19 @@ export default function ExamListTable({
 
   // Filter state: 'all', 'active', 'upcoming', 'completed'
   const [filterTab, setFilterTab] = useState('all');
+
+  // Copy Token State
+  const [copiedTokenId, setCopiedTokenId] = useState(null);
+
+  const handleCopyToken = (token, examId) => {
+    if (!token || token === '-') return;
+    navigator.clipboard.writeText(token);
+    setCopiedTokenId(examId);
+    if (showToast) {
+      showToast(`Token ujian "${token}" disalin ke clipboard! Bagikan kepada siswa untuk memulai ujian.`, 'success');
+    }
+    setTimeout(() => setCopiedTokenId(null), 2500);
+  };
 
   const filteredExams = useMemo(() => {
     return exams.filter((ex) => {
@@ -255,13 +271,14 @@ export default function ExamListTable({
         <Table sx={{ minWidth: 850 }} aria-label="exams list table">
           <TableHead sx={{ bgcolor: 'grey.50' }}>
             <TableRow>
-              <TableCell sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '32%' }}>Judul Ujian</TableCell>
+              <TableCell sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '28%' }}>Judul Ujian</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '13%' }}>Token Ujian</TableCell>
               <TableCell sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '12%' }}>Soal & Durasi</TableCell>
-              <TableCell sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '18%' }}>Jadwal Pelaksanaan</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '8%' }}>KKM</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '12%' }}>Status</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '8%' }}>Peserta</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '10%' }}>Aksi</TableCell>
+              <TableCell sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '17%' }}>Jadwal Pelaksanaan</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '6%' }}>KKM</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '11%' }}>Status</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '6%' }}>Peserta</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '7%' }}>Aksi</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -310,8 +327,74 @@ export default function ExamListTable({
                           >
                             {exam.title}
                           </Typography>
+                          {exam.token && exam.token !== '-' && (
+                            <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mt: 0.35 }}>
+                              <IconKey size="12px" color={theme.palette.primary.main} />
+                              <Typography
+                                variant="caption"
+                                sx={{
+                                  fontWeight: 600,
+                                  color: 'primary.main',
+                                  fontFamily: 'monospace',
+                                  fontSize: '0.72rem'
+                                }}
+                              >
+                                Token: {exam.token}
+                              </Typography>
+                            </Stack>
+                          )}
                         </Box>
                       </Stack>
+                    </TableCell>
+
+                    {/* 2. Token Ujian */}
+                    <TableCell align="center" sx={{ py: 1.75 }}>
+                      {exam.token && exam.token !== '-' ? (
+                        <Tooltip
+                          title={copiedTokenId === exam.id ? 'Token tersalin!' : 'Klik untuk salin token pengawas'}
+                          arrow
+                        >
+                          <Chip
+                            icon={copiedTokenId === exam.id ? <IconCheck size="13px" /> : <IconKey size="13px" />}
+                            label={exam.token}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCopyToken(exam.token, exam.id);
+                            }}
+                            size="small"
+                            sx={{
+                              fontWeight: 700,
+                              letterSpacing: '0.08em',
+                              fontFamily: 'monospace',
+                              fontSize: '0.82rem',
+                              bgcolor: copiedTokenId === exam.id ? 'success.light' : 'primary.light',
+                              color: copiedTokenId === exam.id ? 'success.dark' : 'primary.main',
+                              cursor: 'pointer',
+                              border: '1px solid',
+                              borderColor: copiedTokenId === exam.id ? 'success.main' : 'primary.main',
+                              px: 0.5,
+                              transition: 'all 0.15s ease',
+                              '&:hover': {
+                                bgcolor: 'primary.main',
+                                color: '#ffffff',
+                                transform: 'scale(1.04)',
+                                boxShadow: '0 2px 8px rgba(103, 58, 183, 0.25)'
+                              }
+                            }}
+                          />
+                        </Tooltip>
+                      ) : (
+                        <Chip
+                          label="Belum Ada"
+                          size="small"
+                          sx={{
+                            fontSize: '0.7rem',
+                            fontWeight: 500,
+                            bgcolor: 'grey.100',
+                            color: 'grey.500'
+                          }}
+                        />
+                      )}
                     </TableCell>
 
                     {/* 2. Soal & Durasi */}
@@ -434,7 +517,7 @@ export default function ExamListTable({
               })
             ) : (
               <TableRow>
-                <TableCell colSpan={7} sx={{ py: 6, textAlign: 'center' }}>
+                <TableCell colSpan={8} sx={{ py: 6, textAlign: 'center' }}>
                   <Box sx={{ maxWidth: 360, mx: 'auto' }}>
                     <Typography variant="h4" sx={{ fontWeight: 600, color: 'grey.700', mb: 1 }}>
                       Belum Ada Ujian Ditemukan
@@ -470,7 +553,9 @@ ExamListTable.propTypes = {
   onOpenCreateExam: PropTypes.func.isRequired,
   onOpenEditExam: PropTypes.func.isRequired,
   onOpenDeleteExam: PropTypes.func.isRequired,
+  onPublishExam: PropTypes.func,
   onSelectReviewExam: PropTypes.func.isRequired,
   searchQuery: PropTypes.string.isRequired,
-  onSearchChange: PropTypes.func.isRequired
+  onSearchChange: PropTypes.func.isRequired,
+  showToast: PropTypes.func
 };

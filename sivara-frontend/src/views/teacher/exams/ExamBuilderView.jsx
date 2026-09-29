@@ -36,7 +36,8 @@ import {
   IconWriting,
   IconCalendar,
   IconDeviceFloppy,
-  IconSend
+  IconSend,
+  IconKey
 } from '@tabler/icons-react';
 
 // project imports
@@ -406,6 +407,27 @@ export default function ExamBuilderView({
                   color: examToEdit?.status === 'published' ? 'success.dark' : 'grey.700'
                 }}
               />
+              {examToEdit?.token && examToEdit.token !== '-' && (
+                <Chip
+                  icon={<IconKey size="14px" />}
+                  label={`Token: ${examToEdit.token}`}
+                  size="small"
+                  onClick={() => {
+                    navigator.clipboard.writeText(examToEdit.token);
+                  }}
+                  sx={{
+                    fontWeight: 700,
+                    letterSpacing: '0.05em',
+                    fontFamily: 'monospace',
+                    fontSize: '0.75rem',
+                    bgcolor: 'primary.light',
+                    color: 'primary.main',
+                    border: '1px solid',
+                    borderColor: 'primary.main',
+                    cursor: 'pointer'
+                  }}
+                />
+              )}
             </Stack>
             <Typography variant="body2" sx={{ color: 'grey.600' }}>
               Kelas: <strong>{classInfo?.name || 'Kelas Terpilih'}</strong> ({classInfo?.subject || 'Mata Pelajaran'})

@@ -1,7 +1,7 @@
 // ==============================|| EXAMS PAGE (PENGELOLAAN UJIAN & PENILAIAN) ||============================== //
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useLocation } from 'react-router-dom';
 
 // material-ui
 import { useTheme } from '@mui/material/styles';
@@ -20,6 +20,7 @@ import useConfig from 'hooks/useConfig';
 import { getMyCoursesApi } from 'api/courses';
 import {
   getTeacherExamsApi,
+  getTeacherExamByIdApi,
   createTeacherExamApi,
   updateTeacherExamApi,
   deleteTeacherExamApi,
@@ -44,6 +45,7 @@ export default function ExamsPage() {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const classParam = searchParams.get('class');
+  const reviewParam = searchParams.get('review');
 
   // Master Classes State
   const [classesData, setClassesData] = useState([]);
@@ -124,6 +126,39 @@ export default function ExamsPage() {
   // Sub-view Review State
   const [selectedExamForReview, setSelectedExamForReview] = useState(null);
 
+  // Sync Review State from URL query (?review=:examId)
+  useEffect(() => {
+    if (!reviewParam) {
+      setSelectedExamForReview(null);
+      return;
+    }
+    let found = null;
+    Object.values(examsMap).forEach((list) => {
+      const match = list.find((e) => String(e.id) === String(reviewParam));
+      if (match) found = match;
+    });
+
+    if (found) {
+      setSelectedExamForReview(found);
+    } else {
+      getTeacherExamByIdApi(reviewParam)
+        .then((res) => {
+          const examData = res?.data || res;
+          if (examData?.id) {
+            setSelectedExamForReview(adaptTeacherExam(examData) || examData);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [reviewParam, examsMap]);
+
+  const handleBackFromReview = () => {
+    setSelectedExamForReview(null);
+    const newParams = {};
+    if (selectedClassId) newParams.class = selectedClassId;
+    setSearchParams(newParams);
+  };
+
   // Search State for Table
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -135,20 +170,29 @@ export default function ExamsPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [examToDelete, setExamToDelete] = useState(null);
 
-  // Toast State
+  const location = useLocation();
+
   const [toast, setToast] = useState({
     open: false,
     message: '',
     severity: 'success'
   });
 
-  const showToast = (message, severity = 'success') => {
+  const showToast = useCallback((message, severity = 'success') => {
     setToast({ open: true, message, severity });
-  };
+  }, []);
 
   const handleCloseToast = () => {
     setToast((prev) => ({ ...prev, open: false }));
   };
+
+  // Toast from route transitions (e.g. from grading detail page)
+  useEffect(() => {
+    if (location.state?.toastMessage) {
+      showToast(location.state.toastMessage, location.state.toastSeverity || 'success');
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state, showToast]);
 
   // Sync URL search params
   useEffect(() => {
@@ -299,7 +343,7 @@ export default function ExamsPage() {
         <ExamReviewView
           exam={selectedExamForReview}
           classInfo={currentClass}
-          onBack={() => setSelectedExamForReview(null)}
+          onBack={handleBackFromReview}
           showToast={showToast}
         />
       ) : (
@@ -349,9 +393,13 @@ export default function ExamsPage() {
                 onOpenEditExam={handleOpenEdit}
                 onOpenDeleteExam={handleOpenDelete}
                 onPublishExam={handlePublishExam}
-                onSelectReviewExam={(ex) => setSelectedExamForReview(ex)}
+                onSelectReviewExam={(ex) => {
+                  setSelectedExamForReview(ex);
+                  setSearchParams({ class: selectedClassId, review: ex.id });
+                }}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
+                showToast={showToast}
               />
             )}
           </Card>

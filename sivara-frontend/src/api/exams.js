@@ -192,3 +192,27 @@ export async function getTeacherExamResultsApi(id) {
   const response = await httpClient.get(`/teacher/exams/${id}/results`);
   return response;
 }
+
+/**
+ * Submit manual essay grades for a student's exam session (teacher view)
+ * @param {string} examId - Exam UUID
+ * @param {string} sessionId - ExamSession UUID
+ * @param {Array<{ question_id: string, score: number }>} grades
+ * @returns {Promise<object>}
+ */
+export async function submitExamGradeApi(examId, sessionId, grades) {
+  const response = await httpClient.post(`/teacher/exams/${examId}/sessions/${sessionId}/grade`, { grades });
+  return response;
+}
+
+/**
+ * Reset a student's exam session (allows student to retake if teacher approves)
+ * @param {string} examId - Exam UUID
+ * @param {string} sessionId - ExamSession UUID
+ * @param {string} reason
+ * @returns {Promise<object>}
+ */
+export async function resetExamSessionApi(examId, sessionId, reason = '') {
+  const response = await httpClient.post(`/teacher/exams/${examId}/sessions/${sessionId}/reset`, { reason });
+  return response;
+}
