@@ -87,9 +87,26 @@ export class ExamExecutionController {
 
   @Post(':id/submit')
   @Roles(UserRole.STUDENT)
-  submitExam(@Req() req, @Param('id') id: string) {
+  submitExam(
+    @Req() req,
+    @Param('id') id: string,
+    @Body()
+    body?: {
+      answers?: Array<{
+        question_id: string;
+        answer?: string;
+        selected_option?: string;
+        is_flagged?: boolean;
+      }>;
+    },
+  ) {
     // Requires tenant context in request
     const tenantId = req.tenantContext?.tenantId || req.headers['x-tenant-id'];
-    return this.executionService.submitExam(req.user.id, id, tenantId);
+    return this.executionService.submitExam(
+      req.user.id,
+      id,
+      tenantId,
+      body?.answers,
+    );
   }
 }

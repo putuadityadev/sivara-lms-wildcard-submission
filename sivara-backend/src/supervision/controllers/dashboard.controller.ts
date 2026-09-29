@@ -7,6 +7,7 @@ import {
   HttpStatus,
   ParseIntPipe,
   DefaultValuePipe,
+  NotFoundException,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -210,7 +211,7 @@ export class DashboardController {
     });
 
     if (!teacher) {
-      throw new Error('Teacher not found');
+      throw new NotFoundException('Data guru tidak ditemukan');
     }
 
     return this.dashboardService.getTeacherStatus(teacher.id, academicYearId);
@@ -250,7 +251,7 @@ export class DashboardController {
     });
 
     if (!teacher) {
-      throw new Error('Teacher not found');
+      throw new NotFoundException('Data guru tidak ditemukan');
     }
 
     return this.dashboardService.getSupervisionHistory(

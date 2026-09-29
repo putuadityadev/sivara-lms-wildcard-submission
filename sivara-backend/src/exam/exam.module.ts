@@ -7,6 +7,7 @@ import { ExamExecutionController } from './exam-execution.controller';
 import { ExamExecutionService } from './exam-execution.service';
 import { ExamGradingProcessor } from './exam-grading.processor';
 import { ExamStatusCalculator } from './services/exam-status-calculator.service';
+import { ExamCacheService } from './exam-cache.service';
 import { createTenantRepositoryProvider } from '../multi-tenant/providers';
 import { Exam } from './entities/exam.entity';
 import { ExamQuestion } from './entities/exam-question.entity';
@@ -43,6 +44,7 @@ import { Tenant } from '../console/entities/tenant.entity';
   providers: [
     ExamService,
     ExamExecutionService,
+    ExamCacheService,
     ExamGradingProcessor,
     ExamStatusCalculator,
     createTenantRepositoryProvider(Exam),
@@ -53,6 +55,6 @@ import { Tenant } from '../console/entities/tenant.entity';
     createTenantRepositoryProvider(Student),
     createTenantRepositoryProvider(ClassEnrollment),
   ],
-  exports: [ExamService, ExamStatusCalculator],
+  exports: [ExamService, ExamCacheService, ExamStatusCalculator],
 })
 export class ExamModule {}

@@ -18,6 +18,7 @@ import { UpdateExamDto } from './dto/update-exam.dto';
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { AcademicYearContextService } from '../academic-year/services/academic-year-context.service';
 import { UserRole } from '../user/entities/user.entity';
+import { ExamCacheService } from './exam-cache.service';
 
 @Injectable({ scope: Scope.REQUEST })
 export class ExamService {
@@ -32,6 +33,7 @@ export class ExamService {
     private responseRepository: Repository<ExamResponse>,
     @InjectTenantRepository(Course)
     private courseRepository: Repository<Course>,
+    private cacheService: ExamCacheService,
   ) {}
 
   // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -455,6 +457,7 @@ export class ExamService {
       if (questionEntities.length > 0) {
         await this.questionRepository.save(questionEntities);
       }
+      await this.cacheService.invalidateExamQuestions(id);
     }
 
     return this.findOne(id, user);
@@ -497,7 +500,9 @@ export class ExamService {
 
     const count = await this.questionRepository.count({ where: { exam_id: examId } });
     const normalized = this.normalizeQuestions([{ ...validateDto, order: validateDto.order ?? count + 1 }], examId);
-    return this.questionRepository.save(normalized[0]);
+    const saved = await this.questionRepository.save(normalized[0]);
+    await this.cacheService.invalidateExamQuestions(examId);
+    return saved;
   }
 
   async addQuestionsBulk(examId: string, rawQuestions: any[], user?: any) {
@@ -520,7 +525,9 @@ export class ExamService {
       order: q.order ?? (currentCount + idx + 1),
     }));
     const normalized = this.normalizeQuestions(questionsWithOrder, examId);
-    return this.questionRepository.save(normalized);
+    const saved = await this.questionRepository.save(normalized);
+    await this.cacheService.invalidateExamQuestions(examId);
+    return saved;
   }
 
   async updateQuestion(examId: string, questionId: string, data: Partial<CreateQuestionDto>, user?: any) {
@@ -540,7 +547,9 @@ export class ExamService {
 
     const normalized = this.normalizeQuestions([{ ...question, ...data }], examId);
     Object.assign(question, normalized[0]);
-    return this.questionRepository.save(question);
+    const saved = await this.questionRepository.save(question);
+    await this.cacheService.invalidateExamQuestions(examId);
+    return saved;
   }
 
   async deleteQuestion(examId: string, questionId: string, user?: any) {
@@ -559,6 +568,7 @@ export class ExamService {
     }
 
     await this.questionRepository.remove(question);
+    await this.cacheService.invalidateExamQuestions(examId);
   }
 
   // ─── Publish ─────────────────────────────────────────────────────────────────
@@ -578,6 +588,7 @@ export class ExamService {
       exam.questions[i].weight = baseWeight + (i === count - 1 ? remainder : 0);
       await this.questionRepository.save(exam.questions[i]);
     }
+    await this.cacheService.invalidateExamQuestions(id);
 
     // Check conflict against published exams
     await this.checkScheduleConflict(
@@ -629,17 +640,28 @@ export class ExamService {
     });
 
     if (!session) throw new NotFoundException('Sesi ujian tidak ditemukan');
-    if (session.status !== SessionStatus.NEEDS_GRADING) {
+    if (
+      session.status !== SessionStatus.NEEDS_GRADING &&
+      session.status !== SessionStatus.COMPLETED
+    ) {
       throw new BadRequestException('Sesi ini tidak memerlukan penilaian manual');
     }
 
     for (const data of gradingData) {
-      const response = await this.responseRepository.findOne({
+      let response = await this.responseRepository.findOne({
         where: { session_id: sessionId, question_id: data.question_id },
       });
       if (response) {
         response.score = data.score;
-        response.is_correct = data.score > 0;
+        response.is_correct = Number(data.score) > 0;
+        await this.responseRepository.save(response);
+      } else {
+        response = this.responseRepository.create({
+          session_id: sessionId,
+          question_id: data.question_id,
+          score: data.score,
+          is_correct: Number(data.score) > 0,
+        });
         await this.responseRepository.save(response);
       }
     }

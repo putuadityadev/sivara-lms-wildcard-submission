@@ -12,6 +12,7 @@ import { CourseSchedule, DayOfWeek } from './entities/course-schedule.entity';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { UpdateCourseDto } from './dto/update-course.dto';
 import { CourseResponseDto } from './dto/course-response.dto';
+import { CourseSessionService } from './course-session.service';
 import { AcademicYear } from '../academic-year/entities/academic-year.entity';
 import { Subject } from '../subject/entities/subject.entity';
 import { Class } from '../class/entities/class.entity';
@@ -65,6 +66,7 @@ export class CourseService {
     private readonly materialRepository: Repository<Material>,
     @InjectTenantRepository(CourseSchedule)
     private readonly scheduleRepository: Repository<CourseSchedule>,
+    private readonly sessionService: CourseSessionService,
   ) {}
 
   async create(createCourseDto: CreateCourseDto): Promise<CourseResponseDto> {
@@ -696,40 +698,114 @@ export class CourseService {
     subject_id: string;
     class_id: string;
     teacher_id: string | null;
-  }) {
+    day_of_week?: DayOfWeek | null;
+    start_time?: string | null;
+    end_time?: string | null;
+    room?: string | null;
+  }): Promise<CourseResponseDto> {
     let course = await this.courseRepository.findOne({
       where: {
         academic_year_id: dto.academic_year_id,
         subject_id: dto.subject_id,
         class_id: dto.class_id,
       },
+      relations: ['schedules'],
     });
 
     if (course) {
       course.teacher_id = dto.teacher_id;
+      if (dto.room !== undefined && dto.room !== null) {
+        course.room = dto.room;
+      }
       course.updated_at = new Date();
-      return this.courseRepository.save(course);
+      course = await this.courseRepository.save(course);
+    } else {
+      const subject = await this.subjectRepository.findOneBy({
+        id: dto.subject_id,
+      });
+      const classEntity = await this.classRepository.findOneBy({
+        id: dto.class_id,
+      });
+      const courseName =
+        `${subject?.name || 'Mapel'} ${classEntity?.name || ''}`.trim();
+
+      course = this.courseRepository.create({
+        name: courseName,
+        academic_year_id: dto.academic_year_id,
+        subject_id: dto.subject_id,
+        class_id: dto.class_id,
+        teacher_id: dto.teacher_id,
+        room: dto.room || classEntity?.room || 'Ruang Kelas',
+        is_active: true,
+      });
+
+      course = await this.courseRepository.save(course);
     }
 
-    const subject = await this.subjectRepository.findOneBy({
-      id: dto.subject_id,
-    });
-    const classEntity = await this.classRepository.findOneBy({
-      id: dto.class_id,
-    });
-    const courseName =
-      `${subject?.name || 'Mapel'} ${classEntity?.name || ''}`.trim();
+    // Synchronize CourseSchedule if provided
+    if (dto.day_of_week !== undefined) {
+      if (dto.day_of_week) {
+        const formatTime = (t?: string | null, fallback = '07:30:00') => {
+          if (!t) return fallback;
+          const clean = t.replace('.', ':');
+          return clean.length === 5 ? `${clean}:00` : clean;
+        };
 
-    course = this.courseRepository.create({
-      name: courseName,
-      academic_year_id: dto.academic_year_id,
-      subject_id: dto.subject_id,
-      class_id: dto.class_id,
-      teacher_id: dto.teacher_id,
-      is_active: true,
+        const startTime = formatTime(dto.start_time, '07:30:00');
+        const endTime = formatTime(dto.end_time, '09:00:00');
+        const scheduleRoom = dto.room || course.room || 'Ruang Kelas';
+
+        const existingSchedule = await this.scheduleRepository.findOne({
+          where: { courseId: course.id },
+        });
+
+        if (existingSchedule) {
+          existingSchedule.dayOfWeek = dto.day_of_week;
+          existingSchedule.startTime = startTime;
+          existingSchedule.endTime = endTime;
+          existingSchedule.room = scheduleRoom;
+          existingSchedule.isActive = true;
+          await this.scheduleRepository.save(existingSchedule);
+        } else {
+          const newSchedule = this.scheduleRepository.create({
+            courseId: course.id,
+            dayOfWeek: dto.day_of_week,
+            startTime,
+            endTime,
+            room: scheduleRoom,
+            isActive: true,
+          });
+          await this.scheduleRepository.save(newSchedule);
+        }
+      } else if (dto.day_of_week === null) {
+        await this.scheduleRepository.delete({ courseId: course.id });
+      }
+    }
+
+    const reloaded = await this.courseRepository.findOne({
+      where: { id: course.id },
+      relations: ['academic_year', 'subject', 'class', 'teacher', 'schedules'],
     });
 
-    return this.courseRepository.save(course);
+    // Auto-generate 14 sessions if schedule is assigned and no sessions exist yet
+    if (dto.day_of_week && dto.teacher_id) {
+      try {
+        const existingSessions = await this.sessionService.findByCourse(course.id);
+        if (!existingSessions || existingSessions.length === 0) {
+          const startDate = reloaded?.academic_year?.start_date
+            ? String(reloaded.academic_year.start_date).split('T')[0]
+            : undefined;
+          await this.sessionService.generateSessions(course.id, {
+            startDate,
+            totalSessions: 14,
+          });
+        }
+      } catch (err) {
+        // Non-blocking auto generation
+      }
+    }
+
+    return new CourseResponseDto(reloaded!);
   }
 
   async batchAssignPlotting(dto: {
@@ -737,14 +813,22 @@ export class CourseService {
     subject_id: string;
     class_ids: string[];
     teacher_id: string;
-  }) {
-    const results: Course[] = [];
+    day_of_week?: DayOfWeek | null;
+    start_time?: string | null;
+    end_time?: string | null;
+    room?: string | null;
+  }): Promise<CourseResponseDto[]> {
+    const results: CourseResponseDto[] = [];
     for (const class_id of dto.class_ids) {
       const res = await this.assignPlotting({
         academic_year_id: dto.academic_year_id,
         subject_id: dto.subject_id,
         class_id,
         teacher_id: dto.teacher_id,
+        day_of_week: dto.day_of_week,
+        start_time: dto.start_time,
+        end_time: dto.end_time,
+        room: dto.room,
       });
       results.push(res);
     }

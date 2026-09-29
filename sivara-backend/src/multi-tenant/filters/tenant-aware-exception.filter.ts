@@ -95,14 +95,64 @@ export class TenantAwareExceptionFilter implements ExceptionFilter {
     }
 
     // Handle non-HTTP exceptions
-    const statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
+    let statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
+    let message =
+      'Terjadi kendala pada server saat memproses data. Silakan coba beberapa saat lagi.';
+    let error = 'Internal Server Error';
+
+    if (exception instanceof Error) {
+      const errName = exception.name || '';
+      const rawMsg = exception.message || '';
+      const errCode = (exception as any).code || '';
+
+      if (
+        errCode === '23505' ||
+        rawMsg.includes('duplicate key') ||
+        rawMsg.includes('UNIQUE constraint')
+      ) {
+        statusCode = HttpStatus.CONFLICT;
+        error = 'Conflict';
+        if (rawMsg.toLowerCase().includes('email')) {
+          message = 'Alamat email tersebut sudah terdaftar di sistem sekolah.';
+        } else if (
+          rawMsg.toLowerCase().includes('id_number') ||
+          rawMsg.toLowerCase().includes('nip') ||
+          rawMsg.toLowerCase().includes('nis')
+        ) {
+          message =
+            'Nomor identitas (NIP/NIS) tersebut sudah terdaftar di sistem sekolah.';
+        } else {
+          message =
+            'Data dengan informasi identitas tersebut sudah terdaftar di sistem.';
+        }
+      } else if (
+        errCode === '23503' ||
+        rawMsg.includes('foreign key constraint') ||
+        rawMsg.includes('FOREIGN KEY constraint')
+      ) {
+        statusCode = HttpStatus.BAD_REQUEST;
+        error = 'Bad Request';
+        message =
+          'Operasi tidak dapat diselesaikan karena data masih terhubung dengan data lain.';
+      } else if (
+        errName === 'EntityNotFoundError' ||
+        rawMsg.includes('Could not find any entity of type')
+      ) {
+        statusCode = HttpStatus.NOT_FOUND;
+        error = 'Not Found';
+        message = 'Data yang diminta tidak ditemukan di sistem.';
+      } else {
+        statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
+        error = 'Internal Server Error';
+        message =
+          'Terjadi kendala pada sistem server saat memproses data. Silakan hubungi administrator atau coba beberapa saat lagi.';
+      }
+    }
+
     const errorResponse = {
       statusCode,
-      message:
-        exception instanceof Error
-          ? exception.message
-          : 'Internal server error',
-      error: exception instanceof Error ? exception.name : 'Error',
+      message,
+      error,
     };
 
     return { statusCode, errorResponse };

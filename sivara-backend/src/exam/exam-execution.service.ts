@@ -17,6 +17,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { TokenVerificationDto, SyncDraftDto } from './dto/student-exam.dto';
 import { ExamStatusCalculator } from './services/exam-status-calculator.service';
+import { ExamCacheService } from './exam-cache.service';
 import {
   ExamWithStatusResponseDto,
   SubjectDto,
@@ -46,6 +47,7 @@ export class ExamExecutionService {
     private enrollmentRepository: Repository<ClassEnrollment>,
     @InjectQueue('exam-grading') private gradingQueue: Queue,
     private examStatusCalculator: ExamStatusCalculator,
+    private cacheService: ExamCacheService,
   ) {}
 
   async findStudentExams(userId: string) {
@@ -219,6 +221,7 @@ export class ExamExecutionService {
         duration_minutes: exam.duration_minutes,
         late_submission_allowed_minutes: exam.late_submission_allowed_minutes,
         score_published: exam.score_published,
+        has_token: Boolean(exam.token && exam.token.trim() !== ''),
         subject: subjectDto,
         created_by: userDto,
         questions: questionBreakdown,
@@ -235,18 +238,31 @@ export class ExamExecutionService {
   }
 
   /**
-   * Start exam session via token lookup.
+   * Start exam session via token lookup (case-insensitive).
    * Uses INSERT ... ON CONFLICT to prevent race condition creating duplicate sessions.
    */
   async startByToken(studentId: string, dto: TokenVerificationDto) {
-    const exam = await this.examRepository.findOne({
-      where: { token: dto.token },
-    });
+    const cleanToken = (dto.token || '').trim().toUpperCase();
+    if (!cleanToken) {
+      throw new BadRequestException('Token ujian wajib diisi');
+    }
+
+    const exam = await this.examRepository
+      .createQueryBuilder('exam')
+      .where('UPPER(exam.token) = :token', { token: cleanToken })
+      .getOne();
+
     if (!exam || exam.status !== ExamStatus.PUBLISHED) {
       throw new NotFoundException('Token tidak valid atau ujian belum aktif');
     }
 
     const session = await this.findOrCreateSession(exam.id, studentId);
+    if (
+      session.status === SessionStatus.COMPLETED ||
+      session.status === SessionStatus.NEEDS_GRADING
+    ) {
+      throw new BadRequestException('Anda sudah menyelesaikan ujian ini.');
+    }
 
     // Attach exam relation for response
     session.exam = exam;
@@ -255,23 +271,51 @@ export class ExamExecutionService {
 
   /**
    * Verify token and start exam session for a specific exam.
-   * Uses INSERT ... ON CONFLICT to prevent race condition creating duplicate sessions.
+   * If exam has no token requirement, seamlessly starts session.
+   * If student already has a session, returns existing session immediately.
    */
   async verifyTokenAndStart(
     studentId: string,
     examId: string,
-    dto: TokenVerificationDto,
+    dto?: TokenVerificationDto,
   ) {
     const exam = await this.examRepository.findOne({ where: { id: examId } });
     if (!exam || exam.status !== ExamStatus.PUBLISHED) {
       throw new NotFoundException('Ujian tidak ditemukan atau belum dipublikasikan');
     }
 
-    if (exam.token !== dto.token) {
-      throw new UnauthorizedException('Token ujian tidak valid');
+    // Check if session already exists for this student
+    const existing = await this.sessionRepository.findOne({
+      where: { exam_id: examId, student_id: studentId },
+    });
+    if (existing) {
+      if (
+        existing.status === SessionStatus.COMPLETED ||
+        existing.status === SessionStatus.NEEDS_GRADING
+      ) {
+        throw new BadRequestException('Anda sudah menyelesaikan ujian ini.');
+      }
+      existing.exam = exam;
+      return existing;
     }
 
-    return this.findOrCreateSession(examId, studentId);
+    // If exam requires a token, verify it case-insensitively
+    if (exam.token && exam.token.trim() !== '') {
+      const inputToken = (dto?.token || '').trim().toUpperCase();
+      const examToken = exam.token.trim().toUpperCase();
+      if (!inputToken) {
+        throw new BadRequestException('Token ujian wajib diisi untuk memulai ujian ini.');
+      }
+      if (inputToken !== examToken) {
+        throw new UnauthorizedException(
+          'Token ujian tidak valid. Silakan periksa kembali token yang diberikan oleh guru/pengawas.',
+        );
+      }
+    }
+
+    const session = await this.findOrCreateSession(examId, studentId);
+    session.exam = exam;
+    return session;
   }
 
   /**
@@ -307,7 +351,6 @@ export class ExamExecutionService {
         .orIgnore() // If row already exists (unique constraint), silently skip
         .execute();
     } catch (error) {
-      // Handle unique constraint violation gracefully (concurrent insert race)
       this.logger.debug(
         `Session already exists for exam ${examId}, student ${studentId}`,
       );
@@ -328,14 +371,9 @@ export class ExamExecutionService {
   }
 
   async getQuestions(studentId: string, examId: string) {
-    const session = await this.sessionRepository.findOne({
+    let session = await this.sessionRepository.findOne({
       where: { exam_id: examId, student_id: studentId },
     });
-    if (!session) {
-      throw new UnauthorizedException(
-        'Sesi ujian belum dimulai. Silakan masukkan token ujian terlebih dahulu.',
-      );
-    }
 
     const exam = await this.examRepository.findOne({
       where: { id: examId },
@@ -344,25 +382,46 @@ export class ExamExecutionService {
 
     if (!exam) throw new NotFoundException('Ujian tidak ditemukan');
 
-    // Strip answer keys to prevent cheating
-    const safeQuestions = exam.questions.map((q) => {
-      const { correct_answer, ...safeQ } = q;
-      if (safeQ.type === QuestionType.ESSAY) {
-        return { ...safeQ, options: [] };
+    // If session doesn't exist yet, check if exam requires a token
+    if (!session) {
+      if (!exam.token || exam.token.trim() === '') {
+        // Seamless auto-start for exams without token requirement
+        session = await this.findOrCreateSession(examId, studentId);
+      } else {
+        throw new UnauthorizedException(
+          'Sesi ujian belum dimulai. Silakan masukkan token ujian terlebih dahulu.',
+        );
       }
-      return safeQ;
-    });
+    }
 
-    // Include previous answers if student already answered
+    // Try Redis cache for safe questions payload to avoid hammering Postgres under load
+    let safeQuestions = await this.cacheService.getCachedExamQuestions(examId);
+    if (!safeQuestions) {
+      safeQuestions = (exam.questions || []).map((q) => {
+        const { correct_answer, ...safeQ } = q;
+        if (safeQ.type === QuestionType.ESSAY) {
+          return { ...safeQ, options: [] };
+        }
+        return safeQ;
+      });
+      safeQuestions.sort((a, b) => (a.order || 0) - (b.order || 0));
+      await this.cacheService.cacheExamQuestions(examId, safeQuestions);
+    }
+
+    // Fetch previous answers from DB
     const responses = await this.responseRepository.find({
       where: { session_id: session.id },
     });
 
+    // Also check Redis cached drafts
+    const cachedDrafts = await this.cacheService.getCachedDraftAnswers(session.id);
+
     const questionsWithAnswers = safeQuestions.map((q) => {
       const resp = responses.find((r) => r.question_id === q.id);
+      const draftAns = cachedDrafts?.[q.id];
       return {
         ...q,
-        student_answer: resp ? resp.answer : null,
+        student_answer: draftAns ?? (resp ? resp.answer : null),
         is_flagged: resp ? resp.is_flagged : false,
       };
     });
@@ -384,9 +443,7 @@ export class ExamExecutionService {
   }
 
   /**
-   * Sync draft answer using UPSERT pattern.
-   * Uses ON CONFLICT DO UPDATE to atomically create or update an answer
-   * — prevents race condition from concurrent draft syncs.
+   * Sync draft answer using UPSERT pattern with Redis caching for ultra-low latency.
    */
   async syncDraft(studentId: string, examId: string, dto: SyncDraftDto) {
     const session = await this.sessionRepository.findOne({
@@ -395,6 +452,15 @@ export class ExamExecutionService {
     if (!session || session.status !== SessionStatus.ONGOING) {
       throw new BadRequestException(
         'Sesi ujian tidak ditemukan atau sudah berakhir.',
+      );
+    }
+
+    // Cache draft in Redis instantly
+    if (dto.answer !== undefined && dto.answer !== null) {
+      await this.cacheService.cacheDraftAnswer(
+        session.id,
+        dto.question_id,
+        String(dto.answer),
       );
     }
 
@@ -423,7 +489,17 @@ export class ExamExecutionService {
    * Prevents race conditions from double-submission and validates
    * timing server-side to prevent client clock manipulation.
    */
-  async submitExam(studentId: string, examId: string, tenantId: string) {
+  async submitExam(
+    studentId: string,
+    examId: string,
+    tenantId: string,
+    answersPayload?: Array<{
+      question_id: string;
+      answer?: string;
+      selected_option?: string;
+      is_flagged?: boolean;
+    }>,
+  ) {
     // Use the repository's DataSource for transaction management
     const dataSource = this.sessionRepository.manager.connection;
     const queryRunner = dataSource.createQueryRunner();
@@ -458,6 +534,29 @@ export class ExamExecutionService {
 
       if (!exam) {
         throw new NotFoundException('Ujian tidak ditemukan.');
+      }
+
+      // If client supplied answers array in final submit payload, guarantee each is saved
+      if (Array.isArray(answersPayload) && answersPayload.length > 0) {
+        for (const ans of answersPayload) {
+          if (!ans.question_id) continue;
+          const answerVal = ans.answer ?? ans.selected_option ?? null;
+          await queryRunner.manager
+            .createQueryBuilder()
+            .insert()
+            .into(ExamResponse)
+            .values({
+              session_id: session.id,
+              question_id: ans.question_id,
+              answer: answerVal,
+              is_flagged: ans.is_flagged ?? false,
+            })
+            .orUpdate(['answer', 'is_flagged', 'updated_at'], [
+              'session_id',
+              'question_id',
+            ])
+            .execute();
+        }
       }
 
       // Server-side time validation — prevents client clock manipulation

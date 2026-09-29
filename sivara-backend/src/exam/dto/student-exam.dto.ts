@@ -3,8 +3,8 @@ import { Type } from 'class-transformer';
 
 export class TokenVerificationDto {
   @IsString()
-  @IsNotEmpty()
-  token: string;
+  @IsOptional()
+  token?: string;
 }
 
 export class SyncDraftDto {
@@ -13,8 +13,8 @@ export class SyncDraftDto {
   question_id: string;
 
   @IsString()
-  @IsNotEmpty()
-  answer: string;
+  @IsOptional()
+  answer?: string;
 
   @IsBoolean()
   @IsOptional()

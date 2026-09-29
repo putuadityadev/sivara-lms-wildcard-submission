@@ -2,22 +2,23 @@ import {
   IsArray,
   IsDateString,
   IsInt,
-  IsNotEmpty,
   IsOptional,
   IsString,
   Max,
   Min,
 } from 'class-validator';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class GenerateSessionsDto {
-  @ApiProperty({
-    description: 'Start date of the semester or teaching period (YYYY-MM-DD)',
+  @ApiPropertyOptional({
+    description: 'Start date of the semester or teaching period (YYYY-MM-DD). If omitted, falls back to academic year start date or current date.',
     example: '2026-09-08',
   })
+  @IsOptional()
+  @Transform(({ value }) => (!value ? undefined : value))
   @IsDateString()
-  @IsNotEmpty()
-  startDate: string;
+  startDate?: string;
 
   @ApiPropertyOptional({
     description:
@@ -41,3 +42,4 @@ export class GenerateSessionsDto {
   @IsString({ each: true })
   skipHolidays?: string[];
 }
+

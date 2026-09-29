@@ -164,34 +164,62 @@ export class CourseSessionService {
     courseId: string,
     dto: GenerateSessionsDto,
   ): Promise<CourseSessionResponseDto[]> {
-    const course = await this.courseRepo.findOne({ where: { id: courseId } });
+    const course = await this.courseRepo.findOne({
+      where: { id: courseId },
+      relations: ['academic_year'],
+    });
     if (!course) {
       throw new NotFoundException(`Course with ID "${courseId}" not found`);
     }
 
-    const schedules = await this.scheduleRepo.find({
+    let schedules = await this.scheduleRepo.find({
       where: { courseId, isActive: true },
       order: { dayOfWeek: 'ASC', startTime: 'ASC' },
     });
 
     if (schedules.length === 0) {
-      throw new BadRequestException(
-        `Course "${course.name}" has no schedules defined. Please configure schedules first.`,
-      );
+      const defaultSchedule = this.scheduleRepo.create({
+        courseId,
+        dayOfWeek: DayOfWeek.MONDAY,
+        startTime: '07:30:00',
+        endTime: '09:00:00',
+        room: course.room || 'Ruang Kelas',
+        isActive: true,
+      });
+      await this.scheduleRepo.save(defaultSchedule);
+      schedules = [defaultSchedule];
     }
 
     const totalToGenerate =
       dto.totalSessions || course.totalPlannedSessions || 14;
     const skipSet = new Set(dto.skipHolidays || []);
 
-    // Find highest existing sessionNumber if any
     const existingSessions = await this.sessionRepo.find({
       where: { courseId },
-      order: { sessionNumber: 'DESC' },
-      take: 1,
+      order: { sessionNumber: 'ASC' },
     });
-    let currentNumber = existingSessions[0]
-      ? existingSessions[0].sessionNumber
+
+    const hasCompleted = existingSessions.some(
+      (s) => s.status === SessionStatus.COMPLETED,
+    );
+
+    // If existing sessions are all PLANNED (none completed), clean slate replacement
+    if (existingSessions.length > 0 && !hasCompleted) {
+      await this.sessionRepo.delete({ courseId });
+    } else if (existingSessions.length >= totalToGenerate) {
+      return this.findByCourse(courseId);
+    }
+
+    const remainingToGenerate = hasCompleted
+      ? totalToGenerate - existingSessions.length
+      : totalToGenerate;
+
+    if (remainingToGenerate <= 0) {
+      return this.findByCourse(courseId);
+    }
+
+    let currentNumber = hasCompleted && existingSessions.length > 0
+      ? existingSessions[existingSessions.length - 1].sessionNumber
       : 0;
 
     const scheduleDays = schedules.map((s) => ({
@@ -201,16 +229,26 @@ export class CourseSessionService {
 
     const sessionsToInsert: Partial<CourseSession>[] = [];
     let currentDate: Date;
-    if (typeof dto.startDate === 'string' && dto.startDate.includes('-')) {
+    if (dto.startDate && typeof dto.startDate === 'string' && dto.startDate.includes('-')) {
       const [y, m, d] = dto.startDate.split('-').map(Number);
       currentDate = new Date(y, m - 1, d, 12, 0, 0);
-    } else {
+    } else if (dto.startDate) {
       currentDate = new Date(dto.startDate);
+    } else {
+      const ayStart = course.academic_year?.start_date;
+      if (ayStart) {
+        const startStr = typeof ayStart === 'string' ? ayStart : new Date(ayStart).toISOString().split('T')[0];
+        const [y, m, d] = startStr.split('-').map(Number);
+        currentDate = new Date(y, m - 1, d, 12, 0, 0);
+      } else {
+        const now = new Date();
+        currentDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
+      }
     }
 
     // Limit iteration safety
     let maxDays = 365;
-    while (sessionsToInsert.length < totalToGenerate && maxDays > 0) {
+    while (sessionsToInsert.length < remainingToGenerate && maxDays > 0) {
       maxDays--;
       const dayOfWeek = currentDate.getDay();
       const year = currentDate.getFullYear();

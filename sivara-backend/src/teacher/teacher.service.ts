@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, Scope } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Scope } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In, MoreThan } from 'typeorm';
 import { plainToClass } from 'class-transformer';
@@ -238,14 +238,13 @@ export class TeacherService {
       // Create Teacher record with additional details
       const teacher = this.teacherRepository.create({
         userId: savedUser.id,
-        user_id: savedUser.id,
         user: savedUser,
-        employee_number: createTeacherDto.employeeNumber || teacherIdNumber,
+        employeeNumber: createTeacherDto.employeeNumber || teacherIdNumber,
         department: createTeacherDto.department,
         specialization: createTeacherDto.specialization,
-        education_level: createTeacherDto.educationLevel,
+        educationLevel: createTeacherDto.educationLevel,
         certification: createTeacherDto.certification,
-        phone_number: createTeacherDto.phoneNumber,
+        phoneNumber: createTeacherDto.phoneNumber,
         address: createTeacherDto.address,
         gender: createTeacherDto.gender,
       });
@@ -265,6 +264,7 @@ export class TeacherService {
   async findAllTeachers(): Promise<UserResponseDto[]> {
     const teachers = await this.userRepository.find({
       where: { role: UserRole.TEACHER },
+      relations: ['teacherProfile'],
       order: { createdAt: 'DESC' },
     });
 
@@ -336,10 +336,11 @@ export class TeacherService {
   async findOneTeacher(id: string): Promise<UserResponseDto> {
     const teacher = await this.userRepository.findOne({
       where: { id, role: UserRole.TEACHER },
+      relations: ['teacherProfile'],
     });
 
     if (!teacher) {
-      throw new NotFoundException(`Teacher with ID ${id} not found`);
+      throw new NotFoundException(`Data guru dengan ID ${id} tidak ditemukan`);
     }
 
     return plainToClass(UserResponseDto, teacher, {
@@ -351,29 +352,114 @@ export class TeacherService {
     id: string,
     updateTeacherDto: UpdateTeacherDto,
   ): Promise<UserResponseDto> {
+    const teacherId = id.toString();
     const teacher = await this.userRepository.findOne({
-      where: { id: id.toString(), role: UserRole.TEACHER },
+      where: { id: teacherId, role: UserRole.TEACHER },
+      relations: ['teacherProfile'],
     });
 
     if (!teacher) {
-      throw new NotFoundException(`Teacher with ID ${id} not found`);
+      throw new NotFoundException(`Data guru dengan ID ${id} tidak ditemukan`);
     }
 
-    // Hash password if provided
+    // 1. Handle user credentials and base account info
+    const userUpdateData: Partial<User> = {
+      updatedAt: new Date(),
+    };
+    if (updateTeacherDto.fullName !== undefined) {
+      userUpdateData.fullName = updateTeacherDto.fullName;
+    }
+    if (updateTeacherDto.email !== undefined) {
+      userUpdateData.email = updateTeacherDto.email;
+    }
+    if (updateTeacherDto.IDNumber !== undefined) {
+      userUpdateData.IDNumber = updateTeacherDto.IDNumber;
+    }
     if (updateTeacherDto.password) {
-      updateTeacherDto.password = await bcrypt.hash(
+      userUpdateData.password = await bcrypt.hash(
         updateTeacherDto.password,
         10,
       );
     }
 
-    // Ensure role remains TEACHER
-    const updateData = { ...updateTeacherDto, role: UserRole.TEACHER };
+    if (Object.keys(userUpdateData).length > 1) {
+      await this.userRepository.update(teacherId, userUpdateData);
+    }
 
-    await this.userRepository.update(id.toString(), updateData);
+    // 2. Handle teacher profile specific details (strictly entity properties)
+    const profileUpdateData: Partial<Teacher> = {};
+
+    const incomingEmployeeNumber =
+      updateTeacherDto.employeeNumber ??
+      (updateTeacherDto as any).employee_number ??
+      updateTeacherDto.IDNumber;
+    if (incomingEmployeeNumber !== undefined) {
+      profileUpdateData.employeeNumber = incomingEmployeeNumber;
+    }
+
+    if (updateTeacherDto.department !== undefined) {
+      profileUpdateData.department = updateTeacherDto.department;
+    }
+
+    const incomingSpecialization =
+      updateTeacherDto.specialization ??
+      (updateTeacherDto as any).subject;
+    if (incomingSpecialization !== undefined) {
+      profileUpdateData.specialization = incomingSpecialization;
+    }
+
+    const incomingEducation =
+      updateTeacherDto.educationLevel ??
+      (updateTeacherDto as any).education_level;
+    if (incomingEducation !== undefined) {
+      profileUpdateData.educationLevel = incomingEducation;
+    }
+
+    if (updateTeacherDto.certification !== undefined) {
+      profileUpdateData.certification = updateTeacherDto.certification;
+    }
+
+    const incomingPhone =
+      updateTeacherDto.phoneNumber ??
+      (updateTeacherDto as any).phone ??
+      (updateTeacherDto as any).phone_number;
+    if (incomingPhone !== undefined) {
+      profileUpdateData.phoneNumber = incomingPhone;
+    }
+
+    if (updateTeacherDto.address !== undefined) {
+      profileUpdateData.address = updateTeacherDto.address;
+    }
+
+    if (updateTeacherDto.gender !== undefined) {
+      profileUpdateData.gender = updateTeacherDto.gender;
+    }
+
+    let existingProfile = await this.teacherRepository.findOne({
+      where: { userId: teacherId },
+    });
+
+    if (existingProfile) {
+      if (Object.keys(profileUpdateData).length > 0) {
+        Object.assign(existingProfile, profileUpdateData);
+        await this.teacherRepository.save(existingProfile);
+      }
+    } else {
+      const newProfile = this.teacherRepository.create({
+        userId: teacherId,
+        user: teacher,
+        employeeNumber:
+          profileUpdateData.employeeNumber ||
+          teacher.IDNumber ||
+          `GUR-${Date.now().toString().slice(-6)}`,
+        ...profileUpdateData,
+      });
+      await this.teacherRepository.save(newProfile);
+    }
 
     const updatedTeacher = await this.userRepository.findOne({
-      where: { id: id.toString() },
+      where: { id: teacherId },
+      relations: ['teacherProfile'],
     });
 
     return plainToClass(UserResponseDto, updatedTeacher, {
@@ -387,7 +473,7 @@ export class TeacherService {
     });
 
     if (!teacher) {
-      throw new NotFoundException(`Teacher with ID ${id} not found`);
+      throw new NotFoundException('Data guru tidak ditemukan');
     }
 
     // Use transaction to ensure data consistency
@@ -398,8 +484,8 @@ export class TeacherService {
       });
 
       if (activeCourses.length > 0) {
-        throw new Error(
-          `Cannot delete teacher. Teacher is assigned to ${activeCourses.length} active course(s). Please reassign or deactivate these courses first.`,
+        throw new BadRequestException(
+          `Tidak dapat menghapus guru. Guru masih mengampu ${activeCourses.length} kelas/mata pelajaran aktif. Silakan alihkan penugasan terlebih dahulu.`,
         );
       }
 
@@ -440,7 +526,7 @@ export class TeacherService {
           errors.push({
             index: i,
             teacher: teacherDto,
-            errors: [`Email ${teacherDto.email} already exists`],
+            errors: [`Email ${teacherDto.email} sudah terdaftar`],
           });
           continue;
         }
@@ -455,7 +541,7 @@ export class TeacherService {
             errors.push({
               index: i,
               teacher: teacherDto,
-              errors: [`ID Number ${teacherDto.IDNumber} already exists`],
+              errors: [`NIP/NIK ${teacherDto.IDNumber} sudah terdaftar`],
             });
             continue;
           }
@@ -472,7 +558,7 @@ export class TeacherService {
               index: i,
               teacher: teacherDto,
               errors: [
-                `Employee Number ${teacherDto.employeeNumber} already exists`,
+                `Nomor Registrasi Pegawai ${teacherDto.employeeNumber} sudah terdaftar`,
               ],
             });
             continue;

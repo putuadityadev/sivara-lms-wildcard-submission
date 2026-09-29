@@ -99,6 +99,12 @@ export class ExamWithStatusResponseDto {
   score_published: boolean;
 
   @ApiProperty({
+    description: 'Whether this exam requires an entrance token to start',
+    example: true,
+  })
+  has_token: boolean;
+
+  @ApiProperty({
     description: 'Subject information',
     type: SubjectDto,
   })

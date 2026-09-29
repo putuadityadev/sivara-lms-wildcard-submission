@@ -71,6 +71,10 @@ export class CourseController {
       subject_id: dto.subject_id,
       class_id: dto.class_id,
       teacher_id: dto.teacher_id ?? null,
+      day_of_week: dto.day_of_week,
+      start_time: dto.start_time,
+      end_time: dto.end_time,
+      room: dto.room,
     });
   }
 

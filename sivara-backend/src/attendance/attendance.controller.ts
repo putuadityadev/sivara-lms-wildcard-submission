@@ -10,6 +10,7 @@ import {
   Request,
   HttpStatus,
   HttpCode,
+  ForbiddenException,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -227,7 +228,7 @@ export class AttendanceController {
   ): Promise<AttendanceResponseDto[]> {
     // Students can only view their own attendance
     if (req.user.role === UserRole.STUDENT && req.user.id !== studentId) {
-      throw new Error('You can only view your own attendance');
+      throw new ForbiddenException('Anda hanya berhak melihat data kehadiran Anda sendiri');
     }
 
     const attendances = await this.attendanceService.getStudentAttendance(

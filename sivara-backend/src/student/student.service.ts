@@ -338,12 +338,18 @@ export class StudentService {
       }
 
       // Update user data
-      const userUpdateData: any = {
-        fullName: updateStudentDto.fullName,
-        email: updateStudentDto.email,
-        IDNumber: updateStudentDto.IDNumber,
+      const userUpdateData: Partial<User> = {
         updatedAt: new Date(),
       };
+      if (updateStudentDto.fullName !== undefined) {
+        userUpdateData.fullName = updateStudentDto.fullName;
+      }
+      if (updateStudentDto.email !== undefined) {
+        userUpdateData.email = updateStudentDto.email;
+      }
+      if (updateStudentDto.IDNumber !== undefined) {
+        userUpdateData.IDNumber = updateStudentDto.IDNumber;
+      }
 
       // Hash password if provided
       if (updateStudentDto.password) {
@@ -353,10 +359,12 @@ export class StudentService {
         );
       }
 
-      await transactionalManager.update(User, id, userUpdateData);
+      if (Object.keys(userUpdateData).length > 1) {
+        await transactionalManager.update(User, id, userUpdateData);
+      }
 
       // Update student-specific data
-      const studentUpdateData: any = {};
+      const studentUpdateData: Partial<Student> = {};
       if (updateStudentDto.grade) {
         studentUpdateData.grade = updateStudentDto.grade;
       }
@@ -368,25 +376,36 @@ export class StudentService {
           ? new Date(updateStudentDto.dateOfBirth)
           : null;
       }
-      if (updateStudentDto.phoneNumber !== undefined) {
-        studentUpdateData.phoneNumber = updateStudentDto.phoneNumber;
+
+      const incomingPhone =
+        updateStudentDto.phoneNumber ??
+        (updateStudentDto as any).phone ??
+        (updateStudentDto as any).phone_number;
+      if (incomingPhone !== undefined) {
+        studentUpdateData.phoneNumber = incomingPhone;
       }
+
       if (updateStudentDto.address !== undefined) {
         studentUpdateData.address = updateStudentDto.address;
       }
-      if (updateStudentDto.parentName !== undefined) {
-        studentUpdateData.parentName = updateStudentDto.parentName;
+
+      const incomingParentName =
+        updateStudentDto.parentName ??
+        (updateStudentDto as any).parent_name;
+      if (incomingParentName !== undefined) {
+        studentUpdateData.parentName = incomingParentName;
       }
-      if (updateStudentDto.parentPhone !== undefined) {
-        studentUpdateData.parentPhone = updateStudentDto.parentPhone;
+
+      const incomingParentPhone =
+        updateStudentDto.parentPhone ??
+        (updateStudentDto as any).parent_phone;
+      if (incomingParentPhone !== undefined) {
+        studentUpdateData.parentPhone = incomingParentPhone;
       }
 
       if (Object.keys(studentUpdateData).length > 0) {
-        await transactionalManager.update(
-          Student,
-          { userId: id },
-          studentUpdateData,
-        );
+        Object.assign(student, studentUpdateData);
+        await transactionalManager.save(student);
       }
 
       // Get updated student data with user relation
