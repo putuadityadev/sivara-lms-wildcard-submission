@@ -10,7 +10,14 @@ import {
   Req,
   HttpCode,
   HttpStatus,
+  UseInterceptors,
+  UploadedFile,
+  BadRequestException,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
+import { extname } from 'path';
+import { StorageService } from '../storage/storage.service';
 import { ExamService } from './exam.service';
 import { CreateExamDto } from './dto/create-exam.dto';
 import { UpdateExamDto } from './dto/update-exam.dto';
@@ -23,7 +30,56 @@ import { UserRole } from '../user/entities/user.entity';
 @Controller('teacher/exams')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
 export class ExamController {
-  constructor(private readonly examService: ExamService) {}
+  constructor(
+    private readonly examService: ExamService,
+    private readonly storageService: StorageService,
+  ) {}
+
+  @Post('upload-image')
+  @Roles(UserRole.TEACHER, UserRole.ADMIN)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 5 * 1024 * 1024 }, // 5MB max
+      fileFilter: (req, file, cb) => {
+        if (!file.mimetype.match(/\/(jpg|jpeg|png|webp|gif|svg\+xml)$/i)) {
+          return cb(
+            new BadRequestException(
+              'Hanya format gambar (JPG, PNG, WebP, GIF, SVG) yang diperbolehkan',
+            ),
+            false,
+          );
+        }
+        cb(null, true);
+      },
+    }),
+  )
+  async uploadQuestionImage(
+    @UploadedFile() file: Express.Multer.File,
+    @Req() req: any,
+  ) {
+    if (!file) {
+      throw new BadRequestException('Berkas gambar wajib diunggah');
+    }
+
+    const tenantSlug = req?.tenantContext?.slug || 'default';
+    const fileExt = extname(file.originalname).toLowerCase() || '.png';
+    const timestamp = Date.now();
+    const randomId = Math.random().toString(36).substring(2, 9);
+    const key = `${tenantSlug}/exams/images/${timestamp}_${randomId}${fileExt}`;
+
+    const url = await this.storageService.uploadFile(
+      file.buffer,
+      key,
+      file.mimetype,
+    );
+
+    return {
+      success: true,
+      url,
+      key,
+    };
+  }
 
   @Post()
   @Roles(UserRole.TEACHER, UserRole.ADMIN)

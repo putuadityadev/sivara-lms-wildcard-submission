@@ -15,6 +15,9 @@ async function bootstrap() {
   const logger = new Logger('Bootstrap');
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
+  // Trust reverse proxy (Traefik / Dokploy / Nginx) for accurate client IP in X-Forwarded-For
+  app.set('trust proxy', 1);
+
   const isProduction = process.env.NODE_ENV === 'production';
 
   // Graceful shutdown hooks — ensures in-flight requests complete on SIGTERM/SIGINT

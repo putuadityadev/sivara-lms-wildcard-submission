@@ -4,7 +4,7 @@ import {
   IsOptional,
   IsInt,
   IsArray,
-} from "class-validator";
+} from 'class-validator';
 
 export class OptionDto {
   @IsString()
@@ -22,6 +22,10 @@ export class CreateQuestionDto {
   @IsString()
   @IsNotEmpty()
   text: string;
+
+  @IsString()
+  @IsOptional()
+  image_url?: string;
 
   @IsArray()
   @IsOptional()

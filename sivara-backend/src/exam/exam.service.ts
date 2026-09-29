@@ -112,10 +112,13 @@ export class ExamService {
         : Number(q.weight ?? q.points);
       const order = Number(q.order ?? q.number) || (idx + 1);
 
+      const imageUrl = q.image_url ?? q.imageUrl ?? null;
+
       return this.questionRepository.create({
         exam_id: examId,
         type,
         text: String(q.text || ''),
+        image_url: imageUrl ? String(imageUrl) : null,
         options,
         correct_answer: correctAnswer,
         weight,

@@ -5,7 +5,8 @@ import { AppService } from './app.service';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ScheduleModule } from '@nestjs/schedule';
-import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { CustomThrottlerGuard } from './common/guards/custom-throttler.guard';
 import { UserModule } from './user/user.module';
 import { User } from './user/entities/user.entity';
 import { AuthModule } from './auth/auth.module';
@@ -113,17 +114,17 @@ export const TenantEntities = [
       {
         name: 'short',
         ttl: 1000, // 1 second
-        limit: 5, // Max 5 requests per second per IP
+        limit: 15, // Max 15 requests per second per user/IP
       },
       {
         name: 'medium',
         ttl: 10000, // 10 seconds
-        limit: 30, // Max 30 requests per 10 seconds
+        limit: 60, // Max 60 requests per 10 seconds per user/IP
       },
       {
         name: 'long',
         ttl: 60000, // 1 minute
-        limit: 100, // Max 100 requests per minute
+        limit: 250, // Max 250 requests per minute per user/IP
       },
     ]),
     BullModule.forRootAsync({
@@ -230,7 +231,7 @@ export const TenantEntities = [
     AppService,
     {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: CustomThrottlerGuard,
     },
   ],
 })

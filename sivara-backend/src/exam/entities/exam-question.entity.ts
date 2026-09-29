@@ -27,6 +27,9 @@ export class ExamQuestion {
   @Column({ type: 'text' })
   text: string;
 
+  @Column({ type: 'text', nullable: true })
+  image_url: string | null;
+
   // JSONB for options: [{ id: 'a', text: 'Option A' }, ...]
   @Column({ type: 'jsonb', nullable: true })
   options: any;

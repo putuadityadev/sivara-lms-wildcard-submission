@@ -12,6 +12,7 @@ import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ExamExecutionService } from './exam-execution.service';
 import { TokenVerificationDto, SyncDraftDto } from './dto/student-exam.dto';
 import { ExamWithStatusResponseDto } from './dto/exam-with-status-response.dto';
+import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard, Roles } from '../auth/guards/roles.guard';
 import { TenantGuard } from '../multi-tenant/guards';
@@ -19,6 +20,11 @@ import { UserRole } from '../user/entities/user.entity';
 
 @Controller('student-exams')
 @ApiTags('Student Exams')
+@Throttle({
+  short: { limit: 30, ttl: 1000 },
+  medium: { limit: 120, ttl: 10000 },
+  long: { limit: 400, ttl: 60000 },
+})
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
 export class ExamExecutionController {
   constructor(private readonly executionService: ExamExecutionService) {}

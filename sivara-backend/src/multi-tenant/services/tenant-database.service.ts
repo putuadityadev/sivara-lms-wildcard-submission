@@ -269,7 +269,7 @@ export class TenantDatabaseService implements OnModuleDestroy {
       // Connection pool settings for individual tenant connection
       extra: {
         connectionTimeoutMillis: this.connectionTimeoutMs,
-        max: 10, // Maximum connections per tenant
+        max: Number(this.configService.get('TENANT_DB_MAX_POOL', 25)), // Up to 25 connections per active tenant
         idleTimeoutMillis: 30000,
       },
     };

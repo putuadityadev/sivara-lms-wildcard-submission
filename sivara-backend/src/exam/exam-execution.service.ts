@@ -536,21 +536,23 @@ export class ExamExecutionService {
         throw new NotFoundException('Ujian tidak ditemukan.');
       }
 
-      // If client supplied answers array in final submit payload, guarantee each is saved
+      // If client supplied answers array in final submit payload, guarantee each is saved via single bulk upsert
       if (Array.isArray(answersPayload) && answersPayload.length > 0) {
-        for (const ans of answersPayload) {
-          if (!ans.question_id) continue;
-          const answerVal = ans.answer ?? ans.selected_option ?? null;
+        const valuesToUpsert = answersPayload
+          .filter((ans) => Boolean(ans.question_id))
+          .map((ans) => ({
+            session_id: session.id,
+            question_id: ans.question_id,
+            answer: ans.answer ?? ans.selected_option ?? null,
+            is_flagged: Boolean(ans.is_flagged),
+          }));
+
+        if (valuesToUpsert.length > 0) {
           await queryRunner.manager
             .createQueryBuilder()
             .insert()
             .into(ExamResponse)
-            .values({
-              session_id: session.id,
-              question_id: ans.question_id,
-              answer: answerVal,
-              is_flagged: ans.is_flagged ?? false,
-            })
+            .values(valuesToUpsert)
             .orUpdate(['answer', 'is_flagged', 'updated_at'], [
               'session_id',
               'question_id',
@@ -561,6 +563,7 @@ export class ExamExecutionService {
 
       // Server-side time validation — prevents client clock manipulation
       const currentTime = new Date();
+      let isDurationLate = false;
 
       // Validate against session duration (server-authoritative timer)
       if (session.started_at) {
@@ -571,14 +574,13 @@ export class ExamExecutionService {
           60 *
           1000;
 
-        // Add 60s grace period for network latency
-        if (elapsedMs > maxDurationMs + 60000) {
+        // Generous grace period of 3 minutes for network latency and connection queueing
+        const gracePeriodMs = 180000;
+        if (elapsedMs > maxDurationMs + gracePeriodMs) {
           this.logger.warn(
-            `Late submission rejected: exam ${examId}, student ${studentId}, elapsed ${elapsedMs}ms > max ${maxDurationMs}ms`,
+            `Late submission recorded: exam ${examId}, student ${studentId}, elapsed ${elapsedMs}ms > max ${maxDurationMs}ms`,
           );
-          throw new BadRequestException(
-            'Waktu pengumpulan ujian telah berakhir.',
-          );
+          isDurationLate = true;
         }
       }
 
@@ -588,9 +590,9 @@ export class ExamExecutionService {
       const examEndTime = new Date(examDate);
       examEndTime.setHours(endHours, endMinutes, 0, 0);
 
-      // Set submission metadata
+      // Set submission metadata (flag late without discarding student answers)
       session.submitted_at = currentTime;
-      session.is_late_submission = currentTime > examEndTime;
+      session.is_late_submission = isDurationLate || currentTime > examEndTime;
 
       // Determine status based on question types
       const hasEssayQuestions = exam.questions.some(
