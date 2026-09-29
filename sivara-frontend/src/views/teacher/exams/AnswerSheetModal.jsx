@@ -425,6 +425,24 @@ export default function AnswerSheetModal({
                     {q.text}
                   </Typography>
 
+                  {(q.image_url || q.imageUrl) && (
+                    <Box
+                      component="img"
+                      src={q.image_url || q.imageUrl}
+                      alt="Gambar Soal"
+                      sx={{
+                        maxWidth: '100%',
+                        maxHeight: 220,
+                        objectFit: 'contain',
+                        borderRadius: '8px',
+                        border: `1px solid ${theme.palette.grey[300]}`,
+                        p: 0.5,
+                        my: 1,
+                        display: 'block'
+                      }}
+                    />
+                  )}
+
                   {isEssay ? (
                     <Box sx={{ mt: 1 }}>
                       {/* Student's Essay Answer Box */}

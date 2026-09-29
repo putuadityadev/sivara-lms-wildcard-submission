@@ -46,6 +46,8 @@ import AnimateButton from 'ui-component/extended/AnimateButton';
 import useConfig from 'hooks/useConfig';
 import CopyExamQuestionModal from './CopyExamQuestionModal';
 import ImportExamQuestionsModal from './ImportExamQuestionsModal';
+import QuestionImageUpload from './QuestionImageUpload';
+import httpClient from 'api/httpClient';
 import { formatIndonesianDate } from './examAdapter';
 
 export default function ExamBuilderView({
@@ -127,6 +129,7 @@ export default function ExamBuilderView({
           number: q.number || q.order || idx + 1,
           type: isEssay ? 'essay' : 'multiple_choice',
           text: q.text || '',
+          image_url: q.image_url || q.imageUrl || null,
           options: isEssay ? [] : rawOptions,
           correctAnswer: correctAnswerIdx,
           rubric: q.rubric || (Array.isArray(q.options) && q.options[0]?.rubric ? q.options[0].rubric : '') || '',
@@ -148,6 +151,7 @@ export default function ExamBuilderView({
           number: 1,
           type: 'multiple_choice',
           text: '',
+          image_url: null,
           options: ['', '', '', ''],
           correctAnswer: 0,
           rubric: '',
@@ -186,6 +190,7 @@ export default function ExamBuilderView({
       number: questions.length + 1,
       type: isEssay ? 'essay' : 'multiple_choice',
       text: '',
+      image_url: null,
       options: isEssay ? [] : ['', '', '', ''],
       correctAnswer: 0,
       rubric: '',
@@ -210,6 +215,35 @@ export default function ExamBuilderView({
     const updated = [...questions];
     updated[index][field] = value;
     setQuestions(updated);
+  };
+
+  const handleQuestionPaste = async (qIndex, e) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.indexOf('image') !== -1) {
+        const file = items[i].getAsFile();
+        if (file) {
+          e.preventDefault();
+          e.stopPropagation();
+          try {
+            const formData = new FormData();
+            formData.append('file', file);
+            const res = await httpClient.post('/teacher/exams/upload-image', formData, {
+              headers: { 'Content-Type': 'multipart/form-data' }
+            });
+            const uploadedUrl = res?.url || res?.data?.url;
+            if (uploadedUrl) {
+              handleUpdateQuestion(qIndex, 'image_url', uploadedUrl);
+            }
+          } catch (err) {
+            console.error('Failed to paste image on question:', err);
+          }
+          break;
+        }
+      }
+    }
   };
 
   const handleUpdateOption = (qIndex, optIndex, value) => {
@@ -256,6 +290,7 @@ export default function ExamBuilderView({
       number: baseNumber,
       type: isEssay ? 'essay' : 'multiple_choice',
       text: q.text || '',
+      image_url: q.image_url || q.imageUrl || null,
       options: isEssay ? [] : rawOptions,
       correctAnswer: correctAnswerIdx,
       rubric: q.rubric || '',
@@ -346,6 +381,7 @@ export default function ExamBuilderView({
         return {
           type: isEssay ? 'essay' : 'multiple_choice',
           text: q.text.trim(),
+          image_url: q.image_url || null,
           options: isEssay
             ? (q.rubric?.trim() ? [{ rubric: q.rubric.trim() }] : [])
             : (q.options || []).map((opt, oIdx) => ({
@@ -942,7 +978,14 @@ export default function ExamBuilderView({
                       size="small"
                       value={q.text || ''}
                       onChange={(e) => handleUpdateQuestion(qIndex, 'text', e.target.value)}
-                      sx={{ mb: 2 }}
+                      onPaste={(e) => handleQuestionPaste(qIndex, e)}
+                      sx={{ mb: 1 }}
+                    />
+
+                    {/* Supporting Image Upload (Clipboard Paste, Drag & Drop, File Picker) */}
+                    <QuestionImageUpload
+                      imageUrl={q.image_url || null}
+                      onImageChange={(newUrl) => handleUpdateQuestion(qIndex, 'image_url', newUrl)}
                     />
 
                     {/* CONDITIONAL BODY: MULTIPLE CHOICE VS ESSAY */}

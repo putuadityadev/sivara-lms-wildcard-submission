@@ -217,21 +217,7 @@ export default function ExamRunnerModal({ open, onClose, exam, onExamSubmitted }
     flagsRef.current = flaggedQuestions;
   }, [answers, flaggedQuestions]);
 
-  useEffect(() => {
-    if (!open || isSubmitted || isLoading || tokenRequired || !exam?.id) return;
-    const interval = setInterval(() => {
-      const currentAnswers = answersRef.current;
-      const currentFlags = flagsRef.current;
-      Object.entries(currentAnswers).forEach(([questionId, answer]) => {
-        syncExamDraftApi(exam.id, {
-          question_id: questionId,
-          answer: String(answer),
-          is_flagged: Boolean(currentFlags[questionId])
-        }).catch(() => {});
-      });
-    }, 25000);
-    return () => clearInterval(interval);
-  }, [open, isSubmitted, isLoading, tokenRequired, exam?.id]);
+  // Removed redundant 25s loop that blasted all questions to API
 
   // Format MM:SS
   const formattedTime = useMemo(() => {

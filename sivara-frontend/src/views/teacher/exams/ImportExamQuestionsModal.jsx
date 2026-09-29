@@ -169,6 +169,7 @@ export default function ImportExamQuestionsModal({
         const optCCol = findIdx([/^(pilihan|opsi|jawaban)\s*c$/i, /^opsi\s*c$/i, /^c$/i], 5);
         const optDCol = findIdx([/^(pilihan|opsi|jawaban)\s*d$/i, /^opsi\s*d$/i, /^d$/i], 6);
         const optECol = findIdx([/^(pilihan|opsi|jawaban)\s*e$/i, /^opsi\s*e$/i, /^e$/i], -1);
+        const imageCol = findIdx([/^(gambar|image|foto|url\s*gambar|image\s*url|link\s*gambar)$/i], -1);
         const keyCol  = findIdx([/^(kunci|kunci\s+jawaban|jawaban\s+benar|key|correct(\s+answer)?)$/i], 7);
         const pointCol = findIdx([/^(bobot|poin|point|nilai|skor|score|weight)(\s+nilai)?$/i], 8);
 
@@ -176,8 +177,18 @@ export default function ImportExamQuestionsModal({
         const mappedList = [];
 
         dataRows.forEach((cols, idx) => {
-          const questionText = (cols[textCol] || cols[2] || cols[1] || '').trim();
-          if (!questionText) return; // skip empty rows
+          const rawQuestionText = (cols[textCol] || cols[2] || cols[1] || '').trim();
+          if (!rawQuestionText) return; // skip empty rows
+
+          // Extract image from column or embedded markdown
+          let explicitImageUrl = imageCol !== -1 && cols[imageCol] ? cols[imageCol].trim() : null;
+          let questionText = rawQuestionText;
+
+          const mdMatch = rawQuestionText.match(/!\[(.*?)\]\((.*?)\)/);
+          if (mdMatch) {
+            if (!explicitImageUrl) explicitImageUrl = mdMatch[2];
+            questionText = rawQuestionText.replace(mdMatch[0], '').trim();
+          }
 
           const rawType = (cols[typeCol] || cols[1] || '').toLowerCase();
           const isEssay = rawType.includes('esai') || rawType.includes('essay') || rawType.includes('uraian');
@@ -214,6 +225,7 @@ export default function ImportExamQuestionsModal({
             number: idx + 1,
             type: isEssay ? 'essay' : 'multiple_choice',
             text: questionText,
+            image_url: explicitImageUrl || null,
             options,
             correctAnswer: correctAnswerIdx,
             rubric: isEssay ? rawKey : '',

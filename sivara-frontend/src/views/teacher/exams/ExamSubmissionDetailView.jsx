@@ -600,6 +600,24 @@ export default function ExamSubmissionDetailView() {
                       {q.text}
                     </Typography>
 
+                    {(q.image_url || q.imageUrl) && (
+                      <Box
+                        component="img"
+                        src={q.image_url || q.imageUrl}
+                        alt="Gambar Soal"
+                        sx={{
+                          maxWidth: '100%',
+                          maxHeight: 250,
+                          objectFit: 'contain',
+                          borderRadius: '8px',
+                          border: `1px solid ${theme.palette.grey[300]}`,
+                          p: 0.5,
+                          mb: 2,
+                          display: 'block'
+                        }}
+                      />
+                    )}
+
                     {/* ─── Question Type: MULTIPLE CHOICE ─── */}
                     {!isEssay && (
                       <Stack spacing={1}>

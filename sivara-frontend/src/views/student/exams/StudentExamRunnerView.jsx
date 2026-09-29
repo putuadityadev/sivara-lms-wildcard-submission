@@ -124,7 +124,13 @@ export default function StudentExamRunnerView() {
         return;
       }
 
-      if (examMeta.duration_minutes) {
+      if (examMeta.duration_minutes && sessionMeta.started_at) {
+        const startedAtMs = new Date(sessionMeta.started_at).getTime();
+        const nowMs = Date.now();
+        const elapsedSec = Math.floor((nowMs - startedAtMs) / 1000);
+        const remainingSec = Math.max(0, examMeta.duration_minutes * 60 - elapsedSec);
+        setTimeLeft(remainingSec);
+      } else if (examMeta.duration_minutes) {
         setTimeLeft(examMeta.duration_minutes * 60);
       }
 
@@ -218,8 +224,11 @@ export default function StudentExamRunnerView() {
   }, [isTimerRunning, isSubmitted, tokenRequired]);
 
   const handleAutoSubmitTimeUp = () => {
-    // Automatically submit when time expires
-    handleSubmitExam(true);
+    // Apply small random jitter (0-3000ms) to flatten concurrent submit peak on exact second expiry
+    const jitterMs = Math.floor(Math.random() * 3000);
+    setTimeout(() => {
+      handleSubmitExam(true);
+    }, jitterMs);
   };
 
   const formatTimer = (seconds) => {
@@ -228,50 +237,100 @@ export default function StudentExamRunnerView() {
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
-  const syncQuestionToServer = useCallback(
-    async (qId, answerValue, isFlagged) => {
-      if (!examId || !qId) return;
-      try {
-        await syncExamDraftApi(examId, {
-          question_id: qId,
-          answer: answerValue !== undefined && answerValue !== null ? String(answerValue) : '',
-          is_flagged: Boolean(isFlagged)
-        });
-        setLastSavedTime(
-          new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
-        );
-      } catch (err) {
-        console.warn('Background draft sync notice:', err);
-      }
-    },
-    [examId]
-  );
-
-  // Background draft sync periodic backup (every 25s)
+  const dirtyQuestionsRef = useRef(new Set());
+  const inFlightRef = useRef(new Set());
+  const backoffUntilRef = useRef(0);
   const answersRef = useRef(answers);
   const flagsRef = useRef(flaggedQuestions);
+
   useEffect(() => {
     answersRef.current = answers;
     flagsRef.current = flaggedQuestions;
   }, [answers, flaggedQuestions]);
 
+  const syncQuestionToServer = useCallback(
+    async (qId) => {
+      if (!examId || !qId) return;
+      // Prevent duplicate parallel requests for the same question
+      if (inFlightRef.current.has(qId)) {
+        dirtyQuestionsRef.current.add(qId);
+        return;
+      }
+      // Respect rate-limit / network backoff
+      if (Date.now() < backoffUntilRef.current) {
+        dirtyQuestionsRef.current.add(qId);
+        return;
+      }
+
+      const answerValue = answersRef.current[qId];
+      const isFlagged = Boolean(flagsRef.current[qId]);
+
+      inFlightRef.current.add(qId);
+      try {
+        await syncExamDraftApi(examId, {
+          question_id: qId,
+          answer: answerValue !== undefined && answerValue !== null ? String(answerValue) : '',
+          is_flagged: isFlagged
+        });
+
+        // Only clear dirty if current answer hasn't changed while request was in flight
+        if (answersRef.current[qId] === answerValue && Boolean(flagsRef.current[qId]) === isFlagged) {
+          dirtyQuestionsRef.current.delete(qId);
+        }
+        setLastSavedTime(
+          new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+        );
+      } catch (err) {
+        // Keep marked dirty so background flusher retries it
+        dirtyQuestionsRef.current.add(qId);
+        const status = err?.status || err?.response?.status;
+        if (status === 429) {
+          // Apply 5s backoff cooldown on 429 Too Many Requests
+          backoffUntilRef.current = Date.now() + 5000;
+        }
+        console.warn('Draft sync pending retry:', qId, err?.message || err);
+      } finally {
+        inFlightRef.current.delete(qId);
+      }
+    },
+    [examId]
+  );
+
+  // Controlled flusher for dirty (un-ACKed) answers with limited concurrency
+  const flushDirtyAnswers = useCallback(
+    (limit = 2) => {
+      if (!examId || isSubmitted || tokenRequired) return;
+      if (dirtyQuestionsRef.current.size === 0) return;
+      if (Date.now() < backoffUntilRef.current) return;
+
+      const candidates = Array.from(dirtyQuestionsRef.current)
+        .filter((qId) => !inFlightRef.current.has(qId))
+        .slice(0, limit);
+
+      for (const qId of candidates) {
+        syncQuestionToServer(qId);
+      }
+    },
+    [examId, isSubmitted, tokenRequired, syncQuestionToServer]
+  );
+
+  // Background interval: ONLY retries dirty answers (0 HTTP requests if all ACKed)
   useEffect(() => {
     if (!examId || isSubmitted || isLoading || tokenRequired) return;
     const interval = setInterval(() => {
-      const curAnswers = answersRef.current;
-      const curFlags = flagsRef.current;
-      Object.entries(curAnswers).forEach(([qId, ans]) => {
-        if (ans !== undefined && ans !== null && ans !== '') {
-          syncExamDraftApi(examId, {
-            question_id: qId,
-            answer: String(ans),
-            is_flagged: Boolean(curFlags[qId])
-          }).catch(() => {});
-        }
-      });
-    }, 25000);
+      flushDirtyAnswers(2);
+    }, 20000);
     return () => clearInterval(interval);
-  }, [examId, isSubmitted, isLoading, tokenRequired]);
+  }, [examId, isSubmitted, isLoading, tokenRequired, flushDirtyAnswers]);
+
+  // Auto-flush dirty answers when network connection is restored
+  useEffect(() => {
+    const handleOnline = () => {
+      flushDirtyAnswers(3);
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [flushDirtyAnswers]);
 
   const currentQuestion = questions[currentIndex] || null;
   const totalCount = questions.length;
@@ -288,8 +347,9 @@ export default function StudentExamRunnerView() {
       /* ignore */
     }
 
-    // Immediately sync multiple choice answer to server
-    syncQuestionToServer(qId, value, Boolean(flaggedQuestions[qId]));
+    // Mark dirty and immediately sync to server
+    dirtyQuestionsRef.current.add(qId);
+    syncQuestionToServer(qId);
   };
 
   const handleEssayChange = (value) => {
@@ -304,12 +364,13 @@ export default function StudentExamRunnerView() {
       /* ignore */
     }
 
+    dirtyQuestionsRef.current.add(qId);
     if (syncTimeoutRef.current) {
       clearTimeout(syncTimeoutRef.current);
     }
     syncTimeoutRef.current = setTimeout(() => {
-      syncQuestionToServer(qId, value, Boolean(flaggedQuestions[qId]));
-    }, 600);
+      syncQuestionToServer(qId);
+    }, 1200);
   };
 
   const handleToggleFlag = () => {
@@ -320,11 +381,12 @@ export default function StudentExamRunnerView() {
     const updatedFlags = { ...flaggedQuestions, [qId]: nextFlag };
     setFlaggedQuestions(updatedFlags);
 
-    // Immediately sync question flag to server
-    syncQuestionToServer(qId, answers[qId] || '', nextFlag);
+    // Mark dirty and immediately sync question flag to server
+    dirtyQuestionsRef.current.add(qId);
+    syncQuestionToServer(qId);
   };
 
-  const handleSubmitExam = async (isAuto = false) => {
+  const handleSubmitExam = async (isAuto = false, retryCount = 0) => {
     setConfirmSubmitOpen(false);
     setIsSubmitting(true);
 
@@ -350,6 +412,14 @@ export default function StudentExamRunnerView() {
       }
     } catch (err) {
       console.error('Failed to submit exam:', err);
+      const status = err?.status || err?.response?.status;
+      // Auto-retry up to 2 times for 429 or network disconnect
+      if (retryCount < 2 && (status === 429 || !err?.response)) {
+        setTimeout(() => {
+          handleSubmitExam(isAuto, retryCount + 1);
+        }, 2500);
+        return;
+      }
       alert(getErrorMessage(err, 'Gagal mengumpulkan lembar ujian. Silakan coba kembali.'));
     } finally {
       setIsSubmitting(false);
@@ -826,17 +896,88 @@ export default function StudentExamRunnerView() {
                 boxShadow: '0 2px 8px rgba(103, 58, 183, 0.04)'
               }}
             >
-              <Typography
-                variant="body1"
-                sx={{
-                  fontWeight: 600,
-                  fontSize: '1rem',
-                  color: 'grey.900',
-                  lineHeight: 1.6
-                }}
-              >
-                {currentQuestion.text}
-              </Typography>
+              {(() => {
+                const rawText = currentQuestion.text || '';
+                const questionImageUrl = currentQuestion.image_url || currentQuestion.imageUrl || null;
+                const imageRegex = /!\[(.*?)\]\((.*?)\)/g;
+                const segments = [];
+                let lastIdx = 0;
+                let match;
+
+                while ((match = imageRegex.exec(rawText)) !== null) {
+                  if (match.index > lastIdx) {
+                    segments.push({ type: 'text', value: rawText.substring(lastIdx, match.index) });
+                  }
+                  segments.push({ type: 'image', alt: match[1], url: match[2] });
+                  lastIdx = match.index + match[0].length;
+                }
+                if (lastIdx < rawText.length) {
+                  segments.push({ type: 'text', value: rawText.substring(lastIdx) });
+                }
+
+                if (questionImageUrl && !segments.some((s) => s.type === 'image' && s.url === questionImageUrl)) {
+                  segments.push({ type: 'image', alt: 'Gambar Pendukung Soal', url: questionImageUrl });
+                }
+
+                if (segments.length <= 1 && segments[0]?.type !== 'image') {
+                  return (
+                    <Typography
+                      variant="body1"
+                      sx={{
+                        fontWeight: 600,
+                        fontSize: '1rem',
+                        color: 'grey.900',
+                        lineHeight: 1.6,
+                        whiteSpace: 'pre-line'
+                      }}
+                    >
+                      {rawText}
+                    </Typography>
+                  );
+                }
+
+                return (
+                  <Stack spacing={1.5}>
+                    {segments.map((seg, idx) =>
+                      seg.type === 'text' ? (
+                        <Typography
+                          key={idx}
+                          variant="body1"
+                          sx={{
+                            fontWeight: 600,
+                            fontSize: '1rem',
+                            color: 'grey.900',
+                            lineHeight: 1.6,
+                            whiteSpace: 'pre-line'
+                          }}
+                        >
+                          {seg.value}
+                        </Typography>
+                      ) : (
+                        <Box
+                          key={idx}
+                          component="img"
+                          src={seg.url}
+                          alt={seg.alt || 'Gambar Soal'}
+                          sx={{
+                            maxWidth: '100%',
+                            maxHeight: 300,
+                            objectFit: 'contain',
+                            borderRadius: '12px',
+                            border: '1px solid #e2e8f0',
+                            bgcolor: '#ffffff',
+                            p: 1,
+                            my: 1,
+                            display: 'block',
+                            mx: 'auto',
+                            boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
+                          }}
+                        />
+                      )
+                    )}
+                  </Stack>
+                );
+              })()}
             </Card>
 
             {/* Answer Options: Quizizz / Duolingo Tactile 3D Cards */}
