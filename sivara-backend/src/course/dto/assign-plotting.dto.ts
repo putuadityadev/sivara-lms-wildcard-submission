@@ -1,4 +1,4 @@
-import { IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID, ValidateIf } from 'class-validator';
+import { IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, ValidateIf } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { DayOfWeek } from '../entities/course-schedule.entity';
@@ -52,6 +52,7 @@ export class AssignPlottingDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(8)
   start_time?: string | null;
 
   @ApiPropertyOptional({
@@ -61,6 +62,7 @@ export class AssignPlottingDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(8)
   end_time?: string | null;
 
   @ApiPropertyOptional({
@@ -70,6 +72,7 @@ export class AssignPlottingDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(50)
   room?: string | null;
 }
 
@@ -111,6 +114,7 @@ export class BatchAssignPlottingDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(8)
   start_time?: string | null;
 
   @ApiPropertyOptional({
@@ -120,6 +124,7 @@ export class BatchAssignPlottingDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(8)
   end_time?: string | null;
 
   @ApiPropertyOptional({
@@ -129,5 +134,6 @@ export class BatchAssignPlottingDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(50)
   room?: string | null;
 }
