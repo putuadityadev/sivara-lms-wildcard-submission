@@ -1,3 +1,6 @@
+// Ensure application timezone defaults to Asia/Makassar (WITA / UTC+8) for school schedules
+process.env.TZ = process.env.TZ || 'Asia/Makassar';
+
 import { NestFactory, Reflector } from "@nestjs/core";
 import { AppModule } from './app.module';
 import {

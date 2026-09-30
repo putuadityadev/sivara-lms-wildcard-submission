@@ -195,9 +195,9 @@ export class ExamStatusCalculator {
   /**
    * Helper method to combine exam date and time string into a Date object
    */
-  private combineDateTime(date: Date, timeString: string): Date {
+  public combineDateTime(date: Date | string, timeString: string): Date {
     const examDate = new Date(date);
-    const [hours, minutes, seconds = '00'] = timeString.split(':');
+    const [hours, minutes, seconds = '00'] = (timeString || '00:00:00').split(':');
 
     const combined = new Date(examDate);
     combined.setHours(parseInt(hours, 10));

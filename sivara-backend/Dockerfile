@@ -13,8 +13,9 @@ RUN npm prune --production
 
 # Stage 2: Production Runtime
 FROM node:22-alpine AS production
-RUN apk add --no-cache dumb-init wget
+RUN apk add --no-cache dumb-init wget tzdata
 ENV NODE_ENV=production
+ENV TZ=Asia/Makassar
 WORKDIR /app
 
 COPY --from=builder /app/node_modules ./node_modules

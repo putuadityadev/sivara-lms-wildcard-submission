@@ -212,10 +212,7 @@ export class ExamExecutionService {
         id: exam.id,
         title: exam.title,
         description: exam.description,
-        date:
-          exam.date instanceof Date
-            ? exam.date.toISOString().split('T')[0]
-            : new Date(exam.date).toISOString().split('T')[0],
+        date: this.formatDateToYYYYMMDD(exam.date),
         start_time: exam.start_time,
         end_time: exam.end_time,
         duration_minutes: exam.duration_minutes,
@@ -585,10 +582,10 @@ export class ExamExecutionService {
       }
 
       // Calculate late submission based on exam schedule
-      const examDate = new Date(exam.date);
-      const [endHours, endMinutes] = exam.end_time.split(':').map(Number);
-      const examEndTime = new Date(examDate);
-      examEndTime.setHours(endHours, endMinutes, 0, 0);
+      const examEndTime = this.examStatusCalculator.combineDateTime(
+        exam.date,
+        exam.end_time,
+      );
 
       // Set submission metadata (flag late without discarding student answers)
       session.submitted_at = currentTime;
@@ -674,5 +671,16 @@ export class ExamExecutionService {
         ? SessionStatus.NEEDS_GRADING
         : SessionStatus.COMPLETED,
     });
+  }
+
+  private formatDateToYYYYMMDD(date: Date | string): string {
+    if (typeof date === 'string') return date.split('T')[0];
+    if (date instanceof Date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+    return String(date).split('T')[0];
   }
 }
