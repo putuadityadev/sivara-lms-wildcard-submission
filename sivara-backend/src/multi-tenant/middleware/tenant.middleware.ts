@@ -41,11 +41,16 @@ export class TenantMiddleware implements NestMiddleware {
     // Log incoming request
     this.logger.log(`[${req.method}] ${req.url} - Host: ${req.headers.host}`);
 
+    // Clean path for accurate routing checks regardless of Express mounting
+    const fullPath = req.originalUrl || req.url || '';
+    const cleanPath = fullPath.split('?')[0];
+
     // 0. Health checks and root probe bypass
     if (
-      req.url.startsWith('/api/health') ||
-      req.url.startsWith('/health') ||
-      req.url === '/'
+      cleanPath === '/' ||
+      cleanPath === '/health' ||
+      cleanPath.startsWith('/api/health') ||
+      cleanPath.startsWith('/health/')
     ) {
       return next();
     }
@@ -124,10 +129,10 @@ export class TenantMiddleware implements NestMiddleware {
     // Check if this is a console request (subdomain or console/extranet route)
     if (
       this.isConsoleRequest(subdomain) ||
-      req.url.startsWith('/api/console') ||
-      req.url.startsWith('/console') ||
-      req.url.startsWith('/api/extranet') ||
-      req.url.startsWith('/extranet')
+      cleanPath.startsWith('/api/console') ||
+      cleanPath.startsWith('/console') ||
+      cleanPath.startsWith('/api/extranet') ||
+      cleanPath.startsWith('/extranet')
     ) {
       const consoleContext: IConsoleContext = { isConsole: true, isExtranet: true };
       req.tenantContext = consoleContext;
