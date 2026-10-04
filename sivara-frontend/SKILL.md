@@ -61,6 +61,29 @@
 * **Past Mistake**: Building complex, deep auxiliary logic before the core UI/UX concept is approved.
 * **Mandatory Rule**: "Lebih Simple, Lebih Baik". Solidify layout, visual hierarchy, and user experience first.
 
+#### 9. Double Header & Fragmented Action Buttons (Header Ganda & Tersebar)
+* **Past Mistake**: Menampilkan header card di atas (berisi judul + status), lalu di bawahnya pada konten utama meletakkan card kedua (misal: "Daftar Butir Pertanyaan") yang berisi judul dan tombol aksi serupa. Hal ini membuang ruang vertikal dan membuat UI terasa berat/berulang.
+* **Mandatory Rule**: 
+  - Satukan seluruh tombol kontrol pada satu baris **Command Action Bar** di atas (full tombol berjejer rapi: tombol buat/import di kiri, tombol simpan/batal di kanan).
+  - Hapus card header kedua. Area kerja utama (kolom kiri) **harus langsung dimulai dari konten inti / butir item #1**.
+
+#### 10. Unbalanced Layout & Missing Sticky Sidebar (Informasi Jadwal Tersebar)
+* **Past Mistake**: Menyebarkan informasi dasar (Mata Pelajaran, Tanggal, Jam, KKM, Rombel) ke dalam tab terpisah atau banner horizontal besar di tengah area kerja.
+* **Mandatory Rule**: 
+  - Gunakan **Layout Workbench 2-Kolom** (Kolom Kiri ~70% kanvas pengisian, Kolom Kanan ~30% sticky sidebar).
+  - Letakkan seluruh metadata & jadwal pada **Card 1 di sidebar kanan atas** lengkap dengan tombol *"Ubah Info & Jadwal"*.
+  - Di bawahnya letakkan **Card 2 (Ringkasan Bobot / Nilai dengan Gauge 100 Poin + Tombol Bagi Rata)** dan **Card 3 (Palet Navigasi Interaktif 1..N)**.
+
+#### 11. Overcrowding Tabs Instead of Progressive Wizard Modals
+* **Past Mistake**: Menaruh puluhan field formulir pengaturan (jadwal, kalender, durasi, rombel, instruksi) ke dalam Tab 0 di lembar kerja authoring sehingga guru terdistraksi saat menyusun soal.
+* **Mandatory Rule**: Pisahkan setup awal ke dalam modal wizard progresif 3-langkah terpisah (`CreateExamWizardModal`), dan gunakan kembali modal tersebut saat guru mengklik tombol *"Ubah Info & Jadwal"*.
+
+#### 12. Non-Standard Time Pickers & Duration Spinners (Unfriendly UX)
+* **Past Mistake**: Menggunakan format waktu 12-jam AM/PM atau mengandalkan number input bawaan browser dengan spinner panah kecil `[^v]`.
+* **Mandatory Rule**: 
+  - Waktu harus selalu dalam format **24 Jam** (misal: `08:00 - 09:30 WITA`).
+  - Durasi menggunakan pill cepat (hingga 90 menit) dilengkapi tombol +/- mikro-stepper (step 5 menit) tanpa spinner bawaan browser.
+
 ---
 
 ## 1. Project Goals & Multi-Role Architecture

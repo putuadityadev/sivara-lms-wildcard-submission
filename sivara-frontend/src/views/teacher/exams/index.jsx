@@ -36,6 +36,7 @@ import ExamListTable from './ExamListTable';
 import ExamBuilderView from './ExamBuilderView';
 import DeleteExamDialog from './DeleteExamDialog';
 import ExamReviewView from './ExamReviewView';
+import CreateExamWizardModal from './CreateExamWizardModal';
 
 export default function ExamsPage() {
   const theme = useTheme();
@@ -65,7 +66,7 @@ export default function ExamsPage() {
       setIsLoadingCourses(true);
       try {
         const res = await getMyCoursesApi();
-        const rawList = Array.isArray(res) ? res : (res?.data || []);
+        const rawList = Array.isArray(res) ? res : res?.data || [];
         if (rawList && rawList.length > 0) {
           const mapped = rawList.map((c) => ({
             id: c.id,
@@ -101,7 +102,7 @@ export default function ExamsPage() {
     setIsLoadingExams(true);
     try {
       const res = await getTeacherExamsApi();
-      const rawList = Array.isArray(res) ? res : (res?.data || []);
+      const rawList = Array.isArray(res) ? res : res?.data || [];
       const newMap = {};
       if (rawList && rawList.length > 0) {
         const adapted = rawList.map(adaptTeacherExam).filter(Boolean);
@@ -166,6 +167,10 @@ export default function ExamsPage() {
   const [isBuilderViewActive, setIsBuilderViewActive] = useState(false);
   const [examToEdit, setExamToEdit] = useState(null);
 
+  // Wizard Modal State for Creation Popup
+  const [isWizardModalOpen, setIsWizardModalOpen] = useState(false);
+  const [wizardInitialData, setWizardInitialData] = useState(null);
+
   // Delete Dialog State
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [examToDelete, setExamToDelete] = useState(null);
@@ -221,13 +226,23 @@ export default function ExamsPage() {
     showToast(`Beralih ke ujian kelas ${cls.name}`, 'info');
   };
 
-  // Create / Edit Handlers (Navigate to full-page ExamBuilderView)
+  // Create Handlers: Opens 2-step Wizard Modal first
   const handleOpenCreate = () => {
     setExamToEdit(null);
+    setWizardInitialData(null);
+    setIsWizardModalOpen(true);
+  };
+
+  // Proceed from Wizard Modal to Full ExamBuilderView
+  const handleProceedToBuilder = (wizardMeta) => {
+    setWizardInitialData(wizardMeta);
+    setExamToEdit(null);
+    setIsWizardModalOpen(false);
     setIsBuilderViewActive(true);
   };
 
   const handleOpenEdit = (exam) => {
+    setWizardInitialData(null);
     setExamToEdit(exam);
     setIsBuilderViewActive(true);
   };
@@ -235,38 +250,66 @@ export default function ExamsPage() {
   const [isSavingExam, setIsSavingExam] = useState(false);
   const [isDeletingExam, setIsDeletingExam] = useState(false);
 
-  // Save / Update Handler
+  // Save / Update Handler (with multi-rombel simultaneous distribution)
   const handleSaveExam = async (payload, isEdit, shouldPublish) => {
     setIsSavingExam(true);
     try {
-      const examPayload = {
-        ...payload,
-        course_id: selectedClassId,
-        status: shouldPublish ? 'PUBLISHED' : 'DRAFT',
-        is_published: shouldPublish,
-        ...(currentClass?.academicYearId ? { academic_year_id: currentClass.academicYearId } : {})
-      };
+      const targetCourseIds =
+        payload.target_course_ids && payload.target_course_ids.length > 0 ? payload.target_course_ids : [selectedClassId];
 
-      let saved;
-      if (isEdit) {
-        saved = await updateTeacherExamApi(payload.id, examPayload);
+      if (!isEdit && targetCourseIds.length > 1) {
+        // Multi-Rombel Creation: simultaneously create for each targeted class
+        for (const cId of targetCourseIds) {
+          const courseObj = classesData.find((c) => c.id === cId);
+          const singlePayload = {
+            ...payload,
+            course_id: cId,
+            status: shouldPublish ? 'PUBLISHED' : 'DRAFT',
+            is_published: shouldPublish,
+            ...(courseObj?.academicYearId ? { academic_year_id: courseObj.academicYearId } : {})
+          };
+          delete singlePayload.target_course_ids;
+          await createTeacherExamApi(singlePayload);
+        }
         showToast(
           shouldPublish
-            ? `Ujian "${payload.title}" berhasil diperbarui dan diterbitkan! Token: ${saved.token || ''}`
-            : `Pengaturan ujian "${payload.title}" berhasil diperbarui!`,
+            ? `Ujian "${payload.title}" berhasil diterbitkan serentak untuk ${targetCourseIds.length} rombel kelas!`
+            : `Draf ujian "${payload.title}" berhasil disimpan untuk ${targetCourseIds.length} rombel kelas!`,
           'success'
         );
       } else {
-        saved = await createTeacherExamApi(examPayload);
-        showToast(
-          shouldPublish
-            ? `Ujian "${payload.title}" berhasil diterbitkan! Token: ${saved.token || ''}`
-            : `Draf ujian "${payload.title}" berhasil disimpan!`,
-          'success'
-        );
+        const singlePayload = {
+          ...payload,
+          course_id: targetCourseIds[0] || selectedClassId,
+          status: shouldPublish ? 'PUBLISHED' : 'DRAFT',
+          is_published: shouldPublish,
+          ...(currentClass?.academicYearId ? { academic_year_id: currentClass.academicYearId } : {})
+        };
+        delete singlePayload.target_course_ids;
+
+        let saved;
+        if (isEdit) {
+          saved = await updateTeacherExamApi(payload.id, singlePayload);
+          showToast(
+            shouldPublish
+              ? `Ujian "${payload.title}" berhasil diperbarui dan diterbitkan! Token: ${saved.token || ''}`
+              : `Pengaturan ujian "${payload.title}" berhasil diperbarui!`,
+            'success'
+          );
+        } else {
+          saved = await createTeacherExamApi(singlePayload);
+          showToast(
+            shouldPublish
+              ? `Ujian "${payload.title}" berhasil diterbitkan! Token: ${saved.token || ''}`
+              : `Draf ujian "${payload.title}" berhasil disimpan!`,
+            'success'
+          );
+        }
       }
+
       setIsBuilderViewActive(false);
       setExamToEdit(null);
+      setWizardInitialData(null);
       await loadExams();
     } catch (err) {
       console.error('Failed to save exam:', err);
@@ -330,30 +373,25 @@ export default function ExamsPage() {
       {isBuilderViewActive ? (
         <ExamBuilderView
           examToEdit={examToEdit}
+          initialWizardData={wizardInitialData}
           classInfo={currentClass}
+          availableClasses={classesData}
           onBack={() => {
             setIsBuilderViewActive(false);
             setExamToEdit(null);
+            setWizardInitialData(null);
           }}
           onSave={handleSaveExam}
           isSaving={isSavingExam}
         />
       ) : selectedExamForReview ? (
         /* 2. Full-Page Exam Review View */
-        <ExamReviewView
-          exam={selectedExamForReview}
-          classInfo={currentClass}
-          onBack={handleBackFromReview}
-          showToast={showToast}
-        />
+        <ExamReviewView exam={selectedExamForReview} classInfo={currentClass} onBack={handleBackFromReview} showToast={showToast} />
       ) : (
         /* 3. Default Exam Management View */
         <>
           {/* Active Class Header Banner (Standardized with Ubah Kelas) */}
-          <ActiveClassBanner
-            currentClass={currentClass}
-            onChangeClass={() => setIsClassModalOpen(true)}
-          />
+          <ActiveClassBanner currentClass={currentClass} onChangeClass={() => setIsClassModalOpen(true)} />
 
           {/* Top Metric KPI Summary */}
           {isLoadingExams ? (
@@ -363,10 +401,7 @@ export default function ExamsPage() {
               ))}
             </Box>
           ) : (
-            <ExamSummaryCards
-              exams={currentExams}
-              className={currentClass?.name || ''}
-            />
+            <ExamSummaryCards exams={currentExams} className={currentClass?.name || ''} />
           )}
 
           {/* Main Exams List Table */}
@@ -435,6 +470,15 @@ export default function ExamsPage() {
         onConfirm={handleConfirmDelete}
         exam={examToDelete}
         isDeleting={isDeletingExam}
+      />
+
+      {/* 7. Create Exam 2-Step Wizard Modal */}
+      <CreateExamWizardModal
+        open={isWizardModalOpen}
+        onClose={() => setIsWizardModalOpen(false)}
+        currentClass={currentClass}
+        availableClasses={classesData}
+        onProceedToBuilder={handleProceedToBuilder}
       />
 
       {/* 7. Toast Feedback Notifications */}
