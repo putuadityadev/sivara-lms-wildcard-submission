@@ -21,18 +21,11 @@ import TableRow from '@mui/material/TableRow';
 import TableCell from '@mui/material/TableCell';
 import TableBody from '@mui/material/TableBody';
 import Paper from '@mui/material/Paper';
-
+import CircularProgress from '@mui/material/CircularProgress';
 import Tooltip from '@mui/material/Tooltip';
 
 // assets & icons
-import {
-  IconSearch,
-  IconEye,
-  IconPrinter,
-  IconCircleCheck,
-  IconAlertCircle,
-  IconKey
-} from '@tabler/icons-react';
+import { IconSearch, IconEye, IconPrinter, IconCircleCheck, IconAlertCircle, IconKey, IconFileSpreadsheet } from '@tabler/icons-react';
 
 // project imports
 import DetailBreadcrumb from 'ui-component/extended/DetailBreadcrumb';
@@ -45,15 +38,9 @@ import {
 } from 'ui-component/illustrations/MetricIllustrations';
 import AnimateButton from 'ui-component/extended/AnimateButton';
 import useConfig from 'hooks/useConfig';
-import { getTeacherExamResultsApi } from 'api/exams';
-import AnswerSheetModal from './AnswerSheetModal';
+import { getTeacherExamResultsApi, exportExamResultsCsvApi } from 'api/exams';
 
-export default function ExamReviewView({
-  exam,
-  classInfo,
-  onBack,
-  showToast
-}) {
+export default function ExamReviewView({ exam, classInfo, onBack, showToast }) {
   const theme = useTheme();
   const {
     state: { borderRadius }
@@ -65,9 +52,7 @@ export default function ExamReviewView({
   const [searchQuery, setSearchQuery] = useState('');
   const [filterTab, setFilterTab] = useState('all'); // 'all', 'passed', 'remedial'
 
-  // Selected student result for preview
-  const [selectedResult, setSelectedResult] = useState(null);
-  const [isAnswerSheetOpen, setIsAnswerSheetOpen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   const [liveResults, setLiveResults] = useState(exam.results || []);
 
@@ -75,7 +60,7 @@ export default function ExamReviewView({
     if (!exam?.id) return;
     try {
       const res = await getTeacherExamResultsApi(exam.id);
-      const data = Array.isArray(res) ? res : (res?.data || []);
+      const data = Array.isArray(res) ? res : res?.data || [];
       if (data.length > 0) {
         const transformed = data.map((r) => {
           // Duration calculation fallback if not provided by backend
@@ -152,15 +137,47 @@ export default function ExamReviewView({
     loadResults();
   }, [loadResults]);
 
+  // Direct 1-click simple CSV export (RFC 4180 comma-delimited global standard)
+  const handleExportCsv = async () => {
+    if (!exam?.id || isExporting) return;
+    setIsExporting(true);
+    try {
+      const res = await exportExamResultsCsvApi(exam.id, {
+        delimiter: ',',
+        include_absent: true,
+        scope: 'exam'
+      });
+
+      const blob = new Blob([res?.data || res], { type: 'text/csv;charset=utf-8;' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      const cleanTitle = (exam.title || 'Ujian')
+        .replace(/[^a-zA-Z0-9_\u0600-\u06FF\s-]/g, '')
+        .trim()
+        .replace(/\s+/g, '_');
+      link.setAttribute('download', `Hasil_Ujian_${cleanTitle}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode.removeChild(link);
+      window.URL.revokeObjectURL(url);
+
+      showToast('Berkas CSV hasil ujian berhasil diunduh.', 'success');
+    } catch (err) {
+      console.error('Failed to export CSV:', err);
+      showToast(err?.response?.data?.message || err?.message || 'Gagal mengekspor berkas CSV hasil ujian.', 'error');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const results = liveResults;
   const totalSubmissions = results.length;
 
   const passedCount = results.filter((r) => r.score >= (exam.kkm || 75)).length;
   const remedialCount = results.filter((r) => r.score < (exam.kkm || 75)).length;
 
-  const avgScore = totalSubmissions > 0
-    ? (results.reduce((acc, r) => acc + r.score, 0) / totalSubmissions).toFixed(1)
-    : exam.avgScore || 0;
+  const avgScore = totalSubmissions > 0 ? (results.reduce((acc, r) => acc + r.score, 0) / totalSubmissions).toFixed(1) : exam.avgScore || 0;
 
   // Segmented metrics
   const reviewMetrics = [
@@ -190,9 +207,7 @@ export default function ExamReviewView({
   const filteredResults = useMemo(() => {
     return results.filter((r) => {
       const q = searchQuery.toLowerCase().trim();
-      const matchSearch =
-        r.name.toLowerCase().includes(q) ||
-        (r.nis && r.nis.toLowerCase().includes(q));
+      const matchSearch = r.name.toLowerCase().includes(q) || (r.nis && r.nis.toLowerCase().includes(q));
 
       const isPassed = r.score >= (exam.kkm || 75);
       let matchFilter = true;
@@ -215,13 +230,7 @@ export default function ExamReviewView({
   return (
     <Box>
       {/* 1. DetailBreadcrumb Standard (Rule 4 SKILL.md) */}
-      <DetailBreadcrumb
-        backText="Daftar Ujian"
-        parentTitle="Ujian"
-        parentPath="/exams"
-        title={exam.title}
-        onBack={onBack}
-      />
+      <DetailBreadcrumb backText="Daftar Ujian" parentTitle="Ujian" parentPath="/exams" title={exam.title} onBack={onBack} />
 
       {/* Token Ujian Pengawas Banner */}
       {exam.token && exam.token !== '-' && (
@@ -357,6 +366,21 @@ export default function ExamReviewView({
             >
               Cetak Rekap
             </Button>
+
+            <Button
+              variant="contained"
+              color="primary"
+              size="small"
+              disabled={isExporting}
+              startIcon={isExporting ? <CircularProgress size={15} color="inherit" /> : <IconFileSpreadsheet size="16px" />}
+              onClick={handleExportCsv}
+              sx={{
+                fontWeight: 600,
+                whiteSpace: 'nowrap'
+              }}
+            >
+              {isExporting ? 'Mengekspor...' : 'Ekspor CSV'}
+            </Button>
           </Stack>
         </Box>
 
@@ -373,13 +397,21 @@ export default function ExamReviewView({
           <Table sx={{ minWidth: 800 }} aria-label="student exam results table">
             <TableHead sx={{ bgcolor: 'grey.50' }}>
               <TableRow>
-                <TableCell align="center" sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '6%' }}>No</TableCell>
+                <TableCell align="center" sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '6%' }}>
+                  No
+                </TableCell>
                 <TableCell sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '30%' }}>Nama Siswa & NIS</TableCell>
                 <TableCell sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '16%' }}>Waktu Selesai</TableCell>
                 <TableCell sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '12%' }}>Durasi</TableCell>
-                <TableCell align="center" sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '12%' }}>Benar / Salah</TableCell>
-                <TableCell align="center" sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '12%' }}>Nilai Akhir</TableCell>
-                <TableCell align="center" sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '12%' }}>Aksi</TableCell>
+                <TableCell align="center" sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '12%' }}>
+                  Benar / Salah
+                </TableCell>
+                <TableCell align="center" sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '12%' }}>
+                  Nilai Akhir
+                </TableCell>
+                <TableCell align="center" sx={{ fontWeight: 600, color: 'grey.700', py: 1.75, width: '12%' }}>
+                  Aksi
+                </TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -447,7 +479,9 @@ export default function ExamReviewView({
                         <Typography variant="body2" sx={{ fontWeight: 600, color: 'success.dark', display: 'inline' }}>
                           {res.correctCount}
                         </Typography>
-                        <Typography variant="caption" sx={{ color: 'grey.400', mx: 0.5 }}>/</Typography>
+                        <Typography variant="caption" sx={{ color: 'grey.400', mx: 0.5 }}>
+                          /
+                        </Typography>
                         <Typography variant="body2" sx={{ fontWeight: 600, color: '#d32f2f', display: 'inline' }}>
                           {res.wrongCount}
                         </Typography>
@@ -501,24 +535,13 @@ export default function ExamReviewView({
           </Table>
         </TableContainer>
       </Card>
-
-      {/* Answer Sheet Modal */}
-      <AnswerSheetModal
-        open={isAnswerSheetOpen}
-        onClose={() => setIsAnswerSheetOpen(false)}
-        result={selectedResult}
-        exam={exam}
-        onGraded={() => {
-          loadResults();
-          showToast('Nilai esai ujian siswa berhasil disimpan & dituntaskan!', 'success');
-        }}
-      />
     </Box>
   );
 }
 
 ExamReviewView.propTypes = {
   exam: PropTypes.object.isRequired,
+  classInfo: PropTypes.object,
   onBack: PropTypes.func.isRequired,
   showToast: PropTypes.func.isRequired
 };

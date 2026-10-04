@@ -15,6 +15,7 @@ import Chip from '@mui/material/Chip';
 import Checkbox from '@mui/material/Checkbox';
 import IconButton from '@mui/material/IconButton';
 import Alert from '@mui/material/Alert';
+import Switch from '@mui/material/Switch';
 
 // tabler icons
 import {
@@ -35,7 +36,8 @@ import {
   IconArrowRight,
   IconArrowLeft,
   IconPlus,
-  IconMinus
+  IconMinus,
+  IconKey
 } from '@tabler/icons-react';
 
 // project imports
@@ -163,6 +165,7 @@ export default function CreateExamWizardModal({
   // Step 3 Form States: Rombel Mode ('current', 'all', 'custom')
   const [rombelMode, setRombelMode] = useState('current');
   const [selectedCourseIds, setSelectedCourseIds] = useState([]);
+  const [shareToken, setShareToken] = useState(true);
 
   // Initialize and Reset on modal open (supports initialData for editing)
   useEffect(() => {
@@ -202,6 +205,7 @@ export default function CreateExamWizardModal({
           setRombelMode('current');
           setSelectedCourseIds(currentClass?.id ? [currentClass.id] : []);
         }
+        setShareToken(initialData.shareToken !== undefined ? initialData.shareToken : true);
       } else {
         setSelectedPreset('uh');
         const subjectName = currentClass?.subject || 'Mata Pelajaran';
@@ -219,6 +223,7 @@ export default function CreateExamWizardModal({
         if (currentClass?.id) {
           setSelectedCourseIds([currentClass.id]);
         }
+        setShareToken(true);
       }
     }
   }, [open, currentClass, todayStr, initialData, relatedCourses]);
@@ -377,7 +382,8 @@ export default function CreateExamWizardModal({
       endTime: `${formattedEndTime}:00`,
       durationMinutes: Math.max(5, Number(durationMinutes) || 90),
       targetCourseIds: finalTargetIds,
-      targetCourses
+      targetCourses,
+      shareToken: finalTargetIds.length > 1 ? shareToken : false
     });
 
     onClose();
@@ -745,7 +751,10 @@ export default function CreateExamWizardModal({
               }}
             >
               <Box>
-                <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'grey.900', mb: 1.5, minHeight: 24, display: 'flex', alignItems: 'center' }}>
+                <Typography
+                  variant="subtitle2"
+                  sx={{ fontWeight: 700, color: 'grey.900', mb: 1.5, minHeight: 24, display: 'flex', alignItems: 'center' }}
+                >
                   Pilih Tanggal Pelaksanaan:
                 </Typography>
 
@@ -825,7 +834,10 @@ export default function CreateExamWizardModal({
               }}
             >
               <Box>
-                <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'grey.900', mb: 1.5, minHeight: 24, display: 'flex', alignItems: 'center' }}>
+                <Typography
+                  variant="subtitle2"
+                  sx={{ fontWeight: 700, color: 'grey.900', mb: 1.5, minHeight: 24, display: 'flex', alignItems: 'center' }}
+                >
                   Waktu Mulai Ujian (Format 24 Jam):
                 </Typography>
 
@@ -1499,6 +1511,61 @@ export default function CreateExamWizardModal({
                 </Box>
               </Card>
             ) : null}
+
+            {/* Opsi 1 Token Bersama untuk Multi-Rombel */}
+            {(rombelMode === 'all' || (rombelMode === 'custom' && selectedCourseIds.length > 1)) && (
+              <Card
+                elevation={0}
+                sx={{
+                  p: 2,
+                  borderRadius: `${borderRadius}px`,
+                  border: `1.5px solid ${shareToken ? theme.palette.primary.main : theme.palette.grey[300]}`,
+                  bgcolor: shareToken ? 'rgba(103, 58, 183, 0.04)' : 'background.paper',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 2,
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.75 }}>
+                  <Box
+                    sx={{
+                      width: 42,
+                      height: 42,
+                      borderRadius: '10px',
+                      bgcolor: shareToken ? 'primary.main' : 'grey.300',
+                      color: 'white',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0
+                    }}
+                  >
+                    <IconKey size="22px" />
+                  </Box>
+                  <Box>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'grey.900' }}>
+                        Gunakan 1 Token Bersama untuk Semua Rombel
+                      </Typography>
+                      <Chip
+                        label={shareToken ? 'Direkomendasikan' : 'Token Terpisah'}
+                        size="small"
+                        color={shareToken ? 'primary' : 'default'}
+                        sx={{ fontSize: '0.68rem', height: 20, fontWeight: 700 }}
+                      />
+                    </Stack>
+                    <Typography variant="caption" sx={{ color: 'grey.600', display: 'block', mt: 0.25 }}>
+                      {shareToken
+                        ? 'Memudahkan distribusi ujian ke pengawas & siswa. Siswa tetap aman & hanya dapat mengakses ujian rombelnya.'
+                        : 'Setiap rombel kelas akan digenerate dengan kode token ujian 6-digit yang berbeda-beda.'}
+                    </Typography>
+                  </Box>
+                </Box>
+                <Switch checked={shareToken} onChange={(e) => setShareToken(e.target.checked)} color="primary" />
+              </Card>
+            )}
 
             {/* Clean Info Summary Banner */}
             <Box

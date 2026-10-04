@@ -2,7 +2,7 @@
 
 /**
  * Formats date into Indonesian locale string
- * @param {string} dateStr 
+ * @param {string} dateStr
  * @returns {string}
  */
 export function formatIndonesianDate(dateStr) {
@@ -43,17 +43,15 @@ export function adaptTeacherExam(raw) {
 
   const startTimeStr = raw.start_time ? raw.start_time.slice(0, 5) : '';
   const endTimeStr = raw.end_time ? raw.end_time.slice(0, 5) : '';
-  const timeRange = startTimeStr && endTimeStr 
-    ? `${startTimeStr} - ${endTimeStr} WITA`
-    : (startTimeStr ? `${startTimeStr} WITA` : '-');
+  const timeRange = startTimeStr && endTimeStr ? `${startTimeStr} - ${endTimeStr} WITA` : startTimeStr ? `${startTimeStr} WITA` : '-';
 
   const mappedQuestions = (raw.questions || []).map((q, idx) => {
     const rawType = String(q.type || '').toLowerCase();
     const isEssay = rawType.includes('essay');
 
     const rawOpts = q.options || [];
-    const options = rawOpts.map((opt) => (typeof opt === 'object' && opt !== null ? (opt.text || '') : opt));
-    
+    const options = rawOpts.map((opt) => (typeof opt === 'object' && opt !== null ? opt.text || '' : opt));
+
     // Find numeric index of correct answer if provided as 'a', 'b', 'c', 'd'
     let correctAnswerIdx = 0;
     if (typeof q.correct_answer === 'string') {
@@ -80,7 +78,7 @@ export function adaptTeacherExam(raw) {
       number: q.order || idx + 1,
       type: isEssay ? 'essay' : 'multiple_choice',
       text: q.text || 'Pertanyaan Ujian',
-      options: isEssay ? [] : (options.length > 0 ? options : ['', '', '', '']),
+      options: isEssay ? [] : options.length > 0 ? options : ['', '', '', ''],
       correctAnswer: correctAnswerIdx,
       rubric,
       points: q.weight || 10
@@ -104,7 +102,9 @@ export function adaptTeacherExam(raw) {
     kkm: raw.kkm || 75,
     status,
     statusLabel,
-    token: raw.token || '-',
+    token: raw.token || raw.group?.token || '-',
+    exam_group_id: raw.exam_group_id || raw.group?.id || null,
+    group: raw.group || null,
     instructions: raw.description || 'Pilihlah salah satu jawaban yang paling tepat.',
     submittedCount: raw.submitted_count || 0,
     totalStudents: raw.total_students || raw.course?.class?.current_students || 0,

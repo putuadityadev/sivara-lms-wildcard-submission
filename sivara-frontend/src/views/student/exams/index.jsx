@@ -1,6 +1,6 @@
 // ==============================|| SIVARA LMS — STUDENT EXAMS PORTAL VIEW (MOBILE FIRST) ||============================== //
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 // material-ui
@@ -34,6 +34,10 @@ import useAuth from 'hooks/useAuth';
 import { getStudentExamsApi, startStudentExamApi } from 'api/exams';
 import ExamCard from '../components/ExamCard';
 import { getErrorMessage } from 'utils/errorMessage';
+import { getStudentExamState } from './examStatus';
+
+// Background refresh so status changes made by teachers/admins (e.g. session reset) appear without a manual reload
+const AUTO_REFRESH_MS = 30000;
 
 export default function StudentExams() {
   const { user } = useAuth();
@@ -58,17 +62,22 @@ export default function StudentExams() {
   const showToast = (message, severity = 'success') => setToast({ open: true, message, severity });
   const handleCloseToast = () => setToast((prev) => ({ ...prev, open: false }));
 
-  // Load student exams
-  const loadExams = useCallback(async () => {
-    setIsLoading(true);
+  // Load student exams. `silent` refreshes keep the current list on screen (no skeleton flash).
+  const requestIdRef = useRef(0);
+  const loadExams = useCallback(async ({ silent = false } = {}) => {
+    const requestId = ++requestIdRef.current;
+    if (!silent) setIsLoading(true);
     try {
       const res = await getStudentExamsApi();
+      // Ignore out-of-order responses (an older request finishing after a newer one)
+      if (requestId !== requestIdRef.current) return;
       const list = Array.isArray(res) ? res : res?.data || [];
       setExams(list);
     } catch (err) {
       console.warn('Failed to load student exams:', err);
+      if (!silent) showToast(getErrorMessage(err, 'Gagal memuat daftar ujian. Periksa koneksi Anda.'), 'error');
     } finally {
-      setIsLoading(false);
+      if (!silent && requestId === requestIdRef.current) setIsLoading(false);
     }
   }, []);
 
@@ -76,29 +85,31 @@ export default function StudentExams() {
     loadExams();
   }, [loadExams]);
 
-
+  useEffect(() => {
+    const refreshIfVisible = () => {
+      if (document.visibilityState === 'visible') loadExams({ silent: true });
+    };
+    const intervalId = setInterval(refreshIfVisible, AUTO_REFRESH_MS);
+    window.addEventListener('focus', refreshIfVisible);
+    document.addEventListener('visibilitychange', refreshIfVisible);
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener('focus', refreshIfVisible);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+    };
+  }, [loadExams]);
 
   // Card click handler
   const handleStartExamClick = async (exam) => {
-    const isOngoing =
-      exam.display_status === 'ongoing' ||
-      exam.session?.status === 'ONGOING' ||
-      exam.session?.status === 'IN_PROGRESS';
+    const state = getStudentExamState(exam);
 
-    const isSubmitted =
-      exam.display_status === 'submitted' ||
-      exam.display_status === 'graded' ||
-      exam.display_status === 'late_submitted' ||
-      exam.session?.status === 'SUBMITTED' ||
-      exam.session?.status === 'GRADED';
-
-    if (isSubmitted) {
+    if (state === 'submitted') {
       showToast('Anda telah menyelesaikan dan mengumpulkan ujian ini.', 'info');
       return;
     }
 
-    // If session is already ongoing, proceed directly to full-page runner
-    if (isOngoing) {
+    // If session is already ongoing (incl. reset by teacher/admin), proceed directly to full-page runner
+    if (state === 'ongoing') {
       navigate(`/student/exams/${exam.id}`);
       return;
     }
@@ -111,13 +122,14 @@ export default function StudentExams() {
       return;
     }
 
-    // Tokenless exam: call start directly, then navigate to full-page runner
+    // Tokenless exam: start first; only navigate if the server accepted it
     try {
       await startStudentExamApi(exam.id, '');
+      navigate(`/student/exams/${exam.id}`);
     } catch (err) {
-      console.warn('Tokenless auto-start notice:', err);
+      showToast(getErrorMessage(err, 'Ujian belum dapat dimulai.'), 'error');
+      loadExams({ silent: true });
     }
-    navigate(`/student/exams/${exam.id}`);
   };
 
   // Confirm Token from Modal Prompt
@@ -154,39 +166,20 @@ export default function StudentExams() {
 
   // Status counts for category chips
   const { availableCount, ongoingCount, completedCount } = useMemo(() => {
-    let available = 0;
-    let ongoing = 0;
-    let completed = 0;
-
+    const counts = { available: 0, ongoing: 0, submitted: 0, unavailable: 0 };
     exams.forEach((ex) => {
-      const isOngoing =
-        ex.display_status === 'ongoing' ||
-        ex.session?.status === 'ONGOING' ||
-        ex.session?.status === 'IN_PROGRESS';
-      const isSubmitted =
-        ex.display_status === 'submitted' ||
-        ex.display_status === 'graded' ||
-        ex.display_status === 'late_submitted' ||
-        ex.session?.status === 'SUBMITTED' ||
-        ex.session?.status === 'GRADED';
-
-      if (isOngoing) {
-        ongoing++;
-      } else if (isSubmitted) {
-        completed++;
-      } else if (ex.display_status !== 'expired' && ex.display_status !== 'missed' && ex.display_status !== 'upcoming') {
-        available++;
-      }
+      counts[getStudentExamState(ex)] += 1;
     });
-
-    return { availableCount: available, ongoingCount: ongoing, completedCount: completed };
+    return { availableCount: counts.available, ongoingCount: counts.ongoing, completedCount: counts.submitted };
   }, [exams]);
 
   // Filtered exams
   const filteredExams = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    const filterToState = { available: 'available', ongoing: 'ongoing', completed: 'submitted' };
+
     return exams.filter((ex) => {
       // 1. Search Query
-      const q = searchQuery.toLowerCase().trim();
       if (q) {
         const titleMatch = ex.title?.toLowerCase().includes(q);
         const subjectMatch = ex.subject?.name?.toLowerCase().includes(q);
@@ -195,25 +188,8 @@ export default function StudentExams() {
       }
 
       // 2. Status Filter
-      const isOngoing =
-        ex.display_status === 'ongoing' ||
-        ex.session?.status === 'ONGOING' ||
-        ex.session?.status === 'IN_PROGRESS';
-      const isSubmitted =
-        ex.display_status === 'submitted' ||
-        ex.display_status === 'graded' ||
-        ex.display_status === 'late_submitted' ||
-        ex.session?.status === 'SUBMITTED' ||
-        ex.session?.status === 'GRADED';
-
       if (statusFilter === 'all') return true;
-      if (statusFilter === 'available') {
-        return !isOngoing && !isSubmitted && ex.display_status !== 'expired' && ex.display_status !== 'missed' && ex.display_status !== 'upcoming';
-      }
-      if (statusFilter === 'ongoing') return isOngoing;
-      if (statusFilter === 'completed') return isSubmitted;
-
-      return true;
+      return getStudentExamState(ex) === filterToState[statusFilter];
     });
   }, [exams, searchQuery, statusFilter]);
 

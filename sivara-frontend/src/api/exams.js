@@ -1,6 +1,6 @@
 /**
  * SIVARA LMS — Exams & Quizzes API Service
- * 
+ *
  * Endpoints:
  * - GET    /teacher/exams                       (Get all exams for teacher)
  * - GET    /teacher/exams/:id                   (Get exam detail)
@@ -214,5 +214,39 @@ export async function submitExamGradeApi(examId, sessionId, grades) {
  */
 export async function resetExamSessionApi(examId, sessionId, reason = '') {
   const response = await httpClient.post(`/teacher/exams/${examId}/sessions/${sessionId}/reset`, { reason });
+  return response;
+}
+
+/**
+ * Create exam batch simultaneously for multiple rombels (with optional shared token)
+ * @param {object} payload
+ * @returns {Promise<{ group?: object, exams: Array }>}
+ */
+export async function createTeacherExamBatchApi(payload) {
+  const response = await httpClient.post('/teacher/exams/batch', payload);
+  return response;
+}
+
+/**
+ * Check grading readiness and pending essay count before exporting exam results
+ * @param {string} examId - Exam UUID
+ * @returns {Promise<object>}
+ */
+export async function getExamExportReadinessApi(examId) {
+  const response = await httpClient.get(`/teacher/exams/${examId}/results/export-readiness`);
+  return response;
+}
+
+/**
+ * Download structured CSV file for exam results
+ * @param {string} examId - Exam UUID
+ * @param {object} params - { delimiter, require_complete, include_absent, scope }
+ * @returns {Promise<Blob>}
+ */
+export async function exportExamResultsCsvApi(examId, params = {}) {
+  const response = await httpClient.get(`/teacher/exams/${examId}/results/export`, {
+    params,
+    responseType: 'blob'
+  });
   return response;
 }

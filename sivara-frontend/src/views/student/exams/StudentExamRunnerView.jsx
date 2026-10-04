@@ -92,6 +92,16 @@ export default function StudentExamRunnerView() {
   // Sync Debounce Timer Ref
   const syncTimeoutRef = useRef(null);
 
+  // Latest answers/flags for callbacks invoked from long-lived closures (e.g. timer auto-submit)
+  const answersRef = useRef(answers);
+  const flagsRef = useRef(flaggedQuestions);
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
+  useEffect(() => {
+    flagsRef.current = flaggedQuestions;
+  }, [flaggedQuestions]);
+
   const loadExamQuestions = useCallback(async () => {
     if (!examId) return;
     setIsLoading(true);
@@ -240,13 +250,6 @@ export default function StudentExamRunnerView() {
   const dirtyQuestionsRef = useRef(new Set());
   const inFlightRef = useRef(new Set());
   const backoffUntilRef = useRef(0);
-  const answersRef = useRef(answers);
-  const flagsRef = useRef(flaggedQuestions);
-
-  useEffect(() => {
-    answersRef.current = answers;
-    flagsRef.current = flaggedQuestions;
-  }, [answers, flaggedQuestions]);
 
   const syncQuestionToServer = useCallback(
     async (qId) => {
@@ -391,11 +394,13 @@ export default function StudentExamRunnerView() {
     setIsSubmitting(true);
 
     try {
-      const payloadAnswers = Object.entries(answers).map(([qId, ansVal]) => ({
+      const latestAnswers = answersRef.current;
+      const latestFlags = flagsRef.current;
+      const payloadAnswers = Object.entries(latestAnswers).map(([qId, ansVal]) => ({
         question_id: qId,
         selected_option: typeof ansVal === 'string' && ansVal.length === 1 ? ansVal : undefined,
         answer: ansVal,
-        is_flagged: Boolean(flaggedQuestions[qId])
+        is_flagged: Boolean(latestFlags[qId])
       }));
 
       const res = await submitStudentExamApi(examId, { answers: payloadAnswers });

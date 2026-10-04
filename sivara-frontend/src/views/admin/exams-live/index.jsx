@@ -106,13 +106,13 @@ export default function AdminLiveExams() {
   }, [showToast]);
 
   // 2. Load Participants when exam changes
-  useEffect(() => {
-    async function loadExamParticipants() {
+  const loadExamParticipants = useCallback(
+    async ({ silent = false } = {}) => {
       if (!selectedExamId) {
         setParticipants([]);
         return;
       }
-      setIsLoadingParticipants(true);
+      if (!silent) setIsLoadingParticipants(true);
       setParticipantsError(null);
       try {
         const res = await getAdminExamLiveResultsApi(selectedExamId);
@@ -124,11 +124,15 @@ export default function AdminLiveExams() {
         setParticipants([]);
         showToast('Gagal memuat data peserta ujian.', 'error');
       } finally {
-        setIsLoadingParticipants(false);
+        if (!silent) setIsLoadingParticipants(false);
       }
-    }
+    },
+    [selectedExamId, showToast]
+  );
+
+  useEffect(() => {
     loadExamParticipants();
-  }, [selectedExamId, showToast]);
+  }, [loadExamParticipants]);
 
   // Selected Exam Object
   const currentExam = exams.find((e) => e.id === selectedExamId);
@@ -161,17 +165,11 @@ export default function AdminLiveExams() {
         'Kendala teknis PC Lab Restart'
       );
 
-      // Update state locally
-      setParticipants((prev) =>
-        prev.map((p) =>
-          p.id === selectedParticipantForReset.id
-            ? { ...p, status: 'can_relogin', statusLabel: 'Dapat Login Ulang' }
-            : p
-        )
-      );
+      // Reload real session status from the server (no client-only status labels)
+      await loadExamParticipants({ silent: true });
 
       showToast(
-        `Sesi login peserta ${selectedParticipantForReset.name || selectedParticipantForReset.student?.fullName || '-'} berhasil di-reset.`,
+        `Sesi ujian peserta ${selectedParticipantForReset.name || selectedParticipantForReset.student?.fullName || '-'} berhasil di-reset. Siswa dapat melanjutkan dengan waktu penuh.`,
         'success'
       );
       setSelectedParticipantForReset(null);

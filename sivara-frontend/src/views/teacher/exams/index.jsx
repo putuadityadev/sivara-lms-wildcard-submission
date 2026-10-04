@@ -22,6 +22,7 @@ import {
   getTeacherExamsApi,
   getTeacherExamByIdApi,
   createTeacherExamApi,
+  createTeacherExamBatchApi,
   updateTeacherExamApi,
   deleteTeacherExamApi,
   publishExamApi
@@ -258,22 +259,32 @@ export default function ExamsPage() {
         payload.target_course_ids && payload.target_course_ids.length > 0 ? payload.target_course_ids : [selectedClassId];
 
       if (!isEdit && targetCourseIds.length > 1) {
-        // Multi-Rombel Creation: simultaneously create for each targeted class
-        for (const cId of targetCourseIds) {
-          const courseObj = classesData.find((c) => c.id === cId);
-          const singlePayload = {
-            ...payload,
-            course_id: cId,
-            status: shouldPublish ? 'PUBLISHED' : 'DRAFT',
-            is_published: shouldPublish,
-            ...(courseObj?.academicYearId ? { academic_year_id: courseObj.academicYearId } : {})
-          };
-          delete singlePayload.target_course_ids;
-          await createTeacherExamApi(singlePayload);
-        }
+        // Multi-Rombel Creation: simultaneously create for each targeted class using atomic batch API
+        const courseObj = classesData.find((c) => targetCourseIds.includes(c.id));
+        const batchPayload = {
+          title: payload.title,
+          description: payload.description,
+          type: payload.type || wizardInitialData?.presetType || 'uh',
+          date: payload.date,
+          start_time: payload.start_time,
+          end_time: payload.end_time,
+          duration_minutes: payload.duration_minutes,
+          kkm: payload.kkm,
+          status: shouldPublish ? 'PUBLISHED' : 'DRAFT',
+          is_published: shouldPublish,
+          course_ids: targetCourseIds,
+          target_course_ids: targetCourseIds,
+          academic_year_id: courseObj?.academicYearId || currentClass?.academicYearId,
+          share_token: payload.share_token !== false,
+          questions: payload.questions || []
+        };
+        const batchResult = await createTeacherExamBatchApi(batchPayload);
+        const resolvedToken =
+          batchResult?.token || batchResult?.group?.token || batchResult?.data?.token || batchResult?.data?.group?.token || '';
+        const tokenMsg = resolvedToken ? ` (Token: ${resolvedToken})` : '';
         showToast(
           shouldPublish
-            ? `Ujian "${payload.title}" berhasil diterbitkan serentak untuk ${targetCourseIds.length} rombel kelas!`
+            ? `Ujian "${payload.title}" berhasil diterbitkan serentak untuk ${targetCourseIds.length} rombel kelas!${tokenMsg}`
             : `Draf ujian "${payload.title}" berhasil disimpan untuk ${targetCourseIds.length} rombel kelas!`,
           'success'
         );

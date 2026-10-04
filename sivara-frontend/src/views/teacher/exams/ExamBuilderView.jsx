@@ -86,6 +86,7 @@ export default function ExamBuilderView({
   // Multi-rombel target course ids & objects
   const [targetCourseIds, setTargetCourseIds] = useState([]);
   const [targetCourses, setTargetCourses] = useState([]);
+  const [shareToken, setShareToken] = useState(true);
 
   // Modals state
   const [isCopyModalOpen, setIsCopyModalOpen] = useState(false);
@@ -161,6 +162,7 @@ export default function ExamBuilderView({
       setInstructions(initialWizardData.instructions || '');
       setTargetCourseIds(initialWizardData.targetCourseIds || (classInfo?.id ? [classInfo.id] : []));
       setTargetCourses(initialWizardData.targetCourses || (classInfo ? [classInfo] : []));
+      setShareToken(initialWizardData.shareToken !== undefined ? initialWizardData.shareToken : true);
       setQuestions([
         {
           id: 'q_' + Date.now(),
@@ -319,6 +321,9 @@ export default function ExamBuilderView({
     setInstructions(updatedMeta.instructions || '');
     setTargetCourseIds(updatedMeta.targetCourseIds || []);
     setTargetCourses(updatedMeta.targetCourses || []);
+    if (updatedMeta.shareToken !== undefined) {
+      setShareToken(updatedMeta.shareToken);
+    }
     setIsWizardModalOpen(false);
   };
 
@@ -461,6 +466,7 @@ export default function ExamBuilderView({
       kkm: Number(kkm) || 75,
       status: shouldPublish ? 'PUBLISHED' : 'DRAFT',
       is_published: shouldPublish,
+      share_token: targetCourseIds && targetCourseIds.length > 1 ? shareToken : false,
       target_course_ids: targetCourseIds && targetCourseIds.length > 0 ? targetCourseIds : [classInfo?.id],
       questions: questions.map((q, idx) => {
         const isEssay = q.type === 'essay';
@@ -1390,7 +1396,8 @@ export default function ExamBuilderView({
           startTime,
           endTime,
           durationMinutes,
-          targetCourseIds
+          targetCourseIds,
+          shareToken
         }}
         onProceedToBuilder={(wizardData) => {
           handleUpdateWizardMeta(wizardData);
