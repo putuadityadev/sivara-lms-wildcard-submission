@@ -6,6 +6,8 @@ import {
   Delete,
   Body,
   Param,
+  Query,
+  Res,
   UseGuards,
   Req,
   HttpCode,
@@ -14,11 +16,13 @@ import {
   UploadedFile,
   BadRequestException,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { extname } from 'path';
 import { StorageService } from '../storage/storage.service';
 import { ExamService } from './exam.service';
+import { ExamResultsExportService } from './services/exam-results-export.service';
 import { CreateExamDto } from './dto/create-exam.dto';
 import { UpdateExamDto } from './dto/update-exam.dto';
 import { CreateQuestionDto } from './dto/create-question.dto';
@@ -33,6 +37,7 @@ export class ExamController {
   constructor(
     private readonly examService: ExamService,
     private readonly storageService: StorageService,
+    private readonly exportService: ExamResultsExportService,
   ) {}
 
   @Post('upload-image')
@@ -85,6 +90,12 @@ export class ExamController {
   @Roles(UserRole.TEACHER, UserRole.ADMIN)
   create(@Req() req, @Body() createExamDto: CreateExamDto) {
     return this.examService.createExam(req.user.id, createExamDto);
+  }
+
+  @Post('batch')
+  @Roles(UserRole.TEACHER, UserRole.ADMIN)
+  createBatch(@Req() req, @Body() createBatchDto: any) {
+    return this.examService.createExamBatch(req.user.id, createBatchDto);
   }
 
   @Get()
@@ -197,6 +208,39 @@ export class ExamController {
   @Roles(UserRole.TEACHER, UserRole.ADMIN, UserRole.PRINCIPAL)
   getResults(@Req() req, @Param('id') id: string) {
     return this.examService.getResults(id, req.user);
+  }
+
+  @Get(':id/results/export-readiness')
+  @Roles(UserRole.TEACHER, UserRole.ADMIN, UserRole.PRINCIPAL)
+  getExportReadiness(@Req() req, @Param('id') id: string) {
+    return this.exportService.getExportReadiness(id, req.user);
+  }
+
+  @Get(':id/results/export')
+  @Roles(UserRole.TEACHER, UserRole.ADMIN, UserRole.PRINCIPAL)
+  async exportResults(
+    @Req() req,
+    @Param('id') id: string,
+    @Query('delimiter') delimiter: string,
+    @Query('require_complete') requireComplete: string,
+    @Query('include_absent') includeAbsent: string,
+    @Query('scope') scope: 'exam' | 'group',
+    @Res() res: Response,
+  ): Promise<void> {
+    const result = await this.exportService.exportExamResultsCsv(id, req.user, {
+      delimiter: delimiter || ',',
+      requireComplete: requireComplete === 'true',
+      includeAbsent: includeAbsent !== 'false',
+      scope: scope || 'exam',
+    });
+
+    const safeFilename = encodeURIComponent(result.filename);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${result.filename}"; filename*=UTF-8''${safeFilename}`,
+    );
+    res.status(200).send(result.csvContent);
   }
 
   @Post(':id/sessions/:sessionId/reset')

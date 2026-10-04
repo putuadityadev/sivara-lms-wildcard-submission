@@ -86,6 +86,13 @@ export class ExamGradingProcessor extends WorkerHost {
     }
 
     const session = await sessionRepo.findOne({ where: { id: sessionId } });
+    // Session may have been reset (reopened) by a teacher/admin after this job was queued.
+    if (session && session.status === SessionStatus.ONGOING && !session.submitted_at) {
+      this.logger.warn(
+        `Skipping grading finalization for session ${sessionId}: session was reopened.`,
+      );
+      return { success: false, skipped: true };
+    }
     if (session) {
       session.final_score = totalScore;
       session.status = hasEssay

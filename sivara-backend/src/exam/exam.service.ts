@@ -19,12 +19,16 @@ import { CreateQuestionDto } from './dto/create-question.dto';
 import { AcademicYearContextService } from '../academic-year/services/academic-year-context.service';
 import { UserRole } from '../user/entities/user.entity';
 import { ExamCacheService } from './exam-cache.service';
+import { ExamGroup } from './entities/exam-group.entity';
+import { ExamTokenService } from './services/exam-token.service';
 
 @Injectable({ scope: Scope.REQUEST })
 export class ExamService {
   constructor(
     @InjectTenantRepository(Exam)
     private examRepository: Repository<Exam>,
+    @InjectTenantRepository(ExamGroup)
+    private groupRepository: Repository<ExamGroup>,
     @InjectTenantRepository(ExamQuestion)
     private questionRepository: Repository<ExamQuestion>,
     @InjectTenantRepository(ExamSession)
@@ -34,6 +38,7 @@ export class ExamService {
     @InjectTenantRepository(Course)
     private courseRepository: Repository<Course>,
     private cacheService: ExamCacheService,
+    private tokenService: ExamTokenService,
   ) {}
 
   private timeToMinutes(time: string): number {
@@ -157,8 +162,19 @@ export class ExamService {
     const passedCount = scores.filter((sc) => sc >= kkm).length;
     const remedialCount = scores.filter((sc) => sc < kkm).length;
 
+    const resolvedToken = this.tokenService.resolveExamToken(exam);
+    const groupInfo = exam.group
+      ? {
+          id: exam.group.id,
+          title: exam.group.title,
+          token: exam.group.token,
+        }
+      : null;
+
     return {
       ...exam,
+      token: resolvedToken,
+      group: groupInfo,
       kkm,
       total_questions: totalQuestions,
       total_students: totalStudents,
@@ -267,7 +283,7 @@ export class ExamService {
       );
     }
 
-    const token = shouldPublish ? Math.floor(100000 + Math.random() * 900000).toString() : null;
+    const token = shouldPublish ? await this.tokenService.generateUniqueToken() : null;
     const kkm = Number(createExamDto.kkm) || 75;
 
     const exam = this.examRepository.create({
@@ -300,10 +316,147 @@ export class ExamService {
     return this.findOne(savedExam.id);
   }
 
+  /**
+   * Creates exams simultaneously across multiple targeted classes (multi-rombel)
+   * in a single atomic flow. If share_token is true, generates ONE shared token via ExamGroup.
+   */
+  async createExamBatch(userId: string, createBatchDto: any): Promise<{ group?: any; token?: string | null; exams: any[] }> {
+    const { target_course_ids, course_ids, start_time, end_time, share_token = true } = createBatchDto;
+
+    const courseIds =
+      Array.isArray(course_ids) && course_ids.length > 0
+        ? course_ids
+        : Array.isArray(target_course_ids) && target_course_ids.length > 0
+        ? target_course_ids
+        : createBatchDto.course_id
+        ? [createBatchDto.course_id]
+        : [];
+
+    if (courseIds.length === 0) {
+      throw new BadRequestException('Minimal satu rombel kelas wajib dipilih');
+    }
+
+    // Auto-calculate duration from start/end
+    const duration_minutes =
+      createBatchDto.duration_minutes || this.calcDuration(start_time, end_time);
+
+    const shouldPublish =
+      String(createBatchDto.status || '').toUpperCase() === 'PUBLISHED' ||
+      Boolean(createBatchDto.is_published);
+
+    if (shouldPublish) {
+      if (!createBatchDto.questions || createBatchDto.questions.length === 0) {
+        throw new BadRequestException('Ujian harus memiliki minimal 1 butir soal sebelum diterbitkan');
+      }
+    }
+
+    const isMultiClass = courseIds.length > 1;
+    const useSharedToken = share_token && isMultiClass;
+
+    let examGroup: ExamGroup | null = null;
+    let sharedToken: string | null = null;
+
+    if (shouldPublish && useSharedToken) {
+      sharedToken = await this.tokenService.generateUniqueToken();
+      const newGroup = this.groupRepository.create({
+        title: createBatchDto.title,
+        token: sharedToken,
+        created_by_id: userId,
+      });
+      examGroup = await this.groupRepository.save(newGroup);
+    }
+
+    const createdExams: any[] = [];
+
+    for (const cId of courseIds) {
+      const course = await this.courseRepository.findOne({
+        where: { id: cId },
+        relations: ['class', 'subject'],
+      });
+      if (!course) {
+        throw new NotFoundException(`Rombel / Course ID ${cId} tidak ditemukan`);
+      }
+
+      const subject_id = course.subject_id;
+      const class_level = course.class?.level ?? null;
+      let academic_year_id = course.academic_year_id || createBatchDto.academic_year_id;
+
+      if (!academic_year_id) {
+        try {
+          academic_year_id = AcademicYearContextService.getAcademicYearId();
+        } catch {
+          academic_year_id = undefined;
+        }
+      }
+
+      if (shouldPublish) {
+        await this.checkScheduleConflict(
+          createBatchDto.date,
+          start_time,
+          end_time,
+          subject_id,
+          class_level as string | null,
+          cId,
+        );
+      }
+
+      let individualToken: string | null = null;
+      if (shouldPublish && !useSharedToken) {
+        individualToken = await this.tokenService.generateUniqueToken();
+      }
+
+      const kkm = Number(createBatchDto.kkm) || 75;
+
+      const exam = this.examRepository.create({
+        title: createBatchDto.title,
+        description: createBatchDto.description,
+        date: createBatchDto.date as any,
+        start_time,
+        end_time,
+        duration_minutes,
+        status: shouldPublish ? ExamStatus.PUBLISHED : ExamStatus.DRAFT,
+        is_active: shouldPublish,
+        token: individualToken,
+        exam_group_id: examGroup ? examGroup.id : null,
+        kkm,
+        exam_type: createBatchDto.exam_type || 'multiple_choice',
+        academic_year_id,
+        subject_id,
+        class_level: class_level as any,
+        course_id: cId,
+        session_id: createBatchDto.session_id ?? null,
+        created_by_id: userId,
+      });
+
+      const savedExam = await this.examRepository.save(exam);
+
+      // Save normalized questions
+      if (
+        createBatchDto.questions &&
+        Array.isArray(createBatchDto.questions) &&
+        createBatchDto.questions.length > 0
+      ) {
+        const questionEntities = this.normalizeQuestions(createBatchDto.questions, savedExam.id);
+        await this.questionRepository.save(questionEntities);
+      }
+
+      const enriched = await this.findOne(savedExam.id);
+      createdExams.push(enriched);
+    }
+
+    return {
+      group: examGroup
+        ? { id: examGroup.id, title: examGroup.title, token: examGroup.token }
+        : null,
+      token: sharedToken || createdExams[0]?.token || null,
+      exams: createdExams,
+    };
+  }
+
   private async verifyExamOwnership(examId: string, user?: any): Promise<Exam> {
     const exam = await this.examRepository.findOne({
       where: { id: examId },
-      relations: ['questions', 'subject', 'created_by', 'course', 'course.class', 'session', 'sessions'],
+      relations: ['questions', 'subject', 'created_by', 'course', 'course.class', 'session', 'sessions', 'group'],
     });
     if (!exam) throw new NotFoundException('Ujian tidak ditemukan');
 
@@ -343,7 +496,8 @@ export class ExamService {
         .leftJoinAndSelect('exam.course', 'course')
         .leftJoinAndSelect('course.class', 'class')
         .leftJoinAndSelect('exam.session', 'session')
-        .leftJoinAndSelect('exam.sessions', 'sessions');
+        .leftJoinAndSelect('exam.sessions', 'sessions')
+        .leftJoinAndSelect('exam.group', 'group');
 
       if (whereCondition.academic_year_id) {
         queryBuilder.where('exam.academic_year_id = :academicYearId', {
@@ -367,7 +521,7 @@ export class ExamService {
 
     const exams = await this.examRepository.find({
       where: whereCondition,
-      relations: ['questions', 'subject', 'created_by', 'course', 'course.class', 'session', 'sessions'],
+      relations: ['questions', 'subject', 'created_by', 'course', 'course.class', 'session', 'sessions', 'group'],
       order: { created_at: 'DESC' },
     });
 
@@ -421,8 +575,8 @@ export class ExamService {
       await this.checkScheduleConflict(date, start_time, end_time, subject_id, class_level, course_id, id);
       exam.status = ExamStatus.PUBLISHED;
       exam.is_active = true;
-      if (!exam.token) {
-        exam.token = Math.floor(100000 + Math.random() * 900000).toString();
+      if (!exam.exam_group_id && !exam.token) {
+        exam.token = await this.tokenService.generateUniqueToken();
       }
     } else if (updateDto.status === ExamStatus.DRAFT) {
       if (isLocked) throw new BadRequestException('Ujian yang sudah dikerjakan siswa tidak dapat diubah kembali menjadi Draf');
@@ -594,7 +748,10 @@ export class ExamService {
       id,
     );
 
-    const token = exam.token || Math.floor(100000 + Math.random() * 900000).toString();
+    let token = exam.token;
+    if (!exam.exam_group_id && !token) {
+      token = await this.tokenService.generateUniqueToken();
+    }
     exam.status = ExamStatus.PUBLISHED;
     exam.is_active = true;
     exam.token = token;
@@ -665,8 +822,18 @@ export class ExamService {
       0,
     );
 
+    const allEssayQuestions = await this.questionRepository.find({
+      where: { exam_id: examId, type: QuestionType.ESSAY },
+    });
+    const allEssayGraded = allEssayQuestions.every((eq) => {
+      const resp = allResponses.find((r) => r.question_id === eq.id);
+      return resp && resp.score !== null && resp.score !== undefined;
+    });
+
     session.final_score = finalScore;
-    session.status = SessionStatus.COMPLETED;
+    session.status = allEssayGraded
+      ? SessionStatus.COMPLETED
+      : SessionStatus.NEEDS_GRADING;
     await this.sessionRepository.save(session);
 
     return session;
@@ -776,10 +943,20 @@ export class ExamService {
       throw new NotFoundException(`Sesi ujian dengan ID ${sessionId} tidak ditemukan`);
     }
 
+    if (session.status === SessionStatus.NOT_STARTED) {
+      throw new BadRequestException('Siswa belum memulai ujian ini, sehingga tidak ada sesi yang perlu di-reset.');
+    }
+
+    // The runner derives remaining time from started_at (server-authoritative timer).
+    // Keeping the old timestamp yields 0s remaining and an instant auto-submit, so the
+    // timer must restart. Saved answers are kept so the student can continue.
+    const now = new Date();
     session.status = SessionStatus.ONGOING;
+    session.started_at = now;
     session.submitted_at = null;
     session.final_score = null;
-    session.updated_at = new Date();
+    session.is_late_submission = false;
+    session.updated_at = now;
 
     await this.sessionRepository.save(session);
 

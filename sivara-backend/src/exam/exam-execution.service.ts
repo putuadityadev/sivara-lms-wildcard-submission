@@ -4,11 +4,13 @@ import {
   NotFoundException,
   BadRequestException,
   UnauthorizedException,
+  ForbiddenException,
   Logger,
 } from '@nestjs/common';
 import { InjectTenantRepository } from '../multi-tenant/decorators';
 import { Repository, IsNull, In, DataSource } from 'typeorm';
 import { Exam, ExamStatus } from './entities/exam.entity';
+import { ExamGroup } from './entities/exam-group.entity';
 import { ExamSession, SessionStatus } from './entities/exam-session.entity';
 import { ExamResponse } from './entities/exam-response.entity';
 import { Student } from '../student/entities/student.entity';
@@ -18,6 +20,7 @@ import { Queue } from 'bullmq';
 import { TokenVerificationDto, SyncDraftDto } from './dto/student-exam.dto';
 import { ExamStatusCalculator } from './services/exam-status-calculator.service';
 import { ExamCacheService } from './exam-cache.service';
+import { ExamTokenService } from './services/exam-token.service';
 import {
   ExamWithStatusResponseDto,
   SubjectDto,
@@ -26,7 +29,10 @@ import {
 import { QuestionBreakdownDto } from './dto/question-breakdown.dto';
 import { ExamSessionDto } from './dto/exam-session.dto';
 import { QuestionType } from './entities/exam-question.entity';
-import { ClassEnrollment } from '../class-enrollment/entities/class-enrollment.entity';
+import {
+  ClassEnrollment,
+  EnrollmentStatus,
+} from '../class-enrollment/entities/class-enrollment.entity';
 
 @Injectable({ scope: Scope.REQUEST })
 export class ExamExecutionService {
@@ -35,6 +41,8 @@ export class ExamExecutionService {
   constructor(
     @InjectTenantRepository(Exam)
     private examRepository: Repository<Exam>,
+    @InjectTenantRepository(ExamGroup)
+    private groupRepository: Repository<ExamGroup>,
     @InjectTenantRepository(ExamSession)
     private sessionRepository: Repository<ExamSession>,
     @InjectTenantRepository(ExamResponse)
@@ -48,6 +56,7 @@ export class ExamExecutionService {
     @InjectQueue('exam-grading') private gradingQueue: Queue,
     private examStatusCalculator: ExamStatusCalculator,
     private cacheService: ExamCacheService,
+    private tokenService: ExamTokenService,
   ) {}
 
   async findStudentExams(userId: string) {
@@ -149,7 +158,7 @@ export class ExamExecutionService {
 
     const exams = await this.examRepository.find({
       where: whereConditions,
-      relations: ['subject', 'created_by', 'questions'],
+      relations: ['subject', 'created_by', 'questions', 'group'],
       order: { date: 'ASC', start_time: 'ASC' },
     });
 
@@ -218,7 +227,10 @@ export class ExamExecutionService {
         duration_minutes: exam.duration_minutes,
         late_submission_allowed_minutes: exam.late_submission_allowed_minutes,
         score_published: exam.score_published,
-        has_token: Boolean(exam.token && exam.token.trim() !== ''),
+        has_token: Boolean(
+          (exam.group?.token || exam.token) &&
+            (exam.group?.token || exam.token)!.trim() !== '',
+        ),
         subject: subjectDto,
         created_by: userDto,
         questions: questionBreakdown,
@@ -236,7 +248,8 @@ export class ExamExecutionService {
 
   /**
    * Start exam session via token lookup (case-insensitive).
-   * Uses INSERT ... ON CONFLICT to prevent race condition creating duplicate sessions.
+   * Supports both individual exam tokens and shared ExamGroup tokens across multi-rombels.
+   * Enforces enrollment validation so students only access their assigned class exam.
    */
   async startByToken(studentId: string, dto: TokenVerificationDto) {
     const cleanToken = (dto.token || '').trim().toUpperCase();
@@ -244,13 +257,78 @@ export class ExamExecutionService {
       throw new BadRequestException('Token ujian wajib diisi');
     }
 
-    const exam = await this.examRepository
+    // 1. Try finding exam directly by individual token
+    let exam = await this.examRepository
       .createQueryBuilder('exam')
+      .leftJoinAndSelect('exam.group', 'group')
+      .leftJoinAndSelect('exam.course', 'course')
       .where('UPPER(exam.token) = :token', { token: cleanToken })
       .getOne();
 
+    // 2. If not found by individual token, look up by shared exam group token
+    if (!exam) {
+      const group = await this.groupRepository.findOne({
+        where: { token: cleanToken },
+        relations: ['exams', 'exams.course'],
+      });
+
+      if (group && group.exams && group.exams.length > 0) {
+        // Find which exam in the group corresponds to student's enrolled classes
+        const enrollments = await this.enrollmentRepository.find({
+          where: { student_id: studentId, status: EnrollmentStatus.ACTIVE },
+        });
+        const enrolledClassIds = new Set(enrollments.map((e) => e.class_id));
+
+        const matchedExam = group.exams.find(
+          (ex) =>
+            ex.status === ExamStatus.PUBLISHED &&
+            ex.course?.class_id &&
+            enrolledClassIds.has(ex.course.class_id),
+        );
+
+        if (matchedExam) {
+          exam = matchedExam;
+        } else {
+          // Check if there is an exam in group without course constraint (general class level)
+          const generalExam = group.exams.find(
+            (ex) => ex.status === ExamStatus.PUBLISHED && !ex.course_id,
+          );
+          if (generalExam) {
+            exam = generalExam;
+          } else {
+            throw new ForbiddenException(
+              'Token valid, namun Anda tidak terdaftar pada rombel kelas yang ditugaskan untuk ujian ini.',
+            );
+          }
+        }
+      }
+    }
+
     if (!exam || exam.status !== ExamStatus.PUBLISHED) {
       throw new NotFoundException('Token tidak valid atau ujian belum aktif');
+    }
+
+    // Security check: verify student enrollment in course's class
+    if (exam.course_id) {
+      const course =
+        exam.course ||
+        (await this.courseRepository.findOne({
+          where: { id: exam.course_id },
+        }));
+      if (course?.class_id) {
+        const isEnrolled = await this.enrollmentRepository.findOne({
+          where: {
+            class_id: course.class_id,
+            student_id: studentId,
+            status: EnrollmentStatus.ACTIVE,
+          },
+        });
+        if (!isEnrolled) {
+          throw new ForbiddenException(
+            'Anda tidak terdaftar pada rombel kelas untuk ujian ini.',
+          );
+        }
+      }
     }
 
     const session = await this.findOrCreateSession(exam.id, studentId);
@@ -268,17 +346,44 @@ export class ExamExecutionService {
 
   /**
    * Verify token and start exam session for a specific exam.
-   * If exam has no token requirement, seamlessly starts session.
-   * If student already has a session, returns existing session immediately.
+   * Checks course enrollment and resolves token via ExamTokenService (handles group tokens).
    */
   async verifyTokenAndStart(
     studentId: string,
     examId: string,
     dto?: TokenVerificationDto,
   ) {
-    const exam = await this.examRepository.findOne({ where: { id: examId } });
+    const exam = await this.examRepository.findOne({
+      where: { id: examId },
+      relations: ['group', 'course'],
+    });
     if (!exam || exam.status !== ExamStatus.PUBLISHED) {
-      throw new NotFoundException('Ujian tidak ditemukan atau belum dipublikasikan');
+      throw new NotFoundException(
+        'Ujian tidak ditemukan atau belum dipublikasikan',
+      );
+    }
+
+    // Security check: verify student enrollment in course's class
+    if (exam.course_id) {
+      const course =
+        exam.course ||
+        (await this.courseRepository.findOne({
+          where: { id: exam.course_id },
+        }));
+      if (course?.class_id) {
+        const isEnrolled = await this.enrollmentRepository.findOne({
+          where: {
+            class_id: course.class_id,
+            student_id: studentId,
+            status: EnrollmentStatus.ACTIVE,
+          },
+        });
+        if (!isEnrolled) {
+          throw new ForbiddenException(
+            'Anda tidak terdaftar pada rombel kelas untuk ujian ini.',
+          );
+        }
+      }
     }
 
     // Check if session already exists for this student
@@ -296,14 +401,18 @@ export class ExamExecutionService {
       return existing;
     }
 
-    // If exam requires a token, verify it case-insensitively
-    if (exam.token && exam.token.trim() !== '') {
+    // Resolve authoritative token (from group if part of a group, otherwise individual token)
+    const effectiveToken = this.tokenService.resolveExamToken(exam);
+
+    if (effectiveToken && effectiveToken.trim() !== '') {
       const inputToken = (dto?.token || '').trim().toUpperCase();
-      const examToken = exam.token.trim().toUpperCase();
+      const expectedToken = effectiveToken.trim().toUpperCase();
       if (!inputToken) {
-        throw new BadRequestException('Token ujian wajib diisi untuk memulai ujian ini.');
+        throw new BadRequestException(
+          'Token ujian wajib diisi untuk memulai ujian ini.',
+        );
       }
-      if (inputToken !== examToken) {
+      if (inputToken !== expectedToken) {
         throw new UnauthorizedException(
           'Token ujian tidak valid. Silakan periksa kembali token yang diberikan oleh guru/pengawas.',
         );

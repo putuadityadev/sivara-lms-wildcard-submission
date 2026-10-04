@@ -52,6 +52,7 @@ import { BullModule } from '@nestjs/bullmq';
 import { ExamModule } from './exam/exam.module';
 import { QueueBoardModule } from './queue-board/queue-board.module';
 import { Exam } from './exam/entities/exam.entity';
+import { ExamGroup } from './exam/entities/exam-group.entity';
 import { ExamQuestion } from './exam/entities/exam-question.entity';
 import { ExamSession } from './exam/entities/exam-session.entity';
 import { ExamResponse } from './exam/entities/exam-response.entity';
@@ -98,6 +99,7 @@ export const TenantEntities = [
   SupervisionScore,
   TeachingEvidence,
   Exam,
+  ExamGroup,
   ExamQuestion,
   ExamSession,
   ExamResponse,

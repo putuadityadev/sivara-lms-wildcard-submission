@@ -16,6 +16,7 @@ import { Course } from '../../course/entities/course.entity';
 import { CourseSession } from '../../course/entities/course-session.entity';
 import { ExamQuestion } from './exam-question.entity';
 import { ExamSession } from './exam-session.entity';
+import { ExamGroup } from './exam-group.entity';
 
 export enum ExamStatus {
   DRAFT = 'DRAFT',
@@ -119,6 +120,16 @@ export class Exam {
   set sessionId(val: string | null | undefined) {
     this.session_id = val ?? null;
   }
+
+  @Column({ type: 'uuid', nullable: true })
+  exam_group_id: string | null;
+
+  @ManyToOne(() => ExamGroup, (group) => group.exams, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'exam_group_id' })
+  group: ExamGroup | null;
 
   @OneToMany(() => ExamQuestion, (question) => question.exam)
   questions: ExamQuestion[];

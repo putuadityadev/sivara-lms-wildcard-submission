@@ -8,8 +8,11 @@ import { ExamExecutionService } from './exam-execution.service';
 import { ExamGradingProcessor } from './exam-grading.processor';
 import { ExamStatusCalculator } from './services/exam-status-calculator.service';
 import { ExamCacheService } from './exam-cache.service';
+import { ExamResultsExportService } from './services/exam-results-export.service';
+import { ExamTokenService } from './services/exam-token.service';
 import { createTenantRepositoryProvider } from '../multi-tenant/providers';
 import { Exam } from './entities/exam.entity';
+import { ExamGroup } from './entities/exam-group.entity';
 import { ExamQuestion } from './entities/exam-question.entity';
 import { ExamSession } from './entities/exam-session.entity';
 import { ExamResponse } from './entities/exam-response.entity';
@@ -22,6 +25,7 @@ import { Tenant } from '../console/entities/tenant.entity';
   imports: [
     TypeOrmModule.forFeature([
       Exam,
+      ExamGroup,
       ExamQuestion,
       ExamSession,
       ExamResponse,
@@ -47,7 +51,10 @@ import { Tenant } from '../console/entities/tenant.entity';
     ExamCacheService,
     ExamGradingProcessor,
     ExamStatusCalculator,
+    ExamResultsExportService,
+    ExamTokenService,
     createTenantRepositoryProvider(Exam),
+    createTenantRepositoryProvider(ExamGroup),
     createTenantRepositoryProvider(ExamQuestion),
     createTenantRepositoryProvider(ExamSession),
     createTenantRepositoryProvider(ExamResponse),
@@ -55,6 +62,12 @@ import { Tenant } from '../console/entities/tenant.entity';
     createTenantRepositoryProvider(Student),
     createTenantRepositoryProvider(ClassEnrollment),
   ],
-  exports: [ExamService, ExamCacheService, ExamStatusCalculator],
+  exports: [
+    ExamService,
+    ExamCacheService,
+    ExamStatusCalculator,
+    ExamResultsExportService,
+    ExamTokenService,
+  ],
 })
 export class ExamModule {}

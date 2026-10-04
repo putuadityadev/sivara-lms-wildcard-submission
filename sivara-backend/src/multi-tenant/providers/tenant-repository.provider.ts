@@ -5,24 +5,8 @@ import { EntityTarget, Repository, ObjectLiteral } from 'typeorm';
 import { TenantDatabaseService } from '../services/tenant-database.service';
 import { ITenantContext } from '../interfaces/tenant-context.interface';
 
-/**
- * Token prefix for tenant repository injection
- */
-const TENANT_REPOSITORY_TOKEN_PREFIX = 'TENANT_REPOSITORY_';
-
-/**
- * Gets the injection token for a tenant repository
- *
- * @param entity - The entity class
- * @returns The injection token string
- */
-export function getTenantRepositoryToken<T extends ObjectLiteral>(
-  entity: EntityTarget<T>,
-): string {
-  const entityName =
-    typeof entity === 'function' ? entity.name : String(entity);
-  return `${TENANT_REPOSITORY_TOKEN_PREFIX}${entityName}`;
-}
+import { getTenantRepositoryToken } from '../decorators/inject-tenant-repository.decorator';
+export { getTenantRepositoryToken };
 
 /**
  * Creates a request-scoped provider for a tenant repository
