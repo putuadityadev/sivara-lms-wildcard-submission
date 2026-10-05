@@ -26,6 +26,7 @@
     "migration:central:run": "typeorm-ts-node-commonjs migration:run -d src/database/central-typeorm.config.ts",
     "migration:central:revert": "typeorm-ts-node-commonjs migration:revert -d src/database/central-typeorm.config.ts",
     "migration:central:show": "typeorm-ts-node-commonjs migration:show -d src/database/central-typeorm.config.ts",
+    "migration:central:run-script": "ts-node -r tsconfig-paths/register src/scripts/run-central-migrations.ts",
     "migration:run-all-tenants": "ts-node -r tsconfig-paths/register src/scripts/run-tenant-migrations.ts",
     "seed:admin": "ts-node -r tsconfig-paths/register src/scripts/seed-admin.ts",
     "seed:super-admin": "ts-node -r tsconfig-paths/register src/scripts/seed-super-admin.ts",
