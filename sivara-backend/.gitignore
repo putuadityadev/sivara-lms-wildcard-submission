@@ -58,3 +58,5 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 # Uploads / Local file cache
 uploads/
 /uploads
+
+serviceAccountKey.json
