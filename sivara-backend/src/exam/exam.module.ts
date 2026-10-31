@@ -20,9 +20,11 @@ import { Course } from '../course/entities/course.entity';
 import { Student } from '../student/entities/student.entity';
 import { ClassEnrollment } from '../class-enrollment/entities/class-enrollment.entity';
 import { Tenant } from '../console/entities/tenant.entity';
+import { NotificationModule } from '../notification/notification.module';
 
 @Module({
   imports: [
+    NotificationModule,
     TypeOrmModule.forFeature([
       Exam,
       ExamGroup,

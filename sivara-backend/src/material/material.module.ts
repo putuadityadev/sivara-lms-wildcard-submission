@@ -10,9 +10,11 @@ import { StudentMaterialProgress } from './entities/student-material-progress.en
 import { Subject } from '../subject/entities/subject.entity';
 import { Course } from '../course/entities/course.entity';
 import { createTenantRepositoryProvider } from '../multi-tenant/providers';
+import { NotificationModule } from '../notification/notification.module';
 
 @Module({
   imports: [
+    NotificationModule,
     TypeOrmModule.forFeature([
       Material,
       MaterialDetail,

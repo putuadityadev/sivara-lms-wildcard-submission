@@ -17,6 +17,8 @@ import { UpdateAssignmentSubmissionDto } from './dto/update-assignment-submissio
 import { AssignmentSubmissionResponseDto } from './dto/assignment-submission-response.dto';
 import { InjectTenantRepository } from '../multi-tenant/decorators';
 import { Student } from '../student/entities/student.entity';
+import { NotificationService } from '../notification/notification.service';
+import { NotificationType } from '../notification/entities/notification.entity';
 
 /**
  * AssignmentSubmissionService - Tenant-aware service
@@ -42,6 +44,7 @@ export class AssignmentSubmissionService {
     private readonly userRepository: Repository<User>,
     @InjectTenantRepository(Student)
     private readonly studentRepository: Repository<Student>,
+    private readonly notificationService: NotificationService,
   ) {}
 
   async create(
@@ -246,7 +249,24 @@ export class AssignmentSubmissionService {
     }
     submission.status = SubmissionStatus.GRADED;
 
-    return this.submissionRepository.save(submission);
+    const saved = await this.submissionRepository.save(submission);
+
+    try {
+      await this.notificationService.sendToUser(submission.studentId, {
+        type: NotificationType.ASSIGNMENT_GRADED,
+        title: `Nilai Rilis: ${submission.assignment?.title || 'Tugas'}`,
+        body: `Tugas kamu telah dinilai (${submission.score ?? submission.grade}/100). Ketuk untuk melihat hasil evaluasi.`,
+        data: {
+          assignmentId: submission.assignmentId,
+          submissionId: submission.id,
+          route: '/assignments',
+        },
+      });
+    } catch {
+      // Non-blocking notification dispatch
+    }
+
+    return saved;
   }
 
   async update(
@@ -358,6 +378,22 @@ export class AssignmentSubmissionService {
     submission.status = (status as SubmissionStatus) || SubmissionStatus.GRADED;
 
     const saved = await this.submissionRepository.save(submission);
+
+    try {
+      await this.notificationService.sendToUser(submission.studentId, {
+        type: NotificationType.ASSIGNMENT_GRADED,
+        title: `Nilai Rilis: ${submission.assignment?.title || 'Tugas'}`,
+        body: `Tugas kamu telah dinilai (${submission.score ?? submission.grade}/100). Ketuk untuk melihat hasil evaluasi.`,
+        data: {
+          assignmentId: submission.assignmentId,
+          submissionId: submission.id,
+          route: '/assignments',
+        },
+      });
+    } catch {
+      // Non-blocking notification dispatch
+    }
+
     return new AssignmentSubmissionResponseDto(saved);
   }
 
@@ -469,6 +505,30 @@ export class AssignmentSubmissionService {
         }
       },
     );
+
+    // Notify graded students
+    for (const item of grades) {
+      const sub = await this.submissionRepository.findOne({
+        where: { id: item.submissionId },
+        select: ['id', 'studentId', 'assignmentId', 'score', 'grade'],
+      });
+      if (sub?.studentId) {
+        try {
+          await this.notificationService.sendToUser(sub.studentId, {
+            type: NotificationType.ASSIGNMENT_GRADED,
+            title: `Nilai Rilis: ${assignment.title || 'Tugas'}`,
+            body: `Nilai tugas kamu telah keluar: ${sub.score ?? sub.grade ?? item.score}/100. Ketuk untuk melihat umpan balik guru.`,
+            data: {
+              assignmentId: sub.assignmentId,
+              submissionId: sub.id,
+              route: '/assignments',
+            },
+          });
+        } catch {
+          // Non-blocking notification dispatch
+        }
+      }
+    }
 
     return {
       message: 'Submissions graded successfully',

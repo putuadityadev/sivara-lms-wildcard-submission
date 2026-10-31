@@ -21,6 +21,8 @@ import { UserRole } from '../user/entities/user.entity';
 import { ExamCacheService } from './exam-cache.service';
 import { ExamGroup } from './entities/exam-group.entity';
 import { ExamTokenService } from './services/exam-token.service';
+import { NotificationService } from '../notification/notification.service';
+import { NotificationType } from '../notification/entities/notification.entity';
 
 @Injectable({ scope: Scope.REQUEST })
 export class ExamService {
@@ -39,6 +41,7 @@ export class ExamService {
     private courseRepository: Repository<Course>,
     private cacheService: ExamCacheService,
     private tokenService: ExamTokenService,
+    private notificationService: NotificationService,
   ) {}
 
   private timeToMinutes(time: string): number {
@@ -311,6 +314,26 @@ export class ExamService {
     if (createExamDto.questions && Array.isArray(createExamDto.questions) && createExamDto.questions.length > 0) {
       const questionEntities = this.normalizeQuestions(createExamDto.questions, savedExam.id);
       await this.questionRepository.save(questionEntities);
+    }
+
+    if (savedExam.status === ExamStatus.PUBLISHED && course_id) {
+      try {
+        const course = await this.courseRepository.findOne({ where: { id: course_id } });
+        if (course?.class_id) {
+          await this.notificationService.sendToClass(course.class_id, {
+            type: NotificationType.EXAM_SCHEDULED,
+            title: `Jadwal Ujian: ${savedExam.title}`,
+            body: `Ujian dijadwalkan pada ${new Date(savedExam.date).toLocaleDateString('id-ID')} pukul ${savedExam.start_time} - ${savedExam.end_time}.`,
+            data: {
+              examId: savedExam.id,
+              route: '/exams',
+            },
+            channelId: 'sivara_exams',
+          });
+        }
+      } catch {
+        // Non-blocking notification dispatch
+      }
     }
 
     return this.findOne(savedExam.id);

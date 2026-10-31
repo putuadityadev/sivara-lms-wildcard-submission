@@ -17,6 +17,8 @@ import {
 } from './entities/assignment-submission.entity';
 import { InjectTenantRepository } from '../multi-tenant/decorators';
 import { AcademicYearContextService } from '../academic-year/services/academic-year-context.service';
+import { NotificationService } from '../notification/notification.service';
+import { NotificationType } from '../notification/entities/notification.entity';
 
 /**
  * AssignmentService - Tenant-aware and Academic Year-scoped service
@@ -33,6 +35,7 @@ export class AssignmentService {
     private readonly classEnrollmentRepository: Repository<ClassEnrollment>,
     @InjectTenantRepository(AssignmentSubmission)
     private readonly assignmentSubmissionRepository: Repository<AssignmentSubmission>,
+    private readonly notificationService: NotificationService,
   ) {}
 
   async create(createAssignmentDto: CreateAssignmentDto): Promise<Assignment> {
@@ -65,6 +68,21 @@ export class AssignmentService {
     // Auto-enroll students if enabled (default is true)
     if (assignmentData.autoEnrollStudents !== false) {
       await this.autoEnrollStudents(savedAssignment, course.class_id);
+    }
+
+    // Trigger push notification to class
+    try {
+      await this.notificationService.sendToClass(course.class_id, {
+        type: NotificationType.ASSIGNMENT_NEW,
+        title: `Tugas Baru: ${savedAssignment.title}`,
+        body: `Tugas baru telah diterbitkan untuk kelasmu. Batas waktu: ${new Date(savedAssignment.dueDate).toLocaleDateString('id-ID')}.`,
+        data: {
+          assignmentId: savedAssignment.id,
+          route: '/assignments',
+        },
+      });
+    } catch {
+      // Non-blocking notification dispatch
     }
 
     return this.findOne(savedAssignment.id);

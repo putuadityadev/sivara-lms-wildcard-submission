@@ -61,6 +61,10 @@ import { SchoolSetting } from './school-setting/entities/school-setting.entity';
 import { SchoolSettingModule } from './school-setting/school-setting.module';
 import { HealthModule } from './health/health.module';
 import { StudentSemesterGrade } from './academic-year/entities/student-semester-grade.entity';
+import { DeviceToken } from './notification/entities/device-token.entity';
+import { Notification } from './notification/entities/notification.entity';
+import { FirebaseModule } from './firebase/firebase.module';
+import { NotificationModule } from './notification/notification.module';
 
 /**
  * List of all central database entities
@@ -104,6 +108,8 @@ export const TenantEntities = [
   ExamSession,
   ExamResponse,
   SchoolSetting,
+  DeviceToken,
+  Notification,
 ];
 
 @Module({
@@ -227,6 +233,8 @@ export const TenantEntities = [
     DashboardModule,
     SchoolSettingModule,
     HealthModule,
+    FirebaseModule,
+    NotificationModule,
   ],
   controllers: [AppController],
   providers: [

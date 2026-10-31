@@ -19,6 +19,8 @@ import {
   MaterialResponseDto,
 } from './dto';
 import { InjectTenantRepository } from '../multi-tenant/decorators';
+import { NotificationService } from '../notification/notification.service';
+import { NotificationType } from '../notification/entities/notification.entity';
 import { AcademicYearContextService } from '../academic-year/services/academic-year-context.service';
 
 /**
@@ -36,6 +38,7 @@ export class MaterialService {
     private readonly courseRepository: Repository<Course>,
     @InjectTenantRepository(StudentMaterialProgress)
     private readonly progressRepository: Repository<StudentMaterialProgress>,
+    private readonly notificationService: NotificationService,
   ) {}
 
   async create(
@@ -77,6 +80,28 @@ export class MaterialService {
       });
 
       const savedMaterial = await this.materialRepository.save(material);
+
+      if (createMaterialDto.course_id) {
+        try {
+          const course = await this.courseRepository.findOne({
+            where: { id: createMaterialDto.course_id },
+          });
+          if (course?.class_id) {
+            await this.notificationService.sendToClass(course.class_id, {
+              type: NotificationType.MATERIAL_NEW,
+              title: `Materi Baru: ${savedMaterial.title}`,
+              body: `Bahan ajar baru telah ditambahkan untuk mata pelajaran ${subject?.name || 'ini'}.`,
+              data: {
+                materialId: savedMaterial.id,
+                route: '/materials',
+              },
+            });
+          }
+        } catch {
+          // Non-blocking notification dispatch
+        }
+      }
+
       return this.findOne(savedMaterial.id);
     } catch (error) {
       if (error instanceof NotFoundException) {
