@@ -90,7 +90,7 @@ export class FirebaseService implements OnModuleInit {
   }
 
   /**
-   * Send multicast push notification to multiple device tokens
+   * Send push notification supporting both Expo Go tokens and Native FCM tokens
    */
   async sendMulticast(payload: PushNotificationPayload): Promise<PushNotificationResult> {
     const { tokens, title, body, data = {}, channelId = 'sivara_general', badge = 1 } = payload;
@@ -105,74 +105,122 @@ export class FirebaseService implements OnModuleInit {
       return result;
     }
 
-    if (!this.isReady()) {
-      this.logger.debug(
-        `Firebase not configured. Simulated dispatch of "${title}" to ${tokens.length} token(s).`,
-      );
-      return result;
-    }
-
     // Filter valid non-empty tokens
     const validTokens = tokens.filter((t) => typeof t === 'string' && t.trim().length > 0);
     if (validTokens.length === 0) return result;
 
-    // FCM sendEachForMulticast accepts up to 500 tokens per batch
-    const BATCH_SIZE = 500;
-    const messaging = getMessaging(this.firebaseApp!);
+    // 1. Separate tokens into Expo Push tokens and Native FCM/APNs tokens
+    const expoTokens = validTokens.filter(
+      (t) => t.startsWith('ExponentPushToken[') || t.startsWith('ExpoPushToken['),
+    );
+    const fcmTokens = validTokens.filter(
+      (t) => !t.startsWith('ExponentPushToken[') && !t.startsWith('ExpoPushToken['),
+    );
 
-    for (let i = 0; i < validTokens.length; i += BATCH_SIZE) {
-      const batchTokens = validTokens.slice(i, i + BATCH_SIZE);
-
-      const message: MulticastMessage = {
-        tokens: batchTokens,
-        notification: {
+    // 2. Dispatch Expo Push tokens via Expo Push Service (for Expo Go testing)
+    if (expoTokens.length > 0) {
+      try {
+        const expoMessages = expoTokens.map((to) => ({
+          to,
           title,
           body,
-        },
-        data: {
-          ...data,
-          title,
-          body,
-        },
-        android: {
-          priority: 'high',
-          notification: {
-            channelId,
-            sound: 'default',
-            priority: 'high',
+          data: {
+            ...data,
+            title,
+            body,
           },
-        },
-        apns: {
-          payload: {
-            aps: {
+          sound: 'default',
+          badge,
+          channelId,
+        }));
+
+        const response = await fetch('https://exp.host/--/api/v2/push/send', {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Accept-Encoding': 'gzip, deflate',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(expoMessages),
+        });
+
+        if (response.ok) {
+          result.successCount += expoTokens.length;
+          this.logger.log(`Dispatched ${expoTokens.length} push notification(s) via Expo Push Gateway`);
+        } else {
+          result.failureCount += expoTokens.length;
+          this.logger.warn(`Expo push gateway returned status: ${response.status}`);
+        }
+      } catch (err: any) {
+        this.logger.error(`Error sending Expo push: ${err.message}`);
+        result.failureCount += expoTokens.length;
+      }
+    }
+
+    // 3. Dispatch FCM tokens via Firebase Admin SDK
+    if (fcmTokens.length > 0) {
+      if (!this.isReady()) {
+        this.logger.debug(
+          `Firebase not configured. Simulated dispatch of "${title}" to ${fcmTokens.length} token(s).`,
+        );
+        return result;
+      }
+
+      const BATCH_SIZE = 500;
+      const messaging = getMessaging(this.firebaseApp!);
+
+      for (let i = 0; i < fcmTokens.length; i += BATCH_SIZE) {
+        const batchTokens = fcmTokens.slice(i, i + BATCH_SIZE);
+
+        const message: MulticastMessage = {
+          tokens: batchTokens,
+          notification: {
+            title,
+            body,
+          },
+          data: {
+            ...data,
+            title,
+            body,
+          },
+          android: {
+            priority: 'high',
+            notification: {
+              channelId,
               sound: 'default',
-              badge,
+              priority: 'high',
             },
           },
-        },
-      };
+          apns: {
+            payload: {
+              aps: {
+                sound: 'default',
+                badge,
+              },
+            },
+          },
+        };
 
-      try {
-        const response: BatchResponse = await messaging.sendEachForMulticast(message);
-        result.successCount += response.successCount;
-        result.failureCount += response.failureCount;
+        try {
+          const response: BatchResponse = await messaging.sendEachForMulticast(message);
+          result.successCount += response.successCount;
+          result.failureCount += response.failureCount;
 
-        // Collect unregistered or invalid tokens for automatic database hygiene
-        response.responses.forEach((resp, idx) => {
-          if (!resp.success && resp.error) {
-            const errorCode = resp.error.code;
-            if (
-              errorCode === 'messaging/registration-token-not-registered' ||
-              errorCode === 'messaging/invalid-registration-token' ||
-              errorCode === 'messaging/invalid-argument'
-            ) {
-              result.invalidTokens.push(batchTokens[idx]);
+          response.responses.forEach((resp, idx) => {
+            if (!resp.success && resp.error) {
+              const errorCode = resp.error.code;
+              if (
+                errorCode === 'messaging/registration-token-not-registered' ||
+                errorCode === 'messaging/invalid-registration-token'
+              ) {
+                result.invalidTokens.push(batchTokens[idx]);
+              }
             }
-          }
-        });
-      } catch (err: any) {
-        this.logger.error(`Error sending multicast batch: ${err.message}`, err.stack);
-        result.failureCount += batchTokens.length;
+          });
+        } catch (err: any) {
+          this.logger.error(`Error sending multicast batch: ${err.message}`, err.stack);
+          result.failureCount += batchTokens.length;
+        }
       }
     }
 
