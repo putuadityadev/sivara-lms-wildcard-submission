@@ -7,8 +7,9 @@ import {
   DeleteObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { join, dirname } from 'path';
-import { mkdir, writeFile } from 'fs/promises';
+import { join, dirname, resolve, sep } from 'path';
+import { mkdir, writeFile, stat } from 'fs/promises';
+import { createReadStream } from 'fs';
 
 @Injectable()
 export class StorageService {
@@ -190,6 +191,50 @@ export class StorageService {
         `R2 delete failed for "${key}": ${error.message}`,
       );
       throw error;
+    }
+  }
+
+  /**
+   * Normalize a stored file reference to an object key.
+   * Accepts a full CDN URL, `/api/storage/<key>` (what uploadFile returns), or a bare key.
+   */
+  toObjectKey(ref: string): string {
+    const clean = String(ref).split('?')[0];
+    const uploadsIndex = clean.indexOf('uploads/');
+    const key =
+      uploadsIndex !== -1
+        ? clean.substring(uploadsIndex)
+        : clean
+            .replace(/^https?:\/\/[^/]+/i, '')
+            .replace(/^\/+/, '')
+            .replace(/^(api\/)?storage\/?/, '');
+    return decodeURIComponent(key);
+  }
+
+  /**
+   * Resolve a stored file reference and open it for streaming: R2 first, then the local
+   * `uploads/` cache written by uploadFile (same fallback as GET /api/storage/*).
+   */
+  async getStoredFile(ref: string): Promise<{
+    stream: any;
+    contentType?: string;
+    contentLength?: number;
+  }> {
+    const key = this.toObjectKey(ref);
+    if (!key || key.includes('..') || key.includes('\0')) {
+      throw new Error(`Invalid storage key "${key}"`);
+    }
+
+    try {
+      return await this.getFileStreamWithMetadata(key);
+    } catch {
+      const uploadsDir = resolve(process.cwd(), 'uploads');
+      const localPath = resolve(uploadsDir, key);
+      if (!localPath.startsWith(uploadsDir + sep)) {
+        throw new Error(`Storage key "${key}" resolves outside uploads directory`);
+      }
+      const info = await stat(localPath); // throws if missing
+      return { stream: createReadStream(localPath), contentLength: info.size };
     }
   }
 

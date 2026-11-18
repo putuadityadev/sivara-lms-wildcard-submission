@@ -218,28 +218,9 @@ export class AssignmentSubmissionController {
   async download(
     @Param('id') id: string,
     @CurrentUser() user: User,
-    @Req() req: any,
     @Res() res: Response,
   ) {
-    const submission = await this.assignmentSubmissionService.findOne(id, user);
-    if (!submission || !submission.filePath) {
-      throw new BadRequestException('File not found');
-    }
-
-    let key = submission.filePath;
-    if (key.startsWith('http')) {
-      const uploadsIndex = key.indexOf('uploads/');
-      if (uploadsIndex !== -1) {
-        key = key.substring(uploadsIndex);
-      }
-    }
-
-    try {
-      const stream = await this.storageService.getFileStream(key);
-      stream.pipe(res);
-    } catch {
-      throw new BadRequestException('Could not retrieve file');
-    }
+    return this.streamSubmissionFile(id, user, res, 'attachment');
   }
 
   @Get(':id/view')
@@ -247,9 +228,37 @@ export class AssignmentSubmissionController {
   async view(
     @Param('id') id: string,
     @CurrentUser() user: User,
-    @Req() req: any,
     @Res() res: Response,
   ) {
-    return this.download(id, user, req, res);
+    return this.streamSubmissionFile(id, user, res, 'inline');
+  }
+
+  private async streamSubmissionFile(
+    id: string,
+    user: User,
+    res: Response,
+    disposition: 'attachment' | 'inline',
+  ) {
+    const submission = await this.assignmentSubmissionService.findOne(id, user);
+    if (!submission || !submission.filePath) {
+      throw new BadRequestException('File not found');
+    }
+
+    try {
+      const { stream, contentType, contentLength } =
+        await this.storageService.getStoredFile(submission.filePath);
+      const fileName = encodeURIComponent(
+        submission.filePath.split('?')[0].split('/').pop() || 'jawaban',
+      );
+      res.setHeader(
+        'Content-Disposition',
+        `${disposition}; filename="${fileName}"; filename*=UTF-8''${fileName}`,
+      );
+      if (contentType) res.setHeader('Content-Type', contentType);
+      if (contentLength) res.setHeader('Content-Length', contentLength);
+      stream.pipe(res);
+    } catch {
+      throw new BadRequestException('Could not retrieve file');
+    }
   }
 }

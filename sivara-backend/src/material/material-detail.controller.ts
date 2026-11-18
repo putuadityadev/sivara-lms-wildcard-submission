@@ -258,23 +258,18 @@ export class MaterialDetailController {
       throw new BadRequestException('File not found');
     }
 
-    let key = material.file_path;
-    if (key.startsWith('http')) {
-      const uploadsIndex = key.indexOf('uploads/');
-      if (uploadsIndex !== -1) {
-        key = key.substring(uploadsIndex);
-      }
-    }
-
     try {
-      const stream = await this.storageService.getFileStream(key);
+      const { stream, contentType } = await this.storageService.getStoredFile(
+        material.file_path,
+      );
       const safeFilename = encodeURIComponent(material.title || 'materi');
       res.setHeader(
         'Content-Disposition',
         `attachment; filename="${safeFilename}"; filename*=UTF-8''${safeFilename}`,
       );
-      if (material.file_type) {
-        res.setHeader('Content-Type', material.file_type);
+      const type = material.file_type || contentType;
+      if (type) {
+        res.setHeader('Content-Type', type);
       }
       stream.pipe(res);
     } catch {
@@ -291,19 +286,14 @@ export class MaterialDetailController {
       throw new BadRequestException('File not found');
     }
 
-    let key = material.file_path;
-    if (key.startsWith('http')) {
-      const uploadsIndex = key.indexOf('uploads/');
-      if (uploadsIndex !== -1) {
-        key = key.substring(uploadsIndex);
-      }
-    }
-
     try {
-      const stream = await this.storageService.getFileStream(key);
+      const { stream, contentType } = await this.storageService.getStoredFile(
+        material.file_path,
+      );
       res.setHeader('Content-Disposition', 'inline');
-      if (material.file_type) {
-        res.setHeader('Content-Type', material.file_type);
+      const type = material.file_type || contentType;
+      if (type) {
+        res.setHeader('Content-Type', type);
       }
       stream.pipe(res);
     } catch {
