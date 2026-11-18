@@ -128,6 +128,55 @@ export async function submitAssignmentApi(payload) {
   return response;
 }
 
+const SUBMISSION_MIME_BY_EXT = {
+  pdf: 'application/pdf',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  txt: 'text/plain'
+};
+
+/**
+ * Infer a MIME type from a file name (the backend stream does not set Content-Type).
+ * @param {string} fileName
+ * @returns {string}
+ */
+export function getSubmissionFileMime(fileName = '') {
+  const ext = (fileName.split('?')[0].match(/\.([0-9a-z]+)$/i)?.[1] || '').toLowerCase();
+  return SUBMISSION_MIME_BY_EXT[ext] || 'application/octet-stream';
+}
+
+/**
+ * Fetch a submission's attached file as a typed Blob (authenticated: JWT + tenant headers).
+ * @param {string} submissionId - Submission UUID
+ * @param {string} fileName - Used to infer the MIME type for inline preview
+ * @returns {Promise<Blob>}
+ */
+export async function getSubmissionFileBlobApi(submissionId, fileName) {
+  const data = await httpClient.get(`/assignment-submissions/${submissionId}/view`, {
+    responseType: 'blob'
+  });
+  return new Blob([data], { type: getSubmissionFileMime(fileName) });
+}
+
+/**
+ * Download a submission's attached file to the user's device.
+ * @param {string} submissionId - Submission UUID
+ * @param {string} fileName - Download file name
+ */
+export async function downloadSubmissionFileApi(submissionId, fileName) {
+  const blob = await getSubmissionFileBlobApi(submissionId, fileName);
+  const blobUrl = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.setAttribute('download', fileName || 'jawaban_siswa');
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(blobUrl);
+}
+
 /**
  * Get current student's submissions history
  * @returns {Promise<Array>}

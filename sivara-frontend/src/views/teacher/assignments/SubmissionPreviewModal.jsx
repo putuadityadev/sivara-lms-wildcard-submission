@@ -20,17 +20,30 @@ import IconButton from '@mui/material/IconButton';
 import Grid from '@mui/material/Grid';
 import InputAdornment from '@mui/material/InputAdornment';
 import Paper from '@mui/material/Paper';
+import CircularProgress from '@mui/material/CircularProgress';
+import Link from '@mui/material/Link';
 
 // assets & icons
 import {
   IconX,
   IconDownload,
   IconFileText,
-  IconDeviceFloppy
+  IconDeviceFloppy,
+  IconExternalLink,
+  IconFileOff,
+  IconInbox
 } from '@tabler/icons-react';
 
 import AnimateButton from 'ui-component/extended/AnimateButton';
 import useConfig from 'hooks/useConfig';
+import { getSubmissionFileBlobApi, getSubmissionFileMime, downloadSubmissionFileApi } from 'api/assignments';
+
+const FEEDBACK_PHRASES = [
+  'Kerja bagus, pertahankan! 👍',
+  'Jawaban lengkap dan rapi ✨',
+  'Perhatikan kembali instruksi tugas 📝',
+  'Tingkatkan ketelitian jawaban'
+];
 
 export default function SubmissionPreviewModal({
   open,
@@ -47,6 +60,12 @@ export default function SubmissionPreviewModal({
   const [score, setScore] = useState('');
   const [feedback, setFeedback] = useState('');
 
+  // Authenticated file preview (object URL of the fetched Blob)
+  const [previewUrl, setPreviewUrl] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+
   useEffect(() => {
     if (submission) {
       setScore(submission.score !== null && submission.score !== undefined ? submission.score : '');
@@ -54,7 +73,56 @@ export default function SubmissionPreviewModal({
     }
   }, [submission]);
 
+  const fileName = submission?.file?.name || '';
+  const fileMime = getSubmissionFileMime(fileName);
+  const isImage = fileMime.startsWith('image/');
+  const isPdf = fileMime === 'application/pdf';
+  const canPreview = isImage || isPdf;
+
+  useEffect(() => {
+    if (!open || !submission?.id || !submission?.file?.url || !canPreview) return undefined;
+
+    let objectUrl = null;
+    let cancelled = false;
+    setPreviewLoading(true);
+    setPreviewError(false);
+    setPreviewUrl(null);
+
+    getSubmissionFileBlobApi(submission.id, fileName)
+      .then((blob) => {
+        if (cancelled) return;
+        objectUrl = window.URL.createObjectURL(blob);
+        setPreviewUrl(objectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setPreviewError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setPreviewLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) window.URL.revokeObjectURL(objectUrl);
+    };
+  }, [open, submission?.id, submission?.file?.url, fileName, canPreview]);
+
   if (!submission || !assignment) return null;
+
+  const handleDownload = async () => {
+    setDownloading(true);
+    try {
+      await downloadSubmissionFileApi(submission.id, fileName);
+    } catch {
+      setPreviewError(true);
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const hasText = Boolean(submission.submissionText?.trim());
+  const hasLink = Boolean(submission.externalLink?.trim());
+  const hasAnyContent = Boolean(submission.file) || hasText || hasLink;
 
   const handleScoreChange = (val) => {
     if (val === '' || (/^\d+$/.test(val) && Number(val) >= 0 && Number(val) <= 100)) {
@@ -173,9 +241,11 @@ export default function SubmissionPreviewModal({
                   size="small"
                   variant="outlined"
                   color="primary"
-                  startIcon={<IconDownload size="15px" />}
+                  onClick={handleDownload}
+                  disabled={downloading}
+                  startIcon={downloading ? <CircularProgress size={14} /> : <IconDownload size="15px" />}
                 >
-                  Unduh Berkas
+                  {downloading ? 'Mengunduh...' : 'Unduh Berkas'}
                 </Button>
               )}
             </Box>
@@ -202,30 +272,133 @@ export default function SubmissionPreviewModal({
                 </Typography>
               </Box>
 
-              <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'primary.main', mb: 1 }}>
-                Hasil Pengerjaan & Analisis Jawaban:
-              </Typography>
+              {/* Attached file preview */}
+              {submission.file && (
+                <Box sx={{ mb: hasText || hasLink ? 3 : 0 }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'primary.main', mb: 1 }}>
+                    Berkas Jawaban
+                  </Typography>
 
-              <Typography variant="body1" sx={{ color: 'text.primary', lineHeight: 1.7, mb: 2 }}>
-                Berikut adalah hasil penyusunan kunci determinasi untuk spesimen yang diamati di sekitar lingkungan rumah:
-              </Typography>
+                  {canPreview && previewLoading && (
+                    <Box sx={{ py: 8, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
+                      <CircularProgress size={28} />
+                      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                        Memuat pratinjau berkas...
+                      </Typography>
+                    </Box>
+                  )}
 
-              <Box sx={{ bgcolor: 'grey.50', p: 2, borderRadius: '8px', border: `1px solid ${theme.palette.grey[200]}`, mb: 2 }}>
-                <Typography variant="body2" sx={{ fontFamily: 'monospace', lineHeight: 1.8 }}>
-                  1. a. Hewan bertulang belakang (Vertebrata) ................ ke no 2<br />
-                  &nbsp;&nbsp;&nbsp;b. Hewan tidak bertulang belakang (Avertebrata) ..... ke no 4<br />
-                  2. a. Bergerak dengan sirip, bernapas dengan insang ..... Ikan Mas (Pisces)<br />
-                  &nbsp;&nbsp;&nbsp;b. Bergerak tidak dengan sirip ........................ ke no 3<br />
-                  3. a. Tubuh ditutupi bulu, memiliki paruh ............... Burung Gereja (Aves)<br />
-                  &nbsp;&nbsp;&nbsp;b. Tubuh ditutupi rambut, menyusui .................... Kucing (Mamalia)<br />
-                  4. a. Kaki berbuku-buku, tubuh beruas ................... Belalang (Arthropoda)<br />
-                  &nbsp;&nbsp;&nbsp;b. Tubuh lunak, bercangkang .......................... Bekicot (Mollusca)
+                  {canPreview && !previewLoading && previewUrl && isImage && (
+                    <Box
+                      component="a"
+                      href={previewUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      sx={{ display: 'block', borderRadius: '8px', overflow: 'hidden', border: `1px solid ${theme.palette.grey[200]}`, bgcolor: 'grey.50' }}
+                    >
+                      <Box
+                        component="img"
+                        src={previewUrl}
+                        alt={`Jawaban ${submission.studentName}`}
+                        sx={{ display: 'block', width: '100%', maxHeight: 640, objectFit: 'contain' }}
+                      />
+                    </Box>
+                  )}
+
+                  {canPreview && !previewLoading && previewUrl && isPdf && (
+                    <Box
+                      component="iframe"
+                      src={previewUrl}
+                      title={`Jawaban ${submission.studentName}`}
+                      sx={{ width: '100%', height: 640, border: `1px solid ${theme.palette.grey[200]}`, borderRadius: '8px' }}
+                    />
+                  )}
+
+                  {(!canPreview || (previewError && !previewLoading)) && (
+                    <Box
+                      sx={{
+                        py: 5,
+                        px: 2,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 1,
+                        textAlign: 'center',
+                        border: `1px dashed ${theme.palette.grey[300]}`,
+                        borderRadius: '8px'
+                      }}
+                    >
+                      <IconFileOff size="32px" color={theme.palette.grey[500]} />
+                      <Typography variant="subtitle2" sx={{ fontWeight: 500, color: 'text.primary' }}>
+                        {previewError ? 'Berkas gagal dimuat' : 'Pratinjau tidak tersedia untuk format ini'}
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                        Gunakan tombol &quot;Unduh Berkas&quot; untuk membuka {fileName}.
+                      </Typography>
+                    </Box>
+                  )}
+                </Box>
+              )}
+
+              {/* Student written answer */}
+              {hasText && (
+                <Box sx={{ mb: hasLink ? 3 : 0 }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'primary.main', mb: 1 }}>
+                    Jawaban Tertulis
+                  </Typography>
+                  <Typography
+                    variant="body1"
+                    sx={{
+                      color: 'text.primary',
+                      lineHeight: 1.7,
+                      whiteSpace: 'pre-wrap',
+                      wordBreak: 'break-word',
+                      pl: 2,
+                      borderLeft: `3px solid ${theme.palette.primary.main}40`
+                    }}
+                  >
+                    {submission.submissionText}
+                  </Typography>
+                </Box>
+              )}
+
+              {/* External link */}
+              {hasLink && (
+                <Box>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'primary.main', mb: 1 }}>
+                    Tautan Lampiran
+                  </Typography>
+                  <Link
+                    href={submission.externalLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    underline="hover"
+                    sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, wordBreak: 'break-all', fontWeight: 500 }}
+                  >
+                    <IconExternalLink size="16px" />
+                    {submission.externalLink}
+                  </Link>
+                </Box>
+              )}
+
+              {/* Empty state */}
+              {!hasAnyContent && (
+                <Box sx={{ py: 8, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, textAlign: 'center' }}>
+                  <IconInbox size="36px" color={theme.palette.grey[400]} />
+                  <Typography variant="subtitle2" sx={{ fontWeight: 500, color: 'text.primary' }}>
+                    Belum ada jawaban
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                    Siswa belum melampirkan berkas, teks, maupun tautan untuk tugas ini.
+                  </Typography>
+                </Box>
+              )}
+
+              {submission.remarks && (
+                <Typography variant="caption" sx={{ display: 'block', mt: 3, color: 'text.secondary', fontStyle: 'italic' }}>
+                  Catatan pengiriman: {submission.remarks}
                 </Typography>
-              </Box>
-
-              <Typography variant="body2" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
-                * Catatan Pengamatan: Semua spesimen berhasil diidentifikasi dengan ciri morfologi luar yang terlihat jelas.
-              </Typography>
+              )}
             </Paper>
           </Grid>
 
@@ -306,12 +479,7 @@ export default function SubmissionPreviewModal({
 
             {/* Quick Feedback Phrases */}
             <Stack direction="row" spacing={0.75} sx={{ mt: 1, flexWrap: 'wrap', gap: 0.75 }}>
-              {[
-                'Bagan sangat rapi & akurat! 👍',
-                'Analisis spesimen sangat lengkap ✨',
-                'Perhatikan penomoran dikotomi 📝',
-                'Tingkatkan ketelitian identifikasi'
-              ].map((phrase) => (
+              {FEEDBACK_PHRASES.map((phrase) => (
                 <Chip
                   key={phrase}
                   label={phrase}

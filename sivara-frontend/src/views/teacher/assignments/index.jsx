@@ -84,6 +84,9 @@ function mapSubmissionItem(s) {
     isGraded: isGraded,
     score: scoreVal,
     feedback: s.feedback || '',
+    submissionText: s.submissionText || '',
+    externalLink: s.externalLink || '',
+    remarks: s.remarks || '',
     file: s.filePath
       ? {
           name: s.fileName || s.filePath.split('/').pop() || 'jawaban_siswa.pdf',
