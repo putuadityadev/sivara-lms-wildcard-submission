@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "180589377534",
+    "project_id": "sivara-mobile",
+    "storage_bucket": "sivara-mobile.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:180589377534:android:2b4457aadb31cb5904f2af",
+        "android_client_info": {
+          "package_name": "id.sivara.student"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCaEo2dwFdxipVjm2vCcwEp7PE-JP--MoM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
