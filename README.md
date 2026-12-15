@@ -2,7 +2,8 @@
 
 Repositori monorepo ini merupakan paket pengumpulan **WildCard Mata Kuliah Pemrograman Mobile** (Primakara University) oleh **I Putu Aditya Satriawan (NIM: 2201010062)** yang menyatukan aplikasi mobile siswa (**SIVARA Student Mobile**) beserta layanan backend (**SIVARA Backend**) dan web dashboard (**SIVARA Frontend**) pada snapshot branch yang saling selaras.
 
-> **Laporan Lengkap WildCard**: [`docs/LAPORAN_WILDCARD_PEMROGRAMAN_MOBILE.md`](docs/LAPORAN_WILDCARD_PEMROGRAMAN_MOBILE.md)
+> **Laporan Lengkap WildCard (DOCX — dengan Cover Primakara University)**: [`docs/2201010062_I_Putu_Aditya_Satriawan_Laporan_WildCard_Pemrograman_Mobile.docx`](docs/2201010062_I_Putu_Aditya_Satriawan_Laporan_WildCard_Pemrograman_Mobile.docx)  
+> **Versi Markdown (pratinjau langsung di GitHub)**: [`docs/LAPORAN_WILDCARD_PEMROGRAMAN_MOBILE.md`](docs/LAPORAN_WILDCARD_PEMROGRAMAN_MOBILE.md)
 
 ## Preview Tampilan Aplikasi Mobile
 
